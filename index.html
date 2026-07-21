@@ -111,6 +111,7 @@
     box-shadow:0 2px 6px rgba(0,0,0,0.08);
   }
   .adv-card.upcoming{border-left-color:var(--maroon);}
+  .adv-card.ongoing{border-left-color:var(--gold);}
   .adv-card .adv-head{
     display:flex;
     justify-content:space-between;
@@ -133,6 +134,7 @@
     white-space:nowrap;
   }
   .badge.upcoming{background:var(--maroon);}
+  .badge.ongoing{background:var(--gold); color:#2b2016;}
   .adv-card p{margin:6px 0; line-height:1.55;}
   .adv-card .loot-tag{
     font-size:0.85rem;
@@ -332,13 +334,14 @@
         <div class="loot-tag">Loot herfra indgår i den samlede pulje - se Loot-listen.</div>
       </div>
 
-      <div class="adv-card upcoming">
+      <div class="adv-card ongoing">
         <div class="adv-head">
           <h3>4. Shipwreck of the Sea Mephit</h3>
-          <span class="badge upcoming">Kommende</span>
+          <span class="badge ongoing">I gang</span>
         </div>
-        <p>Efter Feylight Festival, Road to Swordfall og Snowman Cometh er partyet på vej mod Valhenge - ombord på lastskibet Sea Mephit under kaptajn Phinneus Volus. En "water devil"-storm forliser skibet, og gruppen strander på en øde ø sammen med styrmand Bozek One-Hand. Herfra venter forsyningsjagt, rev-hajer, en flådebygning, dage på åbent hav med Sahuagin, pirater og en kæmpehaj - og til sidst et møde med en Kraken, før redning kommer fra handelsskibet <em>The Lucky Gambit</em>.</p>
-        <p class="subtle">Fuld trin-for-trin DM-guide er klar til denne session.</p>
+        <p>Efter Feylight Festival, Road to Swordfall og Snowman Cometh var partyet på vej mod Valhenge - ombord på lastskibet Sea Mephit under kaptajn Phinneus Volus. En "water devil"-storm forliste skibet, og gruppen strandede på en øde ø sammen med styrmand Bozek One-Hand.</p>
+        <p><strong>Resume af handlingen indtil videre:</strong> Partyet har udforsket øen og vraget og fundet størstedelen af forsyningerne. De har samlet alle værdigenstande i området omkring øerne, herunder den kæmpe perle fra vraglasten og den forbandede gyldne tentakel-idol fra den sunkne kiste - dog er den begravede skat ved Storetræ-øen (lokation 2) endnu ikke fundet. Gruppen bruger nu den endnu ufærdige tømmerflåde til at fragte tunge forsyninger tilbage til lejren, mens selve flådebygningen fortsætter.</p>
+        <p class="subtle">Fuld trin-for-trin DM-guide er klar til resten af sessionen.</p>
       </div>
 
       <div class="adv-card upcoming">
@@ -421,7 +424,10 @@
     {item:"Guld", qty:"25 gp", kilde:"Road to Swordfall", ejer:"Party-kasse", note:"Fra Copperstones", claimed:true},
     {item:"Relmars +1 Longsword", qty:1, kilde:"Road to Swordfall", ejer:"Ikke hentet", note:"Ligger stadig i møddingen ved kultens tilholdssted", claimed:false},
     {item:"Safe", qty:1, kilde:"Road to Swordfall", ejer:"Ikke hentet", note:"Indhold ukendt (ca. 200 gp)", claimed:false},
-    {item:"Candy Cane-bolte", qty:"?", kilde:"Snowman Cometh", ejer:"Ikke hentet", note:"Fra Klaus' demi-plane", claimed:false}
+    {item:"Candy Cane-bolte", qty:"?", kilde:"Snowman Cometh", ejer:"Ikke hentet", note:"Fra Klaus' demi-plane", claimed:false},
+    {item:"Kæmpe perle", qty:1, kilde:"Shipwreck of the Sea Mephit", ejer:"Party-lager", note:"Fundet i vraglasten (ca. 1.000 GP værd)", claimed:true},
+    {item:"Gylden tentakel-idol", qty:1, kilde:"Shipwreck of the Sea Mephit", ejer:"Party-lager", note:"Forbandet - DC20 Wisdom save ved berøring, ellers halv healing fra long rest indtil Remove Curse", claimed:true},
+    {item:"Begravet skat (225 GP, 49 SP, 27 CP, dykkerfakkel, fin rom)", qty:1, kilde:"Shipwreck of the Sea Mephit", ejer:"Ikke hentet", note:"Ved Storetræ-øen (lokation 2), kræver DC20 Intelligence (Investigation) for at finde", claimed:false}
   ];
 
   var defaultThreads = [
