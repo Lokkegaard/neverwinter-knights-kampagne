@@ -129,7 +129,7 @@ function start(){
     return $("#main").innerHTML=`<div class="box">Din konto er oprettet. Din DM skal først tildele dig en karakter, før du kan se noget. Prøv at genindlæse siden senere.</div>`;
   }
   if(isDm() && !asChar) asChar="dorin";
-  const tabs=[["journal","Journal"],["sheet","Character sheet"],["mine","Mit loot"],["faelles","Fælles loot"],["noter","Noter"],["traade","Åbne tråde"]];
+  const tabs=[["journal","Journal"],["bio","Karakter"],["sheet","Character sheet"],["mine","Mit loot"],["faelles","Fælles loot"],["noter","Noter"],["traade","Åbne tråde"]];
   if(isDm()) tabs.push(["admin","DM"]);
   $("#nav").style.display="flex";
   $("#nav").innerHTML=tabs.map(t=>`<button data-v="${t[0]}">${t[1]}</button>`).join("");
@@ -154,6 +154,13 @@ const VIEWS={
     return `<h2>Journal</h2><p class="subtle">Hvad der er sket i eventyret indtil nu.</p>`+
       (list.map(e=>`<div class="entry ${e.published?"":"draft"}"><div class="head"><h3>${esc(e.title)}</h3><span class="badge ${e.published?(e.status==="I gang"?"ongoing":""):"draft"}">${e.published?esc(e.status):"Skjult for spillere"}</span></div>${(e.body||[]).map(p=>`<p>${esc(p)}</p>`).join("")}${isDm()?`<button class="b small" data-edit="${e.id}">Ret</button> <button class="b small red" data-del="${e.id}">Slet</button>`:""}</div>`).join("")||`<div class="box">Ingen indlæg endnu.</div>`)+
       (isDm()?`<h3>Nyt / ret indlæg</h3><form class="f" id="jf"><input type="hidden" id="jid"><label>Titel</label><input id="jt" required><label>Sortering (tal)</label><input id="js" type="number" value="${list.length+1}"><label>Status</label><select id="jst"><option>Afsluttet</option><option>I gang</option><option>Planlagt</option></select><label>Tekst (tom linje = nyt afsnit)</label><textarea id="jb"></textarea><label><input type="checkbox" id="jp" checked> Synlig for spillere (fjern flueben for planlagte eventyr)</label><div class="row"><button class="b" type="submit">Gem</button></div></form>`:"");
+  },
+  async bio(){
+    const c=myChar(); if(!c) return `<h2>Karakter</h2><div class="box">Ingen karakter tildelt.</div>`;
+    const s=await getDoc(doc(db,"characters",c)); const t=s.exists()?(s.data().bio||""):"";
+    return `<h2>${esc(CHARS[c])}</h2>${dmPicker()}`+
+      (t?t.split(/\n\s*\n/).map(p=>`<p>${esc(p)}</p>`).join(""):`<div class="box">Ingen beskrivelse endnu.</div>`)+
+      `<h3>Ret beskrivelse</h3><form class="f" id="bf"><textarea id="bt" style="min-height:260px">${esc(t)}</textarea><div class="row"><button class="b" type="submit">Gem</button></div></form>`;
   },
   async sheet(){
     const c=myChar();
@@ -220,6 +227,7 @@ const lootBind=()=>{
     await addDoc(collection(db,"loot"),{owner:f.dataset.o,item:$("#li").value,qty:$("#lq").value,source:$("#ls").value,note:$("#ln").value,hidden:isDm()&&$("#lh")?$("#lh").checked:false});render();};
 };
 const bind={
+  bio(){ bindPicker(); const f=$("#bf"); if(f) f.onsubmit=async e=>{e.preventDefault(); await setDoc(doc(db,"characters",myChar()),{bio:$("#bt").value}); render();}; },
   sheet:bindPicker, mine:lootBind, faelles:lootBind,
   journal(){
     document.querySelectorAll("[data-del]").forEach(b=>b.onclick=async()=>{if(confirm("Slette indlæg?")){await deleteDoc(doc(db,"journal",b.dataset.del));render();}});
