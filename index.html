@@ -3,589 +3,273 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Neverwinter Knights: Fejder &amp; Feylys - Kampagneoversigt</title>
+<title>Neverwinter Knights: Fejder &amp; Feylys - Logbog</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=MedievalSharp&display=swap" rel="stylesheet">
 <style>
-  :root{
-    --parchment:#f4e9d8;
-    --parchment-dark:#e8d9bd;
-    --ink:#2b2016;
-    --ink-soft:#5a4a37;
-    --maroon:#7a2626;
-    --maroon-dark:#5c1c1c;
-    --gold:#a8791f;
-    --gold-light:#c99a3d;
-    --green:#3f6b4a;
-    --border:#c9b48a;
-    --shadow:rgba(43,32,22,0.25);
-  }
-  *{box-sizing:border-box;}
-  body{
-    margin:0;
-    font-family:'Palatino Linotype','Book Antiqua',Georgia,serif;
-    background:
-      radial-gradient(ellipse at top, #3a2c1e 0%, #201810 70%);
-    color:var(--ink);
-    min-height:100vh;
-    padding:28px 16px 60px;
-  }
-  .page{
-    max-width:960px;
-    margin:0 auto;
-    background:var(--parchment);
-    border:2px solid var(--border);
-    border-radius:6px;
-    box-shadow:0 12px 40px var(--shadow);
-    overflow:hidden;
-  }
-  header{
-    background:linear-gradient(180deg,var(--maroon) 0%,var(--maroon-dark) 100%);
-    color:var(--parchment);
-    padding:28px 32px 22px;
-    text-align:center;
-    border-bottom:4px solid var(--gold);
-  }
-  header h1{
-    margin:0 0 6px;
-    font-size:1.9rem;
-    letter-spacing:0.5px;
-  }
-  header p{
-    margin:0;
-    color:#e9d9c4;
-    font-style:italic;
-    font-size:0.98rem;
-  }
-  .party-line{
-    margin-top:10px;
-    font-size:0.88rem;
-    color:#f0e2c8;
-  }
-  nav.tabs{
-    display:flex;
-    background:var(--parchment-dark);
-    border-bottom:2px solid var(--border);
-    flex-wrap:wrap;
-  }
-  nav.tabs button{
-    flex:1;
-    min-width:140px;
-    padding:14px 10px;
-    background:none;
-    border:none;
-    border-right:1px solid var(--border);
-    font-family:inherit;
-    font-size:1rem;
-    font-weight:bold;
-    color:var(--ink-soft);
-    cursor:pointer;
-    transition:background 0.15s, color 0.15s;
-  }
-  nav.tabs button:last-child{border-right:none;}
-  nav.tabs button:hover{background:#ddc9a3;}
-  nav.tabs button.active{
-    background:var(--parchment);
-    color:var(--maroon-dark);
-    box-shadow:inset 0 -3px 0 var(--gold);
-  }
-  main{padding:26px 32px 40px;}
-  section.tabpanel{display:none;}
-  section.tabpanel.active{display:block;}
-
-  h2.section-title{
-    color:var(--maroon-dark);
-    border-bottom:2px solid var(--gold-light);
-    padding-bottom:6px;
-    margin-top:0;
-    font-size:1.35rem;
-  }
-  .subtle{color:var(--ink-soft); font-size:0.9rem;}
-
-  /* Adventure cards */
-  .adv-card{
-    background:#fffaf0;
-    border:1px solid var(--border);
-    border-left:6px solid var(--gold);
-    border-radius:4px;
-    padding:16px 18px;
-    margin-bottom:16px;
-    box-shadow:0 2px 6px rgba(0,0,0,0.08);
-  }
-  .adv-card.upcoming{border-left-color:var(--maroon);}
-  .adv-card.ongoing{border-left-color:var(--gold);}
-  .adv-card .adv-head{
-    display:flex;
-    justify-content:space-between;
-    align-items:baseline;
-    flex-wrap:wrap;
-    gap:8px;
-    margin-bottom:8px;
-  }
-  .adv-card h3{margin:0; color:var(--ink); font-size:1.15rem;}
-  .badge{
-    display:inline-block;
-    font-size:0.72rem;
-    font-weight:bold;
-    text-transform:uppercase;
-    letter-spacing:0.4px;
-    padding:3px 10px;
-    border-radius:20px;
-    color:#fff;
-    background:var(--green);
-    white-space:nowrap;
-  }
-  .badge.upcoming{background:var(--maroon);}
-  .badge.ongoing{background:var(--gold); color:#2b2016;}
-  .adv-card p{margin:6px 0; line-height:1.55;}
-  .adv-card .loot-tag{
-    font-size:0.85rem;
-    color:var(--ink-soft);
-    margin-top:8px;
-    font-style:italic;
-  }
-
-  /* Loot table */
-  .loot-toolbar{
-    display:flex;
-    gap:10px;
-    flex-wrap:wrap;
-    margin-bottom:14px;
-  }
-  button.btn{
-    font-family:inherit;
-    background:var(--gold);
-    color:#2b2016;
-    border:1px solid var(--gold-light);
-    padding:8px 14px;
-    border-radius:4px;
-    cursor:pointer;
-    font-weight:bold;
-    font-size:0.9rem;
-  }
-  button.btn:hover{background:var(--gold-light);}
-  button.btn.secondary{
-    background:var(--parchment-dark);
-    border-color:var(--border);
-  }
-  button.btn.secondary:hover{background:#ddc9a3;}
-  button.btn.danger{
-    background:var(--maroon);
-    color:#fff;
-    border-color:var(--maroon-dark);
-  }
-  button.btn.danger:hover{background:var(--maroon-dark);}
-
-  table#lootTable{
-    width:100%;
-    border-collapse:collapse;
-    background:#fffaf0;
-    border:1px solid var(--border);
-  }
-  table#lootTable th{
-    background:var(--maroon-dark);
-    color:var(--parchment);
-    text-align:left;
-    padding:9px 10px;
-    font-size:0.85rem;
-    text-transform:uppercase;
-    letter-spacing:0.3px;
-  }
-  table#lootTable td{
-    border-bottom:1px solid var(--border);
-    padding:6px 8px;
-    vertical-align:top;
-  }
-  table#lootTable tr:last-child td{border-bottom:none;}
-  table#lootTable tr.unclaimed{background:#fbeecb;}
-  table#lootTable input[type=text], table#lootTable input[type=number], table#lootTable select{
-    width:100%;
-    font-family:inherit;
-    font-size:0.92rem;
-    padding:5px 6px;
-    border:1px solid transparent;
-    border-radius:3px;
-    background:transparent;
-    color:var(--ink);
-  }
-  table#lootTable input:hover, table#lootTable select:hover,
-  table#lootTable input:focus, table#lootTable select:focus{
-    border-color:var(--border);
-    background:#fff;
-    outline:none;
-  }
-  td.col-qty input{width:56px; text-align:center;}
-  td.col-del{text-align:center; width:36px;}
-  .del-row{
-    background:none;
-    border:none;
-    color:var(--maroon);
-    font-size:1.1rem;
-    cursor:pointer;
-    line-height:1;
-  }
-  .del-row:hover{color:var(--maroon-dark);}
-  .legend{
-    margin-top:12px;
-    font-size:0.82rem;
-    color:var(--ink-soft);
-  }
-  .legend .swatch{
-    display:inline-block;
-    width:12px;height:12px;
-    background:#fbeecb;
-    border:1px solid var(--border);
-    vertical-align:middle;
-    margin-right:5px;
-  }
-
-  /* Threads */
-  ul.threads{list-style:none; padding:0; margin:0;}
-  ul.threads li{
-    background:#fffaf0;
-    border:1px solid var(--border);
-    border-radius:4px;
-    padding:10px 14px;
-    margin-bottom:10px;
-    display:flex;
-    align-items:flex-start;
-    gap:10px;
-  }
-  ul.threads li.resolved{opacity:0.55;}
-  ul.threads li.resolved label{text-decoration:line-through;}
-  ul.threads input[type=checkbox]{margin-top:4px; transform:scale(1.15);}
-  ul.threads label{flex:1; line-height:1.5; cursor:pointer;}
-
-  footer.note{
-    text-align:center;
-    padding:16px;
-    font-size:0.78rem;
-    color:var(--ink-soft);
-    border-top:1px solid var(--border);
-    background:var(--parchment-dark);
-  }
-  .save-flash{
-    position:fixed;
-    bottom:18px;
-    right:18px;
-    background:var(--green);
-    color:#fff;
-    padding:8px 16px;
-    border-radius:20px;
-    font-size:0.85rem;
-    box-shadow:0 4px 12px rgba(0,0,0,0.3);
-    opacity:0;
-    transform:translateY(8px);
-    transition:opacity 0.25s, transform 0.25s;
-    pointer-events:none;
-  }
-  .save-flash.show{opacity:1; transform:translateY(0);}
-
-  @media (max-width:600px){
-    main{padding:18px;}
-    header{padding:20px 18px 16px;}
-    table#lootTable{font-size:0.85rem;}
-  }
+  *,button,input,select,textarea,table,th,td,a{font-family:'IM Fell English','Palatino Linotype','Book Antiqua',Georgia,serif}
+  h1,h2,h3,.badge,nav button{font-family:'MedievalSharp','IM Fell English',Georgia,serif !important;font-weight:normal}
+  :root{--parch:#f4e9d8;--parch-d:#e8d9bd;--ink:#2b2016;--soft:#5a4a37;--mar:#7a2626;--mar-d:#5c1c1c;--gold:#a8791f;--gold-l:#c99a3d;--green:#3f6b4a;--bd:#c9b48a}
+  *{box-sizing:border-box}
+  body{margin:0;font-size:1.1rem;background:radial-gradient(ellipse at top,#3a2c1e 0%,#201810 70%);color:var(--ink);min-height:100vh;padding:24px 14px 60px}
+  .page{max-width:980px;margin:0 auto;background:var(--parch);border:2px solid var(--bd);border-radius:6px;box-shadow:0 12px 40px rgba(0,0,0,.4);overflow:hidden}
+  header{background:linear-gradient(180deg,var(--mar),var(--mar-d));color:var(--parch);padding:24px 30px 16px;text-align:center;border-bottom:4px solid var(--gold)}
+  header h1{margin:0 0 4px;font-size:1.9rem}
+  header p{margin:0;font-style:italic;color:#e9d9c4}
+  .who{margin-top:10px;font-size:.9rem}
+  .who button{background:none;border:1px solid #f7e2b0;color:#f7e2b0;border-radius:4px;padding:2px 10px;cursor:pointer;margin-left:8px}
+  nav{display:flex;background:var(--parch-d);border-bottom:2px solid var(--bd);flex-wrap:wrap}
+  nav button{flex:1;min-width:110px;padding:12px 6px;background:none;border:none;border-right:1px solid var(--bd);font-size:1rem;color:var(--soft);cursor:pointer}
+  nav button:last-child{border-right:none}
+  nav button:hover{background:#ddc9a3}
+  nav button.on{background:var(--parch);color:var(--mar-d);box-shadow:inset 0 -3px 0 var(--gold)}
+  main{padding:24px 30px 36px}
+  h2{color:var(--mar-d);border-bottom:2px solid var(--gold-l);padding-bottom:6px;margin-top:0}
+  h3{color:var(--mar-d)}
+  .subtle{color:var(--soft);font-size:.92rem}
+  .entry{background:#fffaf0;border:1px solid var(--bd);border-left:6px solid var(--gold);border-radius:4px;padding:12px 16px;margin-bottom:12px}
+  .entry.draft{border-left-color:var(--mar);opacity:.85}
+  .entry .head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+  .entry h3{margin:0;font-size:1.1rem}
+  .entry p{margin:6px 0;line-height:1.5;white-space:pre-wrap}
+  .badge{font-size:.72rem;text-transform:uppercase;padding:3px 10px;border-radius:20px;color:#fff;background:var(--green)}
+  .badge.ongoing{background:var(--gold);color:var(--ink)} .badge.draft{background:var(--mar)}
+  table{width:100%;border-collapse:collapse;background:#fffaf0;border:1px solid var(--bd);margin-bottom:10px}
+  th{background:var(--mar-d);color:var(--parch);text-align:left;padding:8px 10px;font-size:.82rem;text-transform:uppercase}
+  td{border-bottom:1px solid var(--bd);padding:7px 10px;vertical-align:top;font-size:.95rem}
+  tr.out{background:#fbeecb}
+  .box{background:#fffaf0;border:1px dashed var(--bd);border-radius:4px;padding:18px;text-align:center;color:var(--soft)}
+  .sheet{text-align:center}.sheet img{max-width:100%;border:1px solid var(--bd);border-radius:4px;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+  form.f{background:#fffaf0;border:1px solid var(--bd);border-radius:4px;padding:12px;margin:12px 0;display:grid;gap:8px}
+  form.f label{font-size:.9rem;color:var(--soft)}
+  input,select,textarea{width:100%;padding:6px 8px;border:1px solid var(--bd);border-radius:3px;background:#fff;color:var(--ink);font-size:1rem}
+  input[type=checkbox]{width:auto}
+  textarea{min-height:80px}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  button.b{background:var(--gold);color:var(--ink);border:1px solid var(--gold-l);padding:6px 14px;border-radius:4px;cursor:pointer;font-size:.95rem}
+  button.b:hover{background:var(--gold-l)} button.b.red{background:var(--mar);color:#fff;border-color:var(--mar-d)}
+  button.b.small{padding:2px 8px;font-size:.85rem}
+  .login{max-width:360px;margin:30px auto}
+  .err{color:#a00;font-size:.9rem;min-height:1.2em}
+  footer{text-align:center;padding:14px;font-size:.78rem;color:var(--soft);background:var(--parch-d);border-top:1px solid var(--bd)}
 </style>
 </head>
 <body>
-
 <div class="page">
   <header>
     <h1>Neverwinter Knights: Fejder &amp; Feylys</h1>
-    <p>Kampagneoversigt - eventyr-resumeer &amp; loot-liste</p>
-    <div class="party-line">Party: Dorin (halv-elver paladin) · Rosilys Morningdew (forest gnome magiker, familiar: uglen Salomon) · Saelos (paladin, tidl. slave)</div>
+    <p>Gruppens logbog</p>
+    <div class="who" id="who"></div>
   </header>
-
-  <nav class="tabs">
-    <button class="tab-btn active" data-tab="eventyr">Eventyr</button>
-    <button class="tab-btn" data-tab="loot">Loot-liste</button>
-    <button class="tab-btn" data-tab="traade">Åbne tråde</button>
-  </nav>
-
-  <main>
-    <!-- EVENTYR -->
-    <section id="tab-eventyr" class="tabpanel active">
-      <h2 class="section-title">Eventyrets gang</h2>
-      <p class="subtle">Resumeer bygget ud fra kampagnens DM-noter på D&amp;D Beyond.</p>
-
-      <div class="adv-card">
-        <div class="adv-head">
-          <h3>1. Feylight Festival</h3>
-          <span class="badge">Afsluttet</span>
-        </div>
-        <p>Partyets første prøvelse fandt sted under Feylight-festivalen i Feylands. En sea hag lå bag urolighederne bag festens glade facade. Kampen kostede Ethan livet, og selvom sea hag'en blev drevet på flugt, overlevede hun mødet - Rosilys tvivler stadig på, om festivalens ånd og moral kom uskadt igennem natten.</p>
-        <div class="loot-tag">Loot herfra indgår i den samlede pulje - se Loot-listen.</div>
-      </div>
-
-      <div class="adv-card">
-        <div class="adv-head">
-          <h3>2. Road to Swordfall</h3>
-          <span class="badge">Afsluttet</span>
-        </div>
-        <p>På vejen mod Swordfall stødte gruppen på en kult og besejrede den. Relmars +1 longsword ligger formentlig stadig tilbage i møddingen ved kultens tilholdssted - ingen har hentet det endnu. Undervejs fandt partyet 200 GP, og yderligere 25 GP kom fra opgøret med Copperstones, hvis familie nu søger hævn mod fey - en tråd der stadig er åben.</p>
-        <div class="loot-tag">Loot herfra indgår i den samlede pulje - se Loot-listen.</div>
-      </div>
-
-      <div class="adv-card">
-        <div class="adv-head">
-          <h3>3. Snowman Cometh <span class="subtle">(sidespor)</span></h3>
-          <span class="badge">Afsluttet</span>
-        </div>
-        <p>Et magisk sidespor førte partyet ind i julemanden Klaus' demi-plane. Dorin blev hårdt ramt under opholdet, og Snemanden - fornærmet eller forrådt af hændelserne - svor hævn over gruppen, før de fandt vej tilbage.</p>
-        <div class="loot-tag">Loot herfra indgår i den samlede pulje - se Loot-listen.</div>
-      </div>
-
-      <div class="adv-card ongoing">
-        <div class="adv-head">
-          <h3>4. Shipwreck of the Sea Mephit</h3>
-          <span class="badge ongoing">I gang</span>
-        </div>
-        <p>Efter Feylight Festival, Road to Swordfall og Snowman Cometh var partyet på vej mod Valhenge - ombord på lastskibet Sea Mephit under kaptajn Phinneus Volus. En "water devil"-storm forliste skibet, og gruppen strandede på en øde ø sammen med styrmand Bozek One-Hand.</p>
-        <p><strong>Resume af handlingen indtil videre:</strong> Partyet har udforsket øen og vraget og fundet størstedelen af forsyningerne. De har samlet alle værdigenstande i området omkring øerne, herunder den kæmpe perle fra vraglasten og den forbandede gyldne tentakel-idol fra den sunkne kiste - dog er den begravede skat ved Storetræ-øen (lokation 2) endnu ikke fundet. Gruppen bruger nu den endnu ufærdige tømmerflåde til at fragte tunge forsyninger tilbage til lejren, mens selve flådebygningen fortsætter.</p>
-        <p class="subtle">Fuld trin-for-trin DM-guide er klar til resten af sessionen.</p>
-      </div>
-
-      <div class="adv-card upcoming">
-        <div class="adv-head">
-          <h3>5. The Price of Power <span class="subtle">(herefter)</span></h3>
-          <span class="badge upcoming">Planlagt</span>
-        </div>
-        <p>Når Sea Mephit-rejsen er overstået, leder hooket "A Simple Job" partyet videre mod den forsvundne fiskerby Gullport - med Fader Ezekiel, "The Voice From the Deep" og sahuagin som varslede trusler.</p>
-      </div>
-    </section>
-
-    <!-- LOOT -->
-    <section id="tab-loot" class="tabpanel">
-      <h2 class="section-title">Loot-liste</h2>
-      <p class="subtle">Redigerbar - tilføj, ret eller slet rækker. Ændringer gemmes automatisk i denne browser.</p>
-
-      <div class="loot-toolbar">
-        <button class="btn" id="addRowBtn">+ Tilføj genstand</button>
-        <button class="btn secondary" id="resetBtn">Nulstil til standardliste</button>
-        <button class="btn danger" id="clearBtn">Ryd hele listen</button>
-      </div>
-
-      <table id="lootTable">
-        <thead>
-          <tr>
-            <th style="width:22%">Genstand</th>
-            <th class="col-qty" style="width:8%">Antal</th>
-            <th style="width:16%">Kilde-eventyr</th>
-            <th style="width:16%">Ejer / status</th>
-            <th>Note</th>
-            <th class="col-del"></th>
-          </tr>
-        </thead>
-        <tbody id="lootBody"></tbody>
-      </table>
-
-      <div class="legend"><span class="swatch"></span> Markerede rækker = endnu ikke hentet af partyet.</div>
-    </section>
-
-    <!-- TRÅDE -->
-    <section id="tab-traade" class="tabpanel">
-      <h2 class="section-title">Åbne tråde</h2>
-      <p class="subtle">Markér som løst, når en tråd bliver afklaret ved bordet.</p>
-      <ul class="threads" id="threadsList"></ul>
-    </section>
-  </main>
-
-  <footer class="note">Dine ændringer til loot-listen og tråde gemmes automatisk i denne browser (localStorage) - de er ikke synlige for andre, og gemmes ikke, hvis du åbner siden i en anden browser eller rydder browserdata.</footer>
+  <nav id="nav" style="display:none"></nav>
+  <main id="main"><div class="box">Indlæser ...</div></main>
+  <footer>Din DM kan se alt. Spillere ser kun deres eget og det, andre har delt med dem.</footer>
 </div>
 
-<div class="save-flash" id="saveFlash">Gemt</div>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,signOut} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import {getFirestore,collection,doc,getDoc,setDoc,addDoc,updateDoc,deleteDoc,query,where,getDocs} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
-<script>
-(function(){
-  "use strict";
+const app = initializeApp({
+  apiKey:"AIzaSyBq-UH7dJLt28Q9FPZbjpky9sEAxNbRzZo",
+  authDomain:"neverwinter-knights.firebaseapp.com",
+  projectId:"neverwinter-knights",
+  storageBucket:"neverwinter-knights.firebasestorage.app",
+  messagingSenderId:"1061672501987",
+  appId:"1:1061672501987:web:64b62abf83b132ec61fbd6"
+});
+const auth = getAuth(app), db = getFirestore(app);
 
-  // ---------- Tabs ----------
-  var tabBtns = document.querySelectorAll('.tab-btn');
-  tabBtns.forEach(function(btn){
-    btn.addEventListener('click', function(){
-      tabBtns.forEach(function(b){ b.classList.remove('active'); });
-      document.querySelectorAll('.tabpanel').forEach(function(p){ p.classList.remove('active'); });
-      btn.classList.add('active');
-      document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
-    });
-  });
+const CHARS = {dorin:"Dorin", rosilys:"Rosilys Morningdew", saelos:"Saelos"};
+const OWNERS = {faelles:"Fælles", ufordelt:"Ufordelt", "ikke-hentet":"Ikke hentet"};
+const SHARED = ["faelles","ufordelt","ikke-hentet"];
 
-  // ---------- Loot data ----------
-  var LOOT_KEY = 'nk_loot_v1';
-  var THREADS_KEY = 'nk_threads_v1';
+let user=null, profile=null, view="journal", asChar=null;
+const $ = s => document.querySelector(s);
+const esc = s => String(s??"").replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const isDm = () => profile && profile.role==="dm";
+const myChar = () => isDm() ? asChar : profile.character;
+const docs = async q => (await getDocs(q)).docs.map(d=>({id:d.id,...d.data()}));
 
-  var defaultLoot = [
-    {item:"Vicious Dagger", qty:1, kilde:"Feylight Festival", ejer:"Uafklaret", note:"", claimed:true},
-    {item:"Cap of Elvenkind", qty:1, kilde:"Feylight Festival", ejer:"Uafklaret", note:"", claimed:true},
-    {item:"Potion of Healing", qty:6, kilde:"Feylight Festival", ejer:"Party-lager", note:"", claimed:true},
-    {item:"Boots of the Winterlands", qty:1, kilde:"Snowman Cometh", ejer:"Uafklaret", note:"", claimed:true},
-    {item:"Magiske cookies", qty:1, kilde:"Snowman Cometh", ejer:"Party-lager", note:"Fra Klaus' demi-plane", claimed:true},
-    {item:"Killer Carrot (+1 short sword, kuldeskade)", qty:1, kilde:"Snowman Cometh", ejer:"Uafklaret", note:"", claimed:true},
-    {item:"Guld", qty:"200 gp", kilde:"Road to Swordfall", ejer:"Party-kasse", note:"", claimed:true},
-    {item:"Guld", qty:"25 gp", kilde:"Road to Swordfall", ejer:"Party-kasse", note:"Fra Copperstones", claimed:true},
-    {item:"Relmars +1 Longsword", qty:1, kilde:"Road to Swordfall", ejer:"Ikke hentet", note:"Ligger stadig i møddingen ved kultens tilholdssted", claimed:false},
-    {item:"Safe", qty:1, kilde:"Road to Swordfall", ejer:"Ikke hentet", note:"Indhold ukendt (ca. 200 gp)", claimed:false},
-    {item:"Candy Cane-bolte", qty:"?", kilde:"Snowman Cometh", ejer:"Ikke hentet", note:"Fra Klaus' demi-plane", claimed:false},
-    {item:"Kæmpe perle", qty:1, kilde:"Shipwreck of the Sea Mephit", ejer:"Party-lager", note:"Fundet i vraglasten (ca. 1.000 GP værd)", claimed:true},
-    {item:"Gylden tentakel-idol", qty:1, kilde:"Shipwreck of the Sea Mephit", ejer:"Party-lager", note:"Forbandet - DC20 Wisdom save ved berøring, ellers halv healing fra long rest indtil Remove Curse", claimed:true},
-    {item:"Begravet skat (225 GP, 49 SP, 27 CP, dykkerfakkel, fin rom)", qty:1, kilde:"Shipwreck of the Sea Mephit", ejer:"Ikke hentet", note:"Ved Storetræ-øen (lokation 2), kræver DC20 Intelligence (Investigation) for at finde", claimed:false}
+// ---------- Login ----------
+function renderLogin(msg){
+  $("#nav").style.display="none"; $("#who").innerHTML="";
+  $("#main").innerHTML = `<div class="login"><h2>Log ind</h2>
+  <form class="f" id="lf"><label>E-mail</label><input type="email" id="em" required>
+  <label>Adgangskode (mindst 6 tegn)</label><input type="password" id="pw" required minlength="6">
+  <div class="row"><button class="b" type="submit" data-m="in">Log ind</button><button class="b" type="button" id="reg">Opret konto</button></div>
+  <div class="err" id="er">${esc(msg||"")}</div></form></div>`;
+  const go = async create => {
+    const e=$("#em").value, p=$("#pw").value;
+    try{ create ? await createUserWithEmailAndPassword(auth,e,p) : await signInWithEmailAndPassword(auth,e,p); }
+    catch(x){ $("#er").textContent = {"auth/invalid-credential":"Forkert e-mail eller adgangskode.","auth/email-already-in-use":"E-mailen er allerede i brug.","auth/weak-password":"Adgangskoden er for kort."}[x.code] || x.message; }
+  };
+  $("#lf").onsubmit = ev=>{ev.preventDefault(); go(false)};
+  $("#reg").onclick = ()=>go(true);
+}
+
+onAuthStateChanged(auth, async u=>{
+  user=u;
+  if(!u){ profile=null; return renderLogin(); }
+  try{
+    const ref=doc(db,"users",u.uid); let s=await getDoc(ref);
+    if(!s.exists()){ await setDoc(ref,{role:"pending",character:"",email:u.email}); s=await getDoc(ref); }
+    profile=s.data();
+  }catch(e){ return $("#main").innerHTML=`<div class="box">Fejl: ${esc(e.message)}</div>`; }
+  start();
+});
+
+function start(){
+  $("#who").innerHTML = `${esc(user.email)} ${isDm()?"(DM)":profile.character?"("+esc(CHARS[profile.character])+")":""}<button id="out">Log ud</button>`;
+  $("#out").onclick=()=>signOut(auth);
+  if(profile.role==="pending"){
+    $("#nav").style.display="none";
+    return $("#main").innerHTML=`<div class="box">Din konto er oprettet. Din DM skal først tildele dig en karakter, før du kan se noget. Prøv at genindlæse siden senere.</div>`;
+  }
+  if(isDm() && !asChar) asChar="dorin";
+  const tabs=[["journal","Journal"],["sheet","Character sheet"],["mine","Mit loot"],["faelles","Fælles loot"],["noter","Noter"],["traade","Åbne tråde"]];
+  if(isDm()) tabs.push(["admin","DM"]);
+  $("#nav").style.display="flex";
+  $("#nav").innerHTML=tabs.map(t=>`<button data-v="${t[0]}">${t[1]}</button>`).join("");
+  $("#nav").onclick=e=>{const v=e.target.dataset&&e.target.dataset.v; if(v){view=v;render();}};
+  render();
+}
+
+async function render(){
+  document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("on",b.dataset.v===view));
+  $("#main").innerHTML=`<div class="box">Indlæser ...</div>`;
+  try{ $("#main").innerHTML = await VIEWS[view](); bind[view]&&bind[view](); }
+  catch(e){ $("#main").innerHTML=`<div class="box">Kunne ikke hente data: ${esc(e.message)}</div>`; }
+}
+const dmPicker = () => isDm() ? `<p class="subtle">Som DM ser du som: <select id="asc" style="width:auto">${Object.keys(CHARS).map(k=>`<option value="${k}" ${k===asChar?"selected":""}>${CHARS[k]}</option>`).join("")}</select></p>` : "";
+const bindPicker = () => { const s=$("#asc"); if(s) s.onchange=()=>{asChar=s.value;render();}; };
+
+// ---------- Views ----------
+const VIEWS={
+  async journal(){
+    const q = isDm()? collection(db,"journal") : query(collection(db,"journal"),where("published","==",true));
+    const list=(await docs(q)).sort((a,b)=>a.sort-b.sort);
+    return `<h2>Journal</h2><p class="subtle">Hvad der er sket i eventyret indtil nu.</p>`+
+      (list.map(e=>`<div class="entry ${e.published?"":"draft"}"><div class="head"><h3>${esc(e.title)}</h3><span class="badge ${e.published?(e.status==="I gang"?"ongoing":""):"draft"}">${e.published?esc(e.status):"Skjult for spillere"}</span></div>${(e.body||[]).map(p=>`<p>${esc(p)}</p>`).join("")}${isDm()?`<button class="b small" data-edit="${e.id}">Ret</button> <button class="b small red" data-del="${e.id}">Slet</button>`:""}</div>`).join("")||`<div class="box">Ingen indlæg endnu.</div>`)+
+      (isDm()?`<h3>Nyt / ret indlæg</h3><form class="f" id="jf"><input type="hidden" id="jid"><label>Titel</label><input id="jt" required><label>Sortering (tal)</label><input id="js" type="number" value="${list.length+1}"><label>Status</label><select id="jst"><option>Afsluttet</option><option>I gang</option><option>Planlagt</option></select><label>Tekst (tom linje = nyt afsnit)</label><textarea id="jb"></textarea><label><input type="checkbox" id="jp" checked> Synlig for spillere (fjern flueben for planlagte eventyr)</label><div class="row"><button class="b" type="submit">Gem</button></div></form>`:"");
+  },
+  async sheet(){
+    const c=myChar();
+    return `<h2>Character sheet</h2>${dmPicker()}`+(c?`<p class="subtle">${esc(CHARS[c])}</p><div class="sheet"><img alt="Character sheet" src="sheets/${c}.png" onerror="this.parentNode.innerHTML='<div class=box>Dit character sheet er ikke lagt op endnu.</div>'"></div>`:`<div class="box">Ingen karakter tildelt.</div>`);
+  },
+  async mine(){
+    const c=myChar(); if(!c) return `<h2>Mit loot</h2><div class="box">Ingen karakter tildelt.</div>`;
+    const l=await docs(query(collection(db,"loot"),where("owner","==",c)));
+    return `<h2>Mit loot</h2>${dmPicker()}`+lootTable(l,true)+lootForm(c);
+  },
+  async faelles(){
+    const l=isDm()? await docs(collection(db,"loot")) : await docs(query(collection(db,"loot"),where("owner","in",SHARED),where("hidden","==",false)));
+    const sh=l.filter(x=>SHARED.includes(x.owner));
+    const g=o=>sh.filter(x=>x.owner===o);
+    return `<h2>Fælles loot</h2><h3>Gruppens fælles ting</h3>${lootTable(g("faelles"),true)}<h3>Ufordelt</h3>${lootTable(g("ufordelt"),isDm())}<h3>Endnu ikke hentet</h3>${lootTable(g("ikke-hentet"),isDm())}${lootForm("faelles")}`;
+  },
+  async noter(){
+    const me=myChar(); let all=[];
+    if(isDm()) all=await docs(collection(db,"notes"));
+    else if(me){
+      const r=await Promise.all([
+        docs(query(collection(db,"notes"),where("author","==",me))),
+        docs(query(collection(db,"notes"),where("visibility","==","all"))),
+        docs(query(collection(db,"notes"),where("sharedWith","array-contains",me)))]);
+      const m=new Map(); r.flat().forEach(n=>m.set(n.id,n)); all=[...m.values()];
+    }
+    all.sort((a,b)=>(b.created||0)-(a.created||0));
+    const vis={private:"Kun forfatteren",shared:"Delt med udvalgte",all:"Alle spillere"};
+    const card=n=>`<div class="entry"><div class="head"><h3>${esc(CHARS[n.author]||n.author)}${n.about?" om "+esc(CHARS[n.about]||n.about):""}</h3><span class="subtle">${vis[n.visibility]}${n.visibility==="shared"?": "+esc((n.sharedWith||[]).map(k=>CHARS[k]).join(", ")):""}</span></div><p>${esc(n.body)}</p>${(isDm()||n.author===me)?`<button class="b small red" data-ndel="${n.id}">Slet</button>`:""}</div>`;
+    const mine=all.filter(n=>n.author===me), others=all.filter(n=>n.author!==me);
+    return `<h2>Noter</h2>${dmPicker()}<h3>Mine noter og det, jeg ved om de andre</h3>${mine.map(card).join("")||`<div class="box">Ingen noter endnu.</div>`}`+
+      (others.length?`<h3>Delt med mig${isDm()?" (alle andres noter)":""}</h3>${others.map(card).join("")}`:"")+
+      (me?`<h3>Ny note</h3><form class="f" id="nf"><label>Handler om</label><select id="na"><option value="">Ingen bestemt</option>${Object.keys(CHARS).map(k=>`<option value="${k}">${CHARS[k]}</option>`).join("")}</select><label>Note</label><textarea id="nb" required></textarea><label>Hvem må se den?</label><select id="nv"><option value="private">Kun mig (og DM)</option><option value="shared">Udvalgte spillere</option><option value="all">Alle spillere</option></select><div class="row" id="ns">${Object.keys(CHARS).filter(k=>k!==me).map(k=>`<label><input type="checkbox" value="${k}"> ${CHARS[k]}</label>`).join("")}</div><div class="row"><button class="b" type="submit">Gem note</button></div></form>`:"");
+  },
+  async traade(){
+    const q=isDm()?collection(db,"threads"):query(collection(db,"threads"),where("published","==",true));
+    const l=await docs(q);
+    return `<h2>Åbne tråde</h2>${l.map(t=>`<div class="entry ${t.published?"":"draft"}"><p>${esc(t.text)}</p>${isDm()?`<button class="b small red" data-tdel="${t.id}">Slet</button>`:""}</div>`).join("")||`<div class="box">Ingen åbne tråde.</div>`}`+
+      (isDm()?`<form class="f" id="tf"><label>Ny tråd</label><input id="tt" required><label><input type="checkbox" id="tp" checked> Synlig for spillere</label><div class="row"><button class="b" type="submit">Tilføj</button></div></form>`:"");
+  },
+  async admin(){
+    const us=await docs(collection(db,"users"));
+    const jr=(await docs(collection(db,"journal"))).length;
+    return `<h2>DM</h2><h3>Spillere</h3><table><tr><th>E-mail</th><th>Rolle</th><th>Karakter</th><th></th></tr>${us.map(u=>`<tr><td>${esc(u.email)}</td><td><select data-r="${u.id}">${["pending","player","dm"].map(r=>`<option ${r===u.role?"selected":""}>${r}</option>`).join("")}</select></td><td><select data-c="${u.id}"><option value="">-</option>${Object.keys(CHARS).map(k=>`<option value="${k}" ${k===u.character?"selected":""}>${CHARS[k]}</option>`).join("")}</select></td><td><button class="b small" data-usave="${u.id}">Gem</button></td></tr>`).join("")}</table>
+    <p class="subtle">Nye konti står som "pending", til du giver dem rolle "player" og en karakter.</p>
+    <h3>Startdata</h3>${jr?`<p class="subtle">Der er allerede data i journalen.</p>`:`<button class="b" id="seed">Importér journal, loot og tråde fra gammel logbog</button>`}`;
+  }
+};
+
+function lootTable(rows,canDel){
+  if(!rows.length) return `<div class="box">Intet her endnu.</div>`;
+  return `<table><tr><th>Genstand</th><th>Antal</th><th>Fra</th><th>Note</th>${isDm()?"<th>Ejer</th>":""}<th></th></tr>${rows.map(r=>`<tr class="${r.owner==="ikke-hentet"?"out":""}"><td>${esc(r.item)}${r.hidden?" (skjult)":""}</td><td>${esc(r.qty)}</td><td>${esc(r.source)}</td><td>${esc(r.note)}</td>${isDm()?`<td><select data-lo="${r.id}">${["dorin","rosilys","saelos","faelles","ufordelt","ikke-hentet"].map(o=>`<option value="${o}" ${o===r.owner?"selected":""}>${CHARS[o]||OWNERS[o]}</option>`).join("")}</select></td>`:""}<td>${canDel?`<button class="b small red" data-ldel="${r.id}">Slet</button>`:""}</td></tr>`).join("")}</table>`;
+}
+function lootForm(owner){
+  return `<h3>Tilføj genstand</h3><form class="f" id="lf2" data-o="${owner}"><label>Genstand</label><input id="li" required><div class="row"><div><label>Antal</label><input id="lq" value="1"></div><div><label>Fra</label><input id="ls"></div></div><label>Note</label><input id="ln">${isDm()?`<label><input type="checkbox" id="lh"> Skjult for spillere</label>`:""}<div class="row"><button class="b" type="submit">Tilføj</button></div></form>`;
+}
+
+// ---------- Bindings ----------
+const lootBind=()=>{
+  bindPicker();
+  document.querySelectorAll("[data-ldel]").forEach(b=>b.onclick=async()=>{ if(confirm("Slette?")){await deleteDoc(doc(db,"loot",b.dataset.ldel));render();} });
+  document.querySelectorAll("[data-lo]").forEach(s=>s.onchange=async()=>{await updateDoc(doc(db,"loot",s.dataset.lo),{owner:s.value});render();});
+  const f=$("#lf2"); if(f) f.onsubmit=async e=>{e.preventDefault();
+    await addDoc(collection(db,"loot"),{owner:f.dataset.o,item:$("#li").value,qty:$("#lq").value,source:$("#ls").value,note:$("#ln").value,hidden:isDm()&&$("#lh")?$("#lh").checked:false});render();};
+};
+const bind={
+  sheet:bindPicker, mine:lootBind, faelles:lootBind,
+  journal(){
+    document.querySelectorAll("[data-del]").forEach(b=>b.onclick=async()=>{if(confirm("Slette indlæg?")){await deleteDoc(doc(db,"journal",b.dataset.del));render();}});
+    document.querySelectorAll("[data-edit]").forEach(b=>b.onclick=async()=>{const e=(await getDoc(doc(db,"journal",b.dataset.edit))).data();
+      $("#jid").value=b.dataset.edit;$("#jt").value=e.title;$("#js").value=e.sort;$("#jst").value=e.status;$("#jb").value=(e.body||[]).join("\n\n");$("#jp").checked=e.published;$("#jt").scrollIntoView();});
+    const f=$("#jf"); if(f) f.onsubmit=async ev=>{ev.preventDefault();
+      const d={title:$("#jt").value,sort:Number($("#js").value),status:$("#jst").value,body:$("#jb").value.split(/\n\s*\n/).map(s=>s.trim()).filter(Boolean),published:$("#jp").checked};
+      const id=$("#jid").value; id? await setDoc(doc(db,"journal",id),d) : await addDoc(collection(db,"journal"),d); render();};
+  },
+  noter(){
+    bindPicker();
+    document.querySelectorAll("[data-ndel]").forEach(b=>b.onclick=async()=>{if(confirm("Slette note?")){await deleteDoc(doc(db,"notes",b.dataset.ndel));render();}});
+    const f=$("#nf"); if(!f) return;
+    const sync=()=>$("#ns").style.display=$("#nv").value==="shared"?"flex":"none"; $("#nv").onchange=sync; sync();
+    f.onsubmit=async e=>{e.preventDefault();
+      const v=$("#nv").value, sw=v==="shared"?[...document.querySelectorAll("#ns input:checked")].map(i=>i.value):[];
+      await addDoc(collection(db,"notes"),{author:myChar(),about:$("#na").value,body:$("#nb").value,visibility:v,sharedWith:sw,created:Date.now()});render();};
+  },
+  traade(){
+    document.querySelectorAll("[data-tdel]").forEach(b=>b.onclick=async()=>{await deleteDoc(doc(db,"threads",b.dataset.tdel));render();});
+    const f=$("#tf"); if(f) f.onsubmit=async e=>{e.preventDefault();await addDoc(collection(db,"threads"),{text:$("#tt").value,published:$("#tp").checked});render();};
+  },
+  admin(){
+    document.querySelectorAll("[data-usave]").forEach(b=>b.onclick=async()=>{const id=b.dataset.usave;
+      await updateDoc(doc(db,"users",id),{role:document.querySelector(`[data-r="${id}"]`).value,character:document.querySelector(`[data-c="${id}"]`).value});b.textContent="Gemt";});
+    const s=$("#seed"); if(s) s.onclick=async()=>{ s.disabled=true; await seed(); render(); };
+  }
+};
+
+async function seed(){
+  const J=[
+   ["1. Feylight Festival","Afsluttet",["Partyets første prøvelse fandt sted under Feylight-festivalen i Feylands. En sea hag lå bag urolighederne bag festens glade facade.","Kampen kostede Ethan livet. Sea hag'en blev drevet på flugt, men overlevede, og Rosilys tvivler stadig på, om festivalens ånd og moral kom uskadt igennem natten."]],
+   ["2. Road to Swordfall","Afsluttet",["På vejen mod Swordfall stødte gruppen på en kult og besejrede den. Relmars +1 longsword ligger formentlig stadig i møddingen ved kultens tilholdssted.","Undervejs fandt partyet 200 GP, og 25 GP kom fra opgøret med Copperstones, hvis familie nu søger hævn mod fey."]],
+   ["3. Snowman Cometh (sidespor)","Afsluttet",["Et magisk sidespor førte partyet ind i julemanden Klaus' demi-plane. Dorin blev hårdt ramt under opholdet, og Snemanden svor hævn over gruppen, før de fandt vej tilbage."]],
+   ["4. Shipwreck of the Sea Mephit","I gang",["På vej mod Valhenge ombord på lastskibet Sea Mephit (kaptajn Phinneus Volus) blev skibet forlist af en \"water devil\"-storm. Gruppen strandede på en øde ø sammen med styrmand Bozek One-Hand.","Partyet har udforsket øen og vraget og samlet alle værdigenstande i området, blandt andet den kæmpe perle og den forbandede gyldne tentakel-idol. Den begravede skat ved Storetræ-øen er endnu ikke fundet. Gruppen bruger den ufærdige tømmerflåde til at fragte tunge forsyninger tilbage til lejren."]]
   ];
-
-  var defaultThreads = [
-    {text:"Saelos' sande ed - er den virkelig en blodspagt med en \"hviskende stemme\", eller noget andet?", resolved:false},
-    {text:"Rosilys' profetiske syner - hvad varsler de?", resolved:false},
-    {text:"Copperstones søger hævn mod fey efter opgøret ved Swordfall.", resolved:false},
-    {text:"Snemanden svor hævn over partyet efter hændelserne i Klaus' demi-plane.", resolved:false}
-  ];
-
-  var KILDER = ["Feylight Festival","Road to Swordfall","Snowman Cometh","Shipwreck of the Sea Mephit","The Price of Power","Andet"];
-  var EJERE = ["Uafklaret","Ikke hentet","Party-lager","Party-kasse","Dorin","Rosilys","Saelos","Solgt/brugt"];
-
-  function loadLoot(){
-    try{
-      var raw = localStorage.getItem(LOOT_KEY);
-      if(raw) return JSON.parse(raw);
-    }catch(e){}
-    return JSON.parse(JSON.stringify(defaultLoot));
-  }
-  function saveLoot(data){
-    localStorage.setItem(LOOT_KEY, JSON.stringify(data));
-    flashSaved();
-  }
-  function loadThreads(){
-    try{
-      var raw = localStorage.getItem(THREADS_KEY);
-      if(raw) return JSON.parse(raw);
-    }catch(e){}
-    return JSON.parse(JSON.stringify(defaultThreads));
-  }
-  function saveThreads(data){
-    localStorage.setItem(THREADS_KEY, JSON.stringify(data));
-    flashSaved();
-  }
-
-  var saveFlashEl = document.getElementById('saveFlash');
-  var flashTimer = null;
-  function flashSaved(){
-    saveFlashEl.classList.add('show');
-    clearTimeout(flashTimer);
-    flashTimer = setTimeout(function(){ saveFlashEl.classList.remove('show'); }, 1200);
-  }
-
-  function selectHTML(options, current, cls){
-    var html = '<select class="' + cls + '">';
-    options.forEach(function(o){
-      html += '<option value="' + escapeAttr(o) + '"' + (o === current ? ' selected' : '') + '>' + escapeHtml(o) + '</option>';
-    });
-    // allow free text values not in list
-    if(options.indexOf(current) === -1 && current){
-      html += '<option value="' + escapeAttr(current) + '" selected>' + escapeHtml(current) + '</option>';
-    }
-    html += '</select>';
-    return html;
-  }
-  function escapeHtml(s){
-    return String(s).replace(/[&<>"']/g, function(c){
-      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
-    });
-  }
-  function escapeAttr(s){ return escapeHtml(s); }
-
-  var lootData = loadLoot();
-  var lootBody = document.getElementById('lootBody');
-
-  function renderLoot(){
-    lootBody.innerHTML = '';
-    lootData.forEach(function(row, idx){
-      var tr = document.createElement('tr');
-      if(!row.claimed) tr.classList.add('unclaimed');
-      tr.innerHTML =
-        '<td><input type="text" class="f-item" value="' + escapeAttr(row.item) + '"></td>' +
-        '<td class="col-qty"><input type="text" class="f-qty" value="' + escapeAttr(row.qty) + '"></td>' +
-        '<td>' + selectHTML(KILDER, row.kilde, 'f-kilde') + '</td>' +
-        '<td>' + selectHTML(EJERE, row.ejer, 'f-ejer') + '</td>' +
-        '<td><input type="text" class="f-note" value="' + escapeAttr(row.note) + '"></td>' +
-        '<td class="col-del"><button class="del-row" title="Slet række" data-idx="' + idx + '">✕</button></td>';
-      lootBody.appendChild(tr);
-
-      var itemInput = tr.querySelector('.f-item');
-      var qtyInput = tr.querySelector('.f-qty');
-      var kildeSel = tr.querySelector('.f-kilde');
-      var ejerSel = tr.querySelector('.f-ejer');
-      var noteInput = tr.querySelector('.f-note');
-
-      function commit(){
-        row.item = itemInput.value;
-        row.qty = qtyInput.value;
-        row.kilde = kildeSel.value;
-        row.ejer = ejerSel.value;
-        row.note = noteInput.value;
-        row.claimed = (ejerSel.value !== 'Ikke hentet');
-        tr.classList.toggle('unclaimed', !row.claimed);
-        saveLoot(lootData);
-      }
-      [itemInput, qtyInput, noteInput].forEach(function(el){
-        el.addEventListener('change', commit);
-      });
-      [kildeSel, ejerSel].forEach(function(el){
-        el.addEventListener('change', commit);
-      });
-
-      tr.querySelector('.del-row').addEventListener('click', function(){
-        var i = parseInt(this.dataset.idx, 10);
-        lootData.splice(i, 1);
-        saveLoot(lootData);
-        renderLoot();
-      });
-    });
-  }
-
-  document.getElementById('addRowBtn').addEventListener('click', function(){
-    lootData.push({item:"Ny genstand", qty:1, kilde:"Andet", ejer:"Uafklaret", note:"", claimed:true});
-    saveLoot(lootData);
-    renderLoot();
-  });
-  document.getElementById('resetBtn').addEventListener('click', function(){
-    if(confirm('Nulstil loot-listen til standardlisten fra de tre første eventyr? Dine egne ændringer forsvinder.')){
-      lootData = JSON.parse(JSON.stringify(defaultLoot));
-      saveLoot(lootData);
-      renderLoot();
-    }
-  });
-  document.getElementById('clearBtn').addEventListener('click', function(){
-    if(confirm('Ryd hele loot-listen?')){
-      lootData = [];
-      saveLoot(lootData);
-      renderLoot();
-    }
-  });
-
-  renderLoot();
-
-  // ---------- Threads ----------
-  var threadsData = loadThreads();
-  var threadsList = document.getElementById('threadsList');
-
-  function renderThreads(){
-    threadsList.innerHTML = '';
-    threadsData.forEach(function(t, idx){
-      var li = document.createElement('li');
-      if(t.resolved) li.classList.add('resolved');
-      var cbId = 'thread-' + idx;
-      li.innerHTML =
-        '<input type="checkbox" id="' + cbId + '"' + (t.resolved ? ' checked' : '') + '>' +
-        '<label for="' + cbId + '">' + escapeHtml(t.text) + '</label>';
-      threadsList.appendChild(li);
-      li.querySelector('input').addEventListener('change', function(){
-        t.resolved = this.checked;
-        li.classList.toggle('resolved', t.resolved);
-        saveThreads(threadsData);
-      });
-    });
-  }
-  renderThreads();
-
-})();
+  for(let i=0;i<J.length;i++) await addDoc(collection(db,"journal"),{sort:i+1,title:J[i][0],status:J[i][1],body:J[i][2],published:true});
+  await addDoc(collection(db,"journal"),{sort:5,title:"5. The Price of Power",status:"Planlagt",body:["Gullport med Fader Ezekiel, \"The Voice From the Deep\" og sahuagin."],published:false});
+  const L=[
+   ["Vicious Dagger",1,"ufordelt","Feylight Festival",""],["Cap of Elvenkind",1,"ufordelt","Feylight Festival",""],
+   ["Potion of Healing",6,"faelles","Feylight Festival",""],["Boots of the Winterlands",1,"ufordelt","Snowman Cometh",""],
+   ["Magiske cookies",1,"faelles","Snowman Cometh","Fra Klaus' demi-plane"],["Killer Carrot (+1 short sword, kuldeskade)",1,"ufordelt","Snowman Cometh",""],
+   ["Guld","200 gp","faelles","Road to Swordfall",""],["Guld","25 gp","faelles","Road to Swordfall","Fra Copperstones"],
+   ["Kæmpe perle",1,"faelles","Sea Mephit","Fra vraglasten"],["Gylden tentakel-idol",1,"faelles","Sea Mephit","Forbandet: DC 20 Wisdom save, ellers halv healing fra long rest indtil Remove Curse"],
+   ["Relmars +1 Longsword",1,"ikke-hentet","Road to Swordfall","Ligger stadig i møddingen"],["Safe",1,"ikke-hentet","Road to Swordfall","Indhold ukendt (ca. 200 gp)"],
+   ["Candy Cane-bolte","?","ikke-hentet","Snowman Cometh",""],["Begravet skat",1,"ikke-hentet","Sea Mephit","Storetræ-øen, lokation 2"]];
+  for(const l of L) await addDoc(collection(db,"loot"),{item:l[0],qty:String(l[1]),owner:l[2],source:l[3],note:l[4],hidden:false});
+  for(const t of ["Saelos' sande ed: er den en blodspagt med en \"hviskende stemme\", eller noget andet?","Rosilys' profetiske syner: hvad varsler de?","Copperstones søger hævn mod fey efter opgøret ved Swordfall.","Snemanden svor hævn over partyet efter Klaus' demi-plane."])
+    await addDoc(collection(db,"threads"),{text:t,published:true});
+}
 </script>
-
 </body>
 </html>
