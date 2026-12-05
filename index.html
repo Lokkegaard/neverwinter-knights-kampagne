@@ -82,7 +82,7 @@ const app = initializeApp({
 });
 const auth = getAuth(app), db = getFirestore(app);
 
-const CHARS = {dorin:"Dorin", rosilys:"Rosilys Morningdew", saelos:"Saelos"};
+const CHARS = {dorin:"Dorrin", rosilys:"Rosilys Morningdew", saelos:"Saelos"};
 const OWNERS = {faelles:"Fælles", ufordelt:"Ufordelt", "ikke-hentet":"Ikke hentet"};
 const SHARED = ["faelles","ufordelt"];
 
@@ -172,7 +172,11 @@ const VIEWS={
   },
   async sheet(){
     const c=myChar();
-    return `<h2>Character sheet</h2>${dmPicker()}`+(c?`<p class="subtle">${esc(CHARS[c])}</p><div class="sheet"><img alt="Character sheet" src="sheets/${c}.png" onerror="this.parentNode.innerHTML='<div class=box>Dit character sheet er ikke lagt op endnu.</div>'"></div>`:`<div class="box">Ingen karakter tildelt.</div>`);
+    if(!c) return `<h2>Character sheet</h2>${dmPicker()}<div class="box">Ingen karakter tildelt.</div>`;
+    const s=await getDoc(doc(db,"characters",c)); const img=s.exists()?s.data().sheet:"";
+    return `<h2>Character sheet</h2>${dmPicker()}<p class="subtle">${esc(CHARS[c])}</p>`+
+      (img?`<div class="sheet"><img alt="Character sheet" src="${img}"></div>`:`<div class="box">Dit character sheet er ikke lagt op endnu.</div>`)+
+      `<h3>Upload sheet (billede)</h3><form class="f" id="sf"><input type="file" id="sfile" accept="image/*"><div class="err" id="ser"></div></form>`;
   },
   async mine(){
     const c=myChar(); if(!c) return `<h2>Mit loot</h2><div class="box">Ingen karakter tildelt.</div>`;
@@ -236,8 +240,18 @@ const lootBind=()=>{
     await addDoc(collection(db,"loot"),{owner:f.dataset.o,item:$("#li").value,qty:$("#lq").value,source:$("#ls").value,note:$("#ln").value,hidden:isDm()&&$("#lh")?$("#lh").checked:false});render();};
 };
 const bind={
-  bio(){ bindPicker(); const f=$("#bf"); if(f) f.onsubmit=async e=>{e.preventDefault(); await setDoc(doc(db,"characters",myChar()),{bio:$("#bt").value}); render();}; },
-  alt:lootBind, sheet:bindPicker, mine:lootBind, faelles:lootBind,
+  bio(){ bindPicker(); const f=$("#bf"); if(f) f.onsubmit=async e=>{e.preventDefault(); await setDoc(doc(db,"characters",myChar()),{bio:$("#bt").value},{merge:true}); render();}; },
+  alt:lootBind,
+  sheet(){ bindPicker(); const f=$("#sfile"); if(!f) return; f.onchange=async()=>{
+    const file=f.files[0]; if(!file) return; $("#ser").textContent="Gemmer ...";
+    try{
+      const bmp=await createImageBitmap(file); const w=Math.min(1100,bmp.width), h=Math.round(bmp.height*w/bmp.width);
+      const cv=document.createElement("canvas"); cv.width=w; cv.height=h; cv.getContext("2d").drawImage(bmp,0,0,w,h);
+      let q=0.85, url=cv.toDataURL("image/jpeg",q); while(url.length>900000 && q>0.4){q-=0.1; url=cv.toDataURL("image/jpeg",q);}
+      if(url.length>900000) throw new Error("Billedet er for stort.");
+      await setDoc(doc(db,"characters",myChar()),{sheet:url},{merge:true}); render();
+    }catch(e){ $("#ser").textContent="Fejl: "+e.message; }
+  }; }, mine:lootBind, faelles:lootBind,
   journal(){
     document.querySelectorAll("[data-del]").forEach(b=>b.onclick=async()=>{if(confirm("Slette indlæg?")){await deleteDoc(doc(db,"journal",b.dataset.del));render();}});
     document.querySelectorAll("[data-edit]").forEach(b=>b.onclick=async()=>{const e=(await getDoc(doc(db,"journal",b.dataset.edit))).data();
