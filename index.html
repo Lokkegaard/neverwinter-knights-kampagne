@@ -41,6 +41,19 @@
   tr.out{background:#fbeecb}
   .box{background:#fffaf0;border:1px dashed var(--bd);border-radius:4px;padding:18px;text-align:center;color:var(--soft)}
   .sheet{text-align:center}.sheet img{max-width:100%;border:1px solid var(--bd);border-radius:4px;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+  .cs{background:#fffaf0;border:2px solid var(--bd);border-radius:6px;padding:16px}
+  .cs .top{border-bottom:2px solid var(--gold);padding-bottom:8px;margin-bottom:12px}
+  .cs .top h3{margin:0;font-size:1.5rem}
+  .cs .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px}
+  .cs .stat{border:1px solid var(--bd);border-radius:6px;text-align:center;padding:8px;background:var(--parch)}
+  .cs .stat b{display:block;font-size:1.5rem;color:var(--mar-d)} .cs .stat span{font-size:.75rem;text-transform:uppercase;color:var(--soft)}
+  .cs .stat input{text-align:center;font-size:1.3rem;width:70px;display:inline-block}
+  .cs .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+  .cs ul{list-style:none;padding:0;margin:0} .cs li{display:flex;justify-content:space-between;border-bottom:1px dotted var(--bd);padding:2px 0;font-size:.95rem}
+  .cs .pre{white-space:pre-wrap;line-height:1.45;font-size:.95rem}
+  .cs h4{margin:14px 0 6px;color:var(--mar-d);text-transform:uppercase;font-size:.85rem;border-bottom:1px solid var(--gold-l)}
+  .ed{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+  .ed label{font-size:.8rem;color:var(--soft)} .ed .chk{display:flex;gap:6px;align-items:center}
   form.f{background:#fffaf0;border:1px solid var(--bd);border-radius:4px;padding:12px;margin:12px 0;display:grid;gap:8px}
   form.f label{font-size:.9rem;color:var(--soft)}
   input,select,textarea{width:100%;padding:6px 8px;border:1px solid var(--bd);border-radius:3px;background:#fff;color:var(--ink);font-size:1rem}
@@ -144,7 +157,57 @@ async function render(){
   catch(e){ $("#main").innerHTML=`<div class="box">Kunne ikke hente data: ${esc(e.message)}</div>`; }
 }
 const dmPicker = () => isDm() ? `<p class="subtle">Som DM ser du som: <select id="asc" style="width:auto">${Object.keys(CHARS).map(k=>`<option value="${k}" ${k===asChar?"selected":""}>${CHARS[k]}</option>`).join("")}</select></p>` : "";
-const bindPicker = () => { const s=$("#asc"); if(s) s.onchange=()=>{asChar=s.value;render();}; };
+const bindPicker = () => { const s=$("#asc"); if(s) s.onchange=()=>{asChar=s.value;sheetEdit=false;render();}; };
+
+// ---------- Character sheet ----------
+const ABS=[["str","Styrke"],["dex","Smidighed"],["con","Konstitution"],["int","Intelligens"],["wis","Visdom"],["cha","Karisma"]];
+const SKILLS=[["acrobatics","Acrobatics","dex"],["animal","Animal Handling","wis"],["arcana","Arcana","int"],["athletics","Athletics","str"],["deception","Deception","cha"],["history","History","int"],["insight","Insight","wis"],["intimidation","Intimidation","cha"],["investigation","Investigation","int"],["medicine","Medicine","wis"],["nature","Nature","int"],["perception","Perception","wis"],["performance","Performance","cha"],["persuasion","Persuasion","cha"],["religion","Religion","int"],["sleight","Sleight of Hand","dex"],["stealth","Stealth","dex"],["survival","Survival","wis"]];
+let sheetEdit=false;
+const amod=s=>Math.floor((Number(s||10)-10)/2);
+const sg=n=>(n>=0?"+":"")+n;
+const lines=t=>String(t||"").split("\n").map(s=>s.trim()).filter(Boolean);
+function sheetView(d){
+  const ab=d.ab||{}, pb=Number(d.prof||2), sv=d.sv||[], sk=d.sk||[];
+  const st=(l,v)=>`<div class="stat"><span>${l}</span><b>${esc(v)}</b></div>`;
+  const abil=ABS.map(([k,n])=>`<div class="stat"><span>${n}</span><b>${sg(amod(ab[k]))}</b>${esc(ab[k])}</div>`).join("");
+  const saves=ABS.map(([k,n])=>`<li><span>${sv.includes(k)?"● ":"○ "}${n}</span><b>${sg(amod(ab[k])+(sv.includes(k)?pb:0))}</b></li>`).join("");
+  const skills=SKILLS.map(([k,n,a])=>`<li><span>${sk.includes(k)?"● ":"○ "}${n} <small>(${a.toUpperCase()})</small></span><b>${sg(amod(ab[a])+(sk.includes(k)?pb:0))}</b></li>`).join("");
+  const pp=10+amod(ab.wis)+(sk.includes("perception")?pb:0);
+  const atk=lines(d.atk).map(l=>l.split("|").map(s=>s.trim())).map(a=>`<tr><td>${esc(a[0])}</td><td>${esc(a[1]||"")}</td><td>${esc(a[2]||"")}</td></tr>`).join("");
+  const slots=lines(d.slots).map(l=>l.split("|").map(s=>s.trim())).map((a,i)=>`<li><span>Niveau ${esc(a[0])}</span><span><input type="number" class="slotu" data-i="${i}" value="${esc(a[2]||0)}" style="width:60px;display:inline-block"> brugt af ${esc(a[1])}</span></li>`).join("");
+  const spells=lines(d.spells).map(l=>{const i=l.indexOf(":");return `<h4>${i<0?"":(l.slice(0,i).trim()==="0"?"Cantrips":"Niveau "+esc(l.slice(0,i).trim()))}</h4><div class="pre">${esc(i<0?l:l.slice(i+1).trim())}</div>`}).join("");
+  return `<div class="cs"><div class="top"><h3>${esc(d.name)}</h3><div class="subtle">${[d.cls,d.race,d.bg,d.align].filter(Boolean).map(esc).join(" · ")}</div></div>
+  <div class="grid">${st("Færdighedsbonus",sg(pb))}${st("AC",d.ac)}${st("Initiativ",d.init)}${st("Fart",d.speed)}${st("Passiv Perception",pp)}${st("Hit Dice",d.hd)}
+  <div class="stat"><span>HP nu / max</span><input type="number" id="hpc" value="${esc(d.hpcur)}"> / ${esc(d.hpmax)}</div>
+  <div class="stat"><span>Midlertidig HP</span><input type="number" id="hpt" value="${esc(d.hptemp||0)}"></div></div>
+  <div class="grid">${abil}</div>
+  <div class="cols"><div><h4>Saving throws</h4><ul>${saves}</ul><h4>Færdigheder</h4><ul>${skills}</ul></div>
+  <div><h4>Angreb</h4>${atk?`<table><tr><th>Navn</th><th>Bonus</th><th>Skade</th></tr>${atk}</table>`:"<div class=subtle>Ingen</div>"}<h4>Egenskaber</h4><div class="pre">${esc(d.feat)}</div><h4>Sprog og øvrige færdigheder</h4><div class="pre">${esc(d.langs)}</div></div>
+  <div><h4>Udstyr</h4><div class="pre">${esc(d.equip)}</div>
+  <h4>Besværgelser (${esc(d.spab||"")}, DC ${esc(d.spdc||"")}, angreb ${esc(d.spatk||"")})</h4>${slots?`<ul>${slots}</ul>`:""}${spells}</div></div></div>`;
+}
+function sheetForm(d){
+  const ab=d.ab||{}, sv=d.sv||[], sk=d.sk||[];
+  const f=(id,l,v,t="text")=>`<div><label>${l}</label><input id="sf_${id}" type="${t}" value="${esc(v??"")}"></div>`;
+  const ta=(id,l,v,h)=>`<label>${l}${h?` <span class="subtle">(${h})</span>`:""}</label><textarea id="sf_${id}">${esc(v||"")}</textarea>`;
+  return `<form class="f" id="sheetf"><div class="ed">${f("name","Navn",d.name)}${f("cls","Klasse og level",d.cls)}${f("race","Race",d.race)}${f("bg","Baggrund",d.bg)}${f("align","Alignment",d.align)}
+  ${f("prof","Færdighedsbonus",d.prof??2,"number")}${f("ac","AC",d.ac,"number")}${f("init","Initiativ",d.init)}${f("speed","Fart",d.speed)}${f("hpmax","HP max",d.hpmax,"number")}${f("hpcur","HP nu",d.hpcur,"number")}${f("hptemp","Midl. HP",d.hptemp??0,"number")}${f("hd","Hit Dice",d.hd)}</div>
+  <label>Egenskabsscores</label><div class="ed">${ABS.map(([k,n])=>f("ab_"+k,n,ab[k],"number")).join("")}</div>
+  <label>Saving throws (kryds = færdighed)</label><div class="ed">${ABS.map(([k,n])=>`<label class="chk"><input type="checkbox" id="sv_${k}" ${sv.includes(k)?"checked":""}> ${n}</label>`).join("")}</div>
+  <label>Færdigheder (kryds = færdighed)</label><div class="ed">${SKILLS.map(([k,n])=>`<label class="chk"><input type="checkbox" id="sk_${k}" ${sk.includes(k)?"checked":""}> ${n}</label>`).join("")}</div>
+  ${ta("atk","Angreb",d.atk,"én pr. linje: Navn | bonus | skade")}${ta("feat","Egenskaber",d.feat)}${ta("langs","Sprog og øvrige færdigheder",d.langs)}${ta("equip","Udstyr",d.equip)}
+  <div class="ed">${f("spab","Spellcasting-evne",d.spab)}${f("spdc","Spell save DC",d.spdc)}${f("spatk","Spell attack",d.spatk)}</div>
+  ${ta("slots","Spell slots",d.slots,"én pr. linje: niveau | total | brugt")}${ta("spells","Besværgelser",d.spells,"én pr. linje: 0: cantrip1, cantrip2")}
+  <div class="row"><button class="b" type="submit">Gem sheet</button>${d.name?`<button class="b red" type="button" id="scancel">Annuller</button>`:""}</div><div class="err" id="ser"></div></form>`;
+}
+function sheetCollect(){
+  const g=id=>document.getElementById("sf_"+id).value;
+  const n=id=>g(id)===""?"":Number(g(id));
+  const ab={}; ABS.forEach(([k])=>ab[k]=n("ab_"+k));
+  return {name:g("name"),cls:g("cls"),race:g("race"),bg:g("bg"),align:g("align"),prof:n("prof"),ac:n("ac"),init:g("init"),speed:g("speed"),hpmax:n("hpmax"),hpcur:n("hpcur"),hptemp:n("hptemp"),hd:g("hd"),ab,
+    sv:ABS.map(([k])=>k).filter(k=>document.getElementById("sv_"+k).checked), sk:SKILLS.map(([k])=>k).filter(k=>document.getElementById("sk_"+k).checked),
+    atk:g("atk"),feat:g("feat"),langs:g("langs"),equip:g("equip"),spab:g("spab"),spdc:g("spdc"),spatk:g("spatk"),slots:g("slots"),spells:g("spells")};
+}
 
 // ---------- Views ----------
 const VIEWS={
@@ -173,10 +236,10 @@ const VIEWS={
   async sheet(){
     const c=myChar();
     if(!c) return `<h2>Character sheet</h2>${dmPicker()}<div class="box">Ingen karakter tildelt.</div>`;
-    const s=await getDoc(doc(db,"characters",c)); const img=s.exists()?s.data().sheet:"";
-    return `<h2>Character sheet</h2>${dmPicker()}<p class="subtle">${esc(CHARS[c])}</p>`+
-      (img?`<div class="sheet"><img alt="Character sheet" src="${img}"></div>`:`<div class="box">Dit character sheet er ikke lagt op endnu.</div>`)+
-      `<h3>Upload sheet (billede)</h3><form class="f" id="sf"><input type="file" id="sfile" accept="image/*"><div class="err" id="ser"></div></form>`;
+    const s=await getDoc(doc(db,"characters",c)); const d=s.exists()?s.data().sd:null;
+    const head=`<h2>Character sheet</h2>${dmPicker()}`;
+    if(sheetEdit||!d) return head+sheetForm(d||{});
+    return head+sheetView(d)+`<div class="row"><button class="b" id="sedit">Ret sheet</button></div>`;
   },
   async mine(){
     const c=myChar(); if(!c) return `<h2>Mit loot</h2><div class="box">Ingen karakter tildelt.</div>`;
@@ -242,16 +305,17 @@ const lootBind=()=>{
 const bind={
   bio(){ bindPicker(); const f=$("#bf"); if(f) f.onsubmit=async e=>{e.preventDefault(); await setDoc(doc(db,"characters",myChar()),{bio:$("#bt").value},{merge:true}); render();}; },
   alt:lootBind,
-  sheet(){ bindPicker(); const f=$("#sfile"); if(!f) return; f.onchange=async()=>{
-    const file=f.files[0]; if(!file) return; $("#ser").textContent="Gemmer ...";
-    try{
-      const bmp=await createImageBitmap(file); const w=Math.min(1100,bmp.width), h=Math.round(bmp.height*w/bmp.width);
-      const cv=document.createElement("canvas"); cv.width=w; cv.height=h; cv.getContext("2d").drawImage(bmp,0,0,w,h);
-      let q=0.85, url=cv.toDataURL("image/jpeg",q); while(url.length>900000 && q>0.4){q-=0.1; url=cv.toDataURL("image/jpeg",q);}
-      if(url.length>900000) throw new Error("Billedet er for stort.");
-      await setDoc(doc(db,"characters",myChar()),{sheet:url},{merge:true}); render();
-    }catch(e){ $("#ser").textContent="Fejl: "+e.message; }
-  }; }, mine:lootBind, faelles:lootBind,
+  sheet(){ bindPicker();
+    const ref=()=>doc(db,"characters",myChar());
+    const load=async()=>(await getDoc(ref())).data().sd;
+    const e=$("#sedit"); if(e) e.onclick=()=>{sheetEdit=true;render();};
+    const c=$("#scancel"); if(c) c.onclick=()=>{sheetEdit=false;render();};
+    const f=$("#sheetf"); if(f) f.onsubmit=async ev=>{ev.preventDefault();
+      try{ await setDoc(ref(),{sd:sheetCollect()},{merge:true}); sheetEdit=false; render(); }catch(x){ $("#ser").textContent="Fejl: "+x.message; } };
+    const hp=$("#hpc"); if(hp) hp.onchange=async()=>{ const d=await load(); d.hpcur=Number(hp.value); await setDoc(ref(),{sd:d},{merge:true}); };
+    const ht=$("#hpt"); if(ht) ht.onchange=async()=>{ const d=await load(); d.hptemp=Number(ht.value); await setDoc(ref(),{sd:d},{merge:true}); };
+    document.querySelectorAll(".slotu").forEach(i=>i.onchange=async()=>{ const d=await load(); const L=lines(d.slots).map(l=>l.split("|").map(s=>s.trim())); L[Number(i.dataset.i)][2]=i.value; d.slots=L.map(a=>a.join(" | ")).join("\n"); await setDoc(ref(),{sd:d},{merge:true}); });
+  }, mine:lootBind, faelles:lootBind,
   journal(){
     document.querySelectorAll("[data-del]").forEach(b=>b.onclick=async()=>{if(confirm("Slette indlæg?")){await deleteDoc(doc(db,"journal",b.dataset.del));render();}});
     document.querySelectorAll("[data-edit]").forEach(b=>b.onclick=async()=>{const e=(await getDoc(doc(db,"journal",b.dataset.edit))).data();
