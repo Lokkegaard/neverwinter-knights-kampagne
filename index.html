@@ -84,7 +84,7 @@ const auth = getAuth(app), db = getFirestore(app);
 
 const CHARS = {dorin:"Dorin", rosilys:"Rosilys Morningdew", saelos:"Saelos"};
 const OWNERS = {faelles:"Fælles", ufordelt:"Ufordelt", "ikke-hentet":"Ikke hentet"};
-const SHARED = ["faelles","ufordelt","ikke-hentet"];
+const SHARED = ["faelles","ufordelt"];
 
 let user=null, profile=null, view="journal", asChar=null;
 const $ = s => document.querySelector(s);
@@ -183,7 +183,8 @@ const VIEWS={
     const l=isDm()? await docs(collection(db,"loot")) : await docs(query(collection(db,"loot"),where("owner","in",SHARED),where("hidden","==",false)));
     const sh=l.filter(x=>SHARED.includes(x.owner));
     const g=o=>sh.filter(x=>x.owner===o);
-    return `<h2>Fælles loot</h2><h3>Gruppens fælles ting</h3>${lootTable(g("faelles"),true)}<h3>Ufordelt</h3>${lootTable(g("ufordelt"),isDm())}<h3>Endnu ikke hentet</h3>${lootTable(g("ikke-hentet"),isDm())}${lootForm("faelles")}`;
+    const nh=isDm()?`<h3>Endnu ikke hentet (kun DM)</h3>${lootTable(l.filter(x=>x.owner==="ikke-hentet"),true)}`:"";
+    return `<h2>Fælles loot</h2><h3>Gruppens fælles ting</h3>${lootTable(g("faelles"),true)}<h3>Ufordelt</h3>${lootTable(g("ufordelt"),isDm())}${nh}${lootForm("faelles")}`;
   },
   async noter(){
     const me=myChar(); let all=[];
