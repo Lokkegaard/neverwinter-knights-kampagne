@@ -320,7 +320,7 @@ const VIEWS={
       const r=await Promise.all([
         docs(query(collection(db,"notes"),where("author","==",me))),
         docs(query(collection(db,"notes"),where("visibility","==","all"))),
-        docs(query(collection(db,"notes"),where("sharedWith","array-contains",me)))]);
+        docs(query(collection(db,"notes"),where("visibility","==","shared"),where("sharedWith","array-contains",me)))]);
       const m=new Map(); r.flat().forEach(n=>m.set(n.id,n)); all=[...m.values()];
     }
     all.sort((a,b)=>(b.created||0)-(a.created||0));
