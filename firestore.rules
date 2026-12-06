@@ -1,0 +1,37 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function hasProfile() { return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)); }
+    function prof() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+    function isDm() { return hasProfile() && prof().role == 'dm'; }
+    function myChar() { return hasProfile() ? prof().character : ''; }
+
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isDm());
+      allow create: if signedIn() && request.auth.uid == uid && request.resource.data.role == 'pending' && request.resource.data.character == '';
+      allow update, delete: if isDm();
+    }
+    match /characters/{id} {
+      allow read, write: if isDm() || (hasProfile() && myChar() == id);
+    }
+    match /journal/{id} {
+      allow read: if signedIn() && (resource.data.published == true || isDm());
+      allow write: if isDm();
+    }
+    match /threads/{id} {
+      allow read: if signedIn() && (resource.data.published == true || isDm());
+      allow write: if isDm();
+    }
+    match /loot/{id} {
+      allow read: if isDm() || (hasProfile() && resource.data.owner == myChar()) || (hasProfile() && resource.data.owner in ['faelles','ufordelt'] && resource.data.hidden == false);
+      allow create, update: if isDm() || (hasProfile() && (request.resource.data.owner == myChar() || request.resource.data.owner == 'faelles') && request.resource.data.hidden == false);
+      allow delete: if isDm() || (hasProfile() && (resource.data.owner == myChar() || resource.data.owner == 'faelles'));
+    }
+    match /notes/{id} {
+      allow read: if isDm() || (hasProfile() && (resource.data.author == myChar() || resource.data.visibility == 'all' || (resource.data.visibility == 'shared' && myChar() in resource.data.sharedWith)));
+      allow create: if isDm() || (hasProfile() && request.resource.data.author == myChar());
+      allow update, delete: if isDm() || (hasProfile() && resource.data.author == myChar());
+    }
+  }
+}

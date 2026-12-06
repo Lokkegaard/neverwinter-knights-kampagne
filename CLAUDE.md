@@ -1,0 +1,38 @@
+# Neverwinter Knights: Fejder & Feylys, logbog
+
+Logbogshjemmeside til Henriks D&D-kampagne (Henrik er DM). Spillerne er Dorrin (Paladin 3), Rosilys Morningdew og Saelos.
+Siden: https://lokkegaard.github.io/neverwinter-knights-kampagne/
+
+## Stak
+- Én fil: `index.html` (HTML, CSS og JS i ét, ES-moduler). Ingen build.
+- Hosting: GitHub Pages fra `main`, repo `Lokkegaard/neverwinter-knights-kampagne`. Push til `main` deployer.
+- Backend: Firebase-projekt `neverwinter-knights` (Spark-plan, gratis). Auth (e-mail/kodeord) og Cloud Firestore.
+- Firebase-webconfig står i `index.html`. Den er offentlig af design. Sikkerheden ligger i `firestore.rules`.
+- Deploy af regler: `firebase deploy --only firestore:rules`. Siden: `git push`.
+
+## Regler for indhold (vigtigt)
+- Al tekst på dansk, med korrekte æ, ø, å. Ingen lange tankestreger (em dashes).
+- Journalindlæg skrives som dagbog i datid med "jeg" og "vi", uden at sige hvilken karakter der skriver.
+- Spillere må ALDRIG se: planlagte eventyr, DM-viden, genstande med owner `ikke-hentet`, andre spilleres sheets/noter, ting markeret skjult.
+- DM-viden lægges i journalindlæg med `published:false` (titel starter med "DM:").
+- Skrift: IM Fell English og MedievalSharp. Pergament-tema.
+- Brugeren ønsker korte, direkte svar.
+
+## Datamodel (Firestore)
+- `users/{uid}`: `{role: pending|player|dm, character: ''|dorin|rosilys|saelos, email}`. Nye brugere oprettes selv som `pending`. DM tildeler rolle og karakter i DM-fanen. Karakter-nøglen `dorin` vises som "Dorrin".
+- `journal`: `{sort, title, status: Afsluttet|I gang|Planlagt, body: string[], published}`.
+- `threads`: `{text, published}` (åbne tråde).
+- `loot`: `{owner: dorin|rosilys|saelos|faelles|ufordelt|ikke-hentet, item, qty, source, note, hidden}`.
+- `notes`: `{author, about, body, visibility: private|shared|all, sharedWith[], created}`.
+- `characters/{char}`: `{bio, sd: {...sheet-data...}, qs: [{t, a}]}`. `sd` er det levende character sheet (stats, saves, skills, angreb, udstyr, spells, slots, HP). `qs` er spørgsmål fra DM, som spilleren får ved login.
+
+## Sikkerhedsregler (se firestore.rules)
+Rollen læses via `get()` på `users/{uid}`. Spørgsmål mod databasen skal passe til reglerne (fx loot: `owner == myChar` eller `owner in ['faelles','ufordelt'] and hidden == false`). Ændr aldrig regler, så en spiller kan læse andres data. Test med en rigtig spillerkonto.
+
+## Næste mål
+Brug siden under sessioner: "Vis for spillerne" (kort/handouts live via Firestore onSnapshot), initiativ/encounter-tracker, DM-oversigt over gruppen, DM-skærm. Owlbear Rodeo bruges stadig til gitter, tåge og tokens. Billeder skal være under ca. 900 KB (gemmes som data-URL i Firestore). Firebase Storage kræver betalt plan, så undgå det.
+
+## Kendt tilstand
+- Spillerne er endnu ikke inviteret (siden skal være en overraskelse).
+- Canva-sheets blev droppet. Sheets er nu levende i siden.
+- Åbne spørgsmål til Dorrin ligger som `qs` i `characters/dorin`.
