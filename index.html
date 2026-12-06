@@ -148,6 +148,24 @@ function start(){
   $("#nav").innerHTML=tabs.map(t=>`<button data-v="${t[0]}">${t[1]}</button>`).join("");
   $("#nav").onclick=e=>{const v=e.target.dataset&&e.target.dataset.v; if(v){view=v;render();}};
   render();
+  if(!isDm() && profile.character) askQuestions();
+}
+
+// Spørgsmål fra DM vises ved login, indtil de er besvaret
+async function askQuestions(){
+  try{
+    const ref=doc(db,"characters",profile.character); const s=await getDoc(ref);
+    const qs=(s.exists()&&s.data().qs)||[]; const open=qs.map((q,i)=>({q,i})).filter(x=>!x.q.a);
+    if(!open.length) return;
+    const ov=document.createElement("div");
+    ov.style.cssText="position:fixed;inset:0;background:rgba(20,12,6,.75);z-index:50;display:flex;align-items:center;justify-content:center;padding:14px;overflow:auto";
+    ov.innerHTML=`<div class="page" style="max-width:560px;padding:20px"><h2>Din DM har spørgsmål</h2><form class="f" id="qaf">${open.map((x,k)=>`<label>${esc(x.q.t)}</label><input data-k="${k}" required>`).join("")}<div class="row"><button class="b" type="submit">Send svar</button><button class="b red" type="button" id="qlater">Senere</button></div></form></div>`;
+    document.body.appendChild(ov);
+    $("#qlater").onclick=()=>ov.remove();
+    $("#qaf").onsubmit=async ev=>{ev.preventDefault();
+      open.forEach((x,k)=>{qs[x.i].a=ov.querySelector(`[data-k="${k}"]`).value;});
+      await setDoc(ref,{qs},{merge:true}); ov.remove();};
+  }catch(e){}
 }
 
 async function render(){
@@ -236,10 +254,12 @@ const VIEWS={
   async sheet(){
     const c=myChar();
     if(!c) return `<h2>Character sheet</h2>${dmPicker()}<div class="box">Ingen karakter tildelt.</div>`;
-    const s=await getDoc(doc(db,"characters",c)); const d=s.exists()?s.data().sd:null;
+    const s=await getDoc(doc(db,"characters",c)); const sd=s.exists()?s.data():{}; const d=sd.sd||null;
     const head=`<h2>Character sheet</h2>${dmPicker()}`;
     if(sheetEdit||!d) return head+sheetForm(d||{});
-    return head+sheetView(d)+`<div class="row"><button class="b" id="sedit">Ret sheet</button></div>`;
+    const qs=sd.qs||[];
+    const dmq=isDm()?`<h3>Spørgsmål til spilleren</h3><p class="subtle">Spilleren bliver spurgt ved næste login, indtil spørgsmålet er besvaret.</p><ul class="qlist">${qs.map((q,i)=>`<li><span>${esc(q.t)}<br><b>${q.a?esc(q.a):"(ubesvaret)"}</b></span><button class="b small red" data-qdel="${i}">Slet</button></li>`).join("")||"<li>Ingen spørgsmål</li>"}</ul><form class="f" id="qf"><input id="qt" placeholder="Nyt spørgsmål" required><div class="row"><button class="b" type="submit">Stil spørgsmål</button></div></form>`:"";
+    return head+sheetView(d)+`<div class="row"><button class="b" id="sedit">Ret sheet</button></div>`+dmq;
   },
   async mine(){
     const c=myChar(); if(!c) return `<h2>Mit loot</h2><div class="box">Ingen karakter tildelt.</div>`;
@@ -309,6 +329,9 @@ const bind={
     const ref=()=>doc(db,"characters",myChar());
     const load=async()=>(await getDoc(ref())).data().sd;
     const e=$("#sedit"); if(e) e.onclick=()=>{sheetEdit=true;render();};
+    const qs=async()=>{const s=await getDoc(ref()); return (s.exists()&&s.data().qs)||[];};
+    const qf=$("#qf"); if(qf) qf.onsubmit=async ev=>{ev.preventDefault(); const q=await qs(); q.push({t:$("#qt").value,a:""}); await setDoc(ref(),{qs:q},{merge:true}); render();};
+    document.querySelectorAll("[data-qdel]").forEach(b=>b.onclick=async()=>{const q=await qs(); q.splice(Number(b.dataset.qdel),1); await setDoc(ref(),{qs:q},{merge:true}); render();});
     const c=$("#scancel"); if(c) c.onclick=()=>{sheetEdit=false;render();};
     const f=$("#sheetf"); if(f) f.onsubmit=async ev=>{ev.preventDefault();
       try{ await setDoc(ref(),{sd:sheetCollect()},{merge:true}); sheetEdit=false; render(); }catch(x){ $("#ser").textContent="Fejl: "+x.message; } };
