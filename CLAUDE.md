@@ -26,6 +26,7 @@ Siden: https://lokkegaard.github.io/neverwinter-knights-kampagne/
 - `notes`: `{author, about, body, visibility: private|shared|all, sharedWith[], created}`.
 - `characters/{char}`: `{bio, sd: {...sheet-data...}, qs: [{t, a}]}`. `sd` er det levende character sheet (stats, saves, skills, angreb, udstyr, spells, slots, HP). `qs` er spørgsmål fra DM, som spilleren får ved login.
 - `encounters/current` (kun DM): initiativtrackerens fulde tilstand. `live/current`: den filtrerede version spillerne ser (ingen skjulte væsener, ingen monster-HP-tal).
+- `adventures/{slug}` (kun DM): `{title, level, summary, source, scenes[{id, group, title, reads[{label,t}], dm, checks[{dc,t}], encounters[{name,tactics,monsters[{name,count,hp,ac,bonus,stat}]}], loot[{item,qty,note}], maps[]}], maps[{key,title,dm,th}], done{}, given{}}`. `adventureImgs/{slug}__{kortnøgle}` (kun DM): `{img}`.
 - `dm/screen` (kun DM): `{scene, npcs, husk}`, private noter på DM-skærmen.
 - `handouts/{id}` (kun DM): `{title, kind: kort|handout, th, text, hasImg, created}`. `handoutImgs/{id}` (kun DM): `{img}` (JPEG data-URL under ca. 850 KB). `live/show`: `{active, hid, title, kind, text, img, updated}`, det spillerne ser lige nu som overlay.
 
@@ -35,8 +36,15 @@ Siden: https://lokkegaard.github.io/neverwinter-knights-kampagne/
 ## Sikkerhedsregler (se firestore.rules)
 Rollen læses via `get()` på `users/{uid}`. Spørgsmål mod databasen skal passe til reglerne (fx loot: `owner == myChar` eller `owner in ['faelles','ufordelt'] and hidden == false`). Ændr aldrig regler, så en spiller kan læse andres data. Test med en rigtig spillerkonto.
 
-## Næste mål
-Brug siden under sessioner: "Vis for spillerne" (kort/handouts live via Firestore onSnapshot), initiativ/encounter-tracker, DM-oversigt over gruppen, DM-skærm. Owlbear Rodeo bruges stadig til gitter, tåge og tokens. Billeder skal være under ca. 900 KB (gemmes som data-URL i Firestore). Firebase Storage kræver betalt plan, så undgå det.
+## Mål
+Siden bruges under sessioner. Bygget og i drift: "Vis for spillerne" (kort/handouts live), initiativtracker, DM-oversigt over gruppen, DM-skærm og Eventyr. Owlbear Rodeo bruges stadig til gitter, tåge og tokens. Billeder skal være under ca. 900 KB (gemmes som data-URL i Firestore). Firebase Storage kræver betalt plan, så undgå det.
+
+### Eventyr: fra PDF til spilbart
+Henrik uploader et færdigt eventyr (PDF og kort, fx "The Road to Swordfall") til Claude, som gør det spilbart på siden:
+1. Henrik kører `/importer-eventyr <mappe>`. Claude læser PDF'en og kortene og skriver `eventyr/<slug>/eventyr.json` (dansk tekst, scener, oplæsning, checks, encounters med HP/AC, fund) og kopierer kortene dertil. Skemaet står i `.claude/commands/importer-eventyr.md`.
+2. Henrik vælger JSON og kortfilerne på én gang under fanen Eventyr, Importér. Kortene komprimeres i browseren.
+3. Under spil: oplæsning og kort kan vises for spillerne, encounters sendes til trackeren, fund gives til gruppen, og scener kan afkrydses.
+`eventyr/` ligger i `.gitignore`, fordi eventyr og kort er andres ophavsretsbeskyttede værker og repoet er offentligt. Læg dem aldrig i repoet.
 
 ## Kendt tilstand
 - Spillerne er endnu ikke inviteret (siden skal være en overraskelse).

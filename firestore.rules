@@ -27,6 +27,13 @@ service cloud.firestore {
     match /encounters/{id} {
       allow read, write: if isDm();
     }
+    // Eventyr (tekster, encounters, kort): kun DM
+    match /adventures/{id} {
+      allow read, write: if isDm();
+    }
+    match /adventureImgs/{id} {
+      allow read, write: if isDm();
+    }
     // DM-skærmens private noter
     match /dm/{id} {
       allow read, write: if isDm();

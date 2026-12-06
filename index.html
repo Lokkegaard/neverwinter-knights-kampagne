@@ -100,6 +100,15 @@
   .dl b{display:inline-block;min-width:44px;font-size:1.2rem;color:var(--mar-d)} .dl .crit b{color:var(--green)} .dl .fumble b{color:#a00}
   .snotes{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
   .snotes textarea{min-height:150px}
+  .advl{display:grid;grid-template-columns:230px 1fr;gap:16px;align-items:start}
+  @media (max-width:760px){.advl{grid-template-columns:1fr}}
+  .scl{background:#fffaf0;border:1px solid var(--bd);border-radius:4px;padding:8px}
+  .scl h4{margin:10px 0 4px;color:var(--mar-d);font-size:.8rem;text-transform:uppercase;border-bottom:1px solid var(--gold-l)} .scl h4:first-child{margin-top:0}
+  .scl button{display:block;width:100%;text-align:left;background:none;border:none;border-radius:3px;padding:4px 6px;cursor:pointer;font-size:.95rem;color:var(--ink)}
+  .scl button:hover{background:var(--parch-d)} .scl button.on{background:var(--gold-l);font-weight:bold} .scl button.dn{color:var(--soft);text-decoration:line-through}
+  .readbox{background:#fffaf0;border-left:5px solid var(--mar);border-radius:3px;padding:10px 14px;margin:10px 0;font-style:italic;line-height:1.5;white-space:pre-wrap}
+  #dmov{position:fixed;inset:0;background:rgba(20,12,6,.88);z-index:70;display:flex;align-items:center;justify-content:center;padding:14px;overflow:auto;cursor:zoom-out}
+  #dmov img{max-width:100%;max-height:100%}
   .login{max-width:360px;margin:30px auto}
   .err{color:#a00;font-size:.9rem;min-height:1.2em}
   footer{text-align:center;padding:14px;font-size:.78rem;color:var(--soft);background:var(--parch-d);border-top:1px solid var(--bd)}
@@ -180,7 +189,7 @@ function start(){
   }
   if(isDm() && !asChar) asChar="dorin";
   const tabs=[["journal","Journal"],["bio","Karakter"],["sheet","Character sheet"],["mine","Mit loot"],["faelles","Fælles loot"],["noter","Noter"],["traade","Åbne tråde"],["kamp","Kamp"]];
-  if(isDm()) tabs.push(["gruppe","Gruppen"],["skaerm","DM-skærm"],["vis","Vis for spillerne"],["encounter","Encounter"],["alt","Samlet loot"],["admin","DM"]);
+  if(isDm()) tabs.push(["gruppe","Gruppen"],["skaerm","DM-skærm"],["eventyr","Eventyr"],["vis","Vis for spillerne"],["encounter","Encounter"],["alt","Samlet loot"],["admin","DM"]);
   $("#nav").style.display="flex";
   $("#nav").innerHTML=tabs.map(t=>`<button data-v="${t[0]}">${t[1]}</button>`).join("");
   $("#nav").onclick=e=>{const v=e.target.dataset&&e.target.dataset.v; if(v){view=v;render();}};
@@ -484,8 +493,9 @@ function trRoll(list,group){
   const g={};
   list.forEach(c=>{ const key=group?c.name.replace(/\s\d+$/,""):c.id; if(!(key in g)) g[key]=d20(); c.init=g[key]+(c.bonus||0); });
 }
+async function trLoad(){ if(!T){ const s=await getDoc(doc(db,"encounters","current")); T=s.exists()?{...newT(),...s.data()}:newT(); } return T; }
 VIEWS.encounter=async()=>{
-  if(!T){ const s=await getDoc(doc(db,"encounters","current")); T=s.exists()?{...newT(),...s.data()}:newT(); }
+  await trLoad();
   return `<h2>Encounter</h2><p class="subtle">Din private tracker. Spillerne ser kun den rækkefølge, du viser dem under fanen Kamp: ingen skjulte væsener og ingen HP-tal på monstre.</p><div class="err" id="trerr"></div><div id="tr">${trHtml()}</div>`;
 };
 bind.encounter=()=>{
@@ -665,6 +675,94 @@ bind.skaerm=()=>{
   document.querySelectorAll("[data-sn]").forEach(t=>t.onchange=async()=>{
     try{ await setDoc(doc(db,"dm","screen"),{[t.dataset.sn]:t.value},{merge:true}); $("#snst").textContent="Gemt."; }
     catch(e){ $("#snst").textContent="Kunne ikke gemme: "+e.message; } });
+};
+
+// ---------- Eventyr: importér og kør et færdigt eventyr ----------
+// adventures/{slug}: titel, scener (oplæsning, DM-tekst, checks, encounters, fund), kort (thumbnails), done, given. Kun DM.
+// adventureImgs/{slug}__{kortnøgle}: det store kort (JPEG data-URL under ca. 850 KB). Kun DM.
+// JSON-skemaet står i .claude/commands/importer-eventyr.md.
+let advOpen=null, advScene=null, A=null, advMsg="";
+const advParas=t=>String(t||"").split(/\n\s*\n/).map(p=>p.trim()).filter(Boolean).map(p=>`<p>${esc(p)}</p>`).join("");
+function advSceneHtml(sc){
+  const done=(A.done||{})[sc.id], given=A.given||{};
+  const reads=(sc.reads||[]).map((r,i)=>`<div class="readbox">${r.label?`<b class="subtle" style="font-style:normal">${esc(r.label)}</b><br>`:""}${esc(r.t)}<div class="row" style="margin-top:6px"><button class="b small" data-aread="${i}">Vis tekst for spillerne</button></div></div>`).join("");
+  const checks=(sc.checks||[]).length?`<h4>Checks</h4><table><tr><th>DC</th><th>Check</th></tr>${sc.checks.map(c=>`<tr><td>${esc(c.dc)}</td><td>${esc(c.t)}</td></tr>`).join("")}</table>`:"";
+  const encs=(sc.encounters||[]).map((en,i)=>`<div class="entry"><div class="head"><h3>${esc(en.name)}</h3><button class="b small" data-aenc="${i}">Send til Encounter</button></div>${en.tactics?`<p>${esc(en.tactics)}</p>`:""}<div class="trw"><table><tr><th>Væsen</th><th>Antal</th><th>HP</th><th>AC</th><th>Init</th><th>Angreb og særtræk</th></tr>${(en.monsters||[]).map(m=>`<tr><td>${esc(m.name)}</td><td>${esc(m.count||1)}</td><td>${esc(m.hp)}</td><td>${esc(m.ac)}</td><td>${sg(Number(m.bonus)||0)}</td><td style="white-space:normal">${esc(m.stat||"")}</td></tr>`).join("")}</table></div></div>`).join("");
+  const loot=(sc.loot||[]).length?`<h4>Fund</h4><table><tr><th>Genstand</th><th>Antal</th><th>Note</th><th></th></tr>${sc.loot.map((l,i)=>`<tr><td>${esc(l.item)}</td><td>${esc(l.qty||1)}</td><td>${esc(l.note||"")}</td><td>${given[sc.id+":"+i]?`<span class="subtle">Tilføjet</span>`:`<button class="b small" data-aloot="${i}">Giv til gruppen</button>`}</td></tr>`).join("")}</table>`:"";
+  const maps=(sc.maps||[]).map(k=>(A.maps||[]).find(m=>m.key===k)).filter(Boolean).map(m=>`<div class="hc"><div class="th"><img src="${esc(m.th)}" alt=""></div><h4>${esc(m.title)}</h4><div class="row"><button class="b small" data-aview="${esc(m.key)}">Se kort</button>${m.dm?`<span class="subtle">Kun DM</span>`:`<button class="b small" data-amap="${esc(m.key)}">Vis for spillerne</button>`}</div></div>`).join("");
+  return `<div class="head"><h3>${esc(sc.title)}</h3><label class="subtle"><input type="checkbox" data-adone ${done?"checked":""}> Overstået</label></div><div class="subtle">${esc(sc.group||"")}</div>
+  ${reads}${advParas(sc.dm)}${checks}${encs}${loot}${maps?`<h4>Kort</h4><div class="hcards">${maps}</div>`:""}`;
+}
+function advHtml(){
+  const sc=A.scenes||[]; if(!advScene||!sc.some(x=>x.id===advScene)) advScene=(sc[0]||{}).id;
+  const groups=[...new Set(sc.map(s=>s.group||""))];
+  const list=groups.map(g=>`<h4>${esc(g)}</h4>${sc.filter(s=>(s.group||"")===g).map(s=>`<button data-sc="${esc(s.id)}" class="${s.id===advScene?"on":""} ${(A.done||{})[s.id]?"dn":""}">${esc(s.title)}</button>`).join("")}`).join("");
+  const cur=sc.find(s=>s.id===advScene);
+  return `<div class="row" style="margin-bottom:8px"><button class="b small" data-aback>← Alle eventyr</button><button class="b small red" data-ahide>Skjul det, spillerne ser nu</button><span class="subtle">${esc(A.level||"")}</span></div>
+  <h2>${esc(A.title)}</h2>${A.summary?`<p class="subtle">${esc(A.summary)}</p>`:""}<div class="err" id="amsg">${esc(advMsg)}</div>
+  <div class="advl"><div class="scl">${list}</div><div id="advscene">${cur?advSceneHtml(cur):`<div class="box">Ingen scener.</div>`}</div></div>`;
+}
+const advDraw=()=>{ $("#advroot").innerHTML=advHtml(); };
+VIEWS.eventyr=async()=>{
+  if(advOpen){
+    const s=await getDoc(doc(db,"adventures",advOpen));
+    if(s.exists()){ A={id:s.id,...s.data()}; advMsg=""; return `<div id="advroot">${advHtml()}</div>`; }
+    advOpen=null;
+  }
+  const l=(await docs(collection(db,"adventures"))).sort((a,b)=>(a.title||"").localeCompare(b.title||""));
+  return `<h2>Eventyr</h2><p class="subtle">Kør et færdigt eventyr: oplæsningstekster, kort, encounters og fund ét sted. Bed Claude om at gøre et PDF-eventyr klar (kommandoen /importer-eventyr), og importér så filerne her.</p>
+  <div class="err" id="amsg"></div><div id="advroot"><div class="hcards">${l.map(a=>{const n=(a.scenes||[]).length, d=Object.values(a.done||{}).filter(Boolean).length; return `<div class="hc"><h4>${esc(a.title)}</h4><span class="subtle">${esc(a.level||"")}<br>${n} scener, ${d} overstået</span><div class="row"><button class="b small" data-aopen="${esc(a.id)}">Åbn</button><button class="b small red" data-adel="${esc(a.id)}">Slet</button></div></div>`;}).join("")||`<div class="box">Ingen eventyr endnu.</div>`}</div>
+  <h3>Importér eventyr</h3><form class="f" id="aimpf"><label>Vælg JSON-filen og alle kortfilerne på én gang</label><input type="file" id="aimp" multiple accept=".json,image/*" required><div class="row"><button class="b" type="submit">Importér</button></div></form></div>`;
+};
+async function advImport(files){
+  const fs=[...files], jf=fs.find(f=>/\.json$/i.test(f.name));
+  if(!jf) throw new Error("Vælg en .json-fil sammen med kortene.");
+  const J=JSON.parse(await jf.text());
+  if(!/^[a-z0-9-]+$/.test(J.slug||"")||!J.title||!Array.isArray(J.scenes)) throw new Error("JSON skal have slug (små bogstaver, tal og bindestreg), title og scenes.");
+  const ids=J.scenes.map(s=>s.id); if(ids.some(i=>!i)||new Set(ids).size!==ids.length) throw new Error("Alle scener skal have et unikt id.");
+  const byName=Object.fromEntries(fs.map(f=>[f.name,f])), maps=[], imgs={};
+  for(const m of J.maps||[]){
+    const f=byName[m.file]; if(!f) throw new Error("Mangler kortfilen: "+m.file);
+    const p=await packImage(f); imgs[m.key]=p.full; maps.push({key:m.key,title:m.title||m.key,dm:!!m.dm,th:p.th});
+  }
+  const old=await getDoc(doc(db,"adventures",J.slug)), o=old.exists()?old.data():{};
+  const data={title:J.title,level:J.level||"",summary:J.summary||"",source:J.source||"",scenes:J.scenes,maps,done:o.done||{},given:o.given||{},created:o.created||Date.now()};
+  if(JSON.stringify(data).length>900000) throw new Error("Eventyret er for stort til ét dokument.");
+  await setDoc(doc(db,"adventures",J.slug),data);
+  for(const k of Object.keys(imgs)) await setDoc(doc(db,"adventureImgs",J.slug+"__"+k),{img:imgs[k]});
+  return J.slug;
+}
+async function advShow(title,kind,text,img){ await setDoc(doc(db,"live","show"),{active:true,hid:"",title,kind,text:text||"",img:img||"",updated:Date.now()}); }
+async function advMapImg(key){ return (await getDoc(doc(db,"adventureImgs",A.id+"__"+key))).data().img; }
+async function advSend(en){
+  await trLoad(); const made=[];
+  for(const m of en.monsters||[]){ const n=Math.max(1,Number(m.count)||1);
+    for(let i=1;i<=n;i++){ trAdd(T,{name:n>1?`${m.name} ${i}`:m.name,kind:"monster",bonus:Number(m.bonus)||0,hp:Number(m.hp)||0,hpmax:Number(m.hp)||0,ac:m.ac===undefined||m.ac===""?"":Number(m.ac)}); made.push(T.cs[T.cs.length-1]); } }
+  trRoll(made,true); if(!T.name) T.name=en.name; await trSave(); return made.length;
+}
+bind.eventyr=()=>{
+  const root=$("#advroot"), say=m=>{ advMsg=m; const e=$("#amsg"); if(e) e.textContent=m; };
+  const run=async fn=>{ try{ await fn(); }catch(e){ say("Fejl: "+e.message); } };
+  const scene=()=>(A&&A.scenes||[]).find(s=>s.id===advScene);
+  root.addEventListener("click",e=>{
+    const t=e.target.closest("button,input"); if(!t) return; const d=t.dataset;
+    if(d.aopen!==undefined){ advOpen=d.aopen; advScene=null; return render(); }
+    if(d.aback!==undefined){ advOpen=null; return render(); }
+    if(d.adel!==undefined){ if(!confirm("Slette eventyret fra siden?")) return;
+      return run(async()=>{ const s=await getDoc(doc(db,"adventures",d.adel)); for(const m of (s.data().maps||[])) await deleteDoc(doc(db,"adventureImgs",d.adel+"__"+m.key)); await deleteDoc(doc(db,"adventures",d.adel)); render(); }); }
+    if(d.sc!==undefined){ advScene=d.sc; return advDraw(); }
+    if(d.ahide!==undefined) return run(async()=>{ await hideShow(); say("Spillerne ser ikke længere noget."); });
+    if(d.aread!==undefined) return run(async()=>{ const r=scene().reads[Number(d.aread)]; await advShow(scene().title,"handout",r.t,""); say("Vist for spillerne: "+scene().title); });
+    if(d.amap!==undefined) return run(async()=>{ const m=A.maps.find(x=>x.key===d.amap); await advShow(m.title,"kort","",await advMapImg(m.key)); say("Vist for spillerne: "+m.title); });
+    if(d.aview!==undefined) return run(async()=>{ const img=await advMapImg(d.aview), o=document.createElement("div"); o.id="dmov"; o.innerHTML=`<img src="${esc(img)}" alt="">`; o.onclick=()=>o.remove(); document.body.appendChild(o); });
+    if(d.aenc!==undefined) return run(async()=>{ const en=scene().encounters[Number(d.aenc)]; const n=await advSend(en); say(`${n} væsener lagt i fanen Encounter (skjult for spillerne, til du starter kampen).`); });
+    if(d.aloot!==undefined) return run(async()=>{ const i=Number(d.aloot), sc=scene(), l=sc.loot[i];
+      await addDoc(collection(db,"loot"),{owner:"ufordelt",item:l.item,qty:String(l.qty||1),source:A.title,note:l.note||"",hidden:false});
+      A.given={...(A.given||{}),[sc.id+":"+i]:true}; await setDoc(doc(db,"adventures",A.id),{given:A.given},{merge:true}); say("Tilføjet som ufordelt loot: "+l.item); advDraw(); });
+    if(t.matches("[data-adone]")) return run(async()=>{ A.done={...(A.done||{}),[advScene]:t.checked}; await setDoc(doc(db,"adventures",A.id),{done:A.done},{merge:true}); advDraw(); });
+  });
+  const f=$("#aimpf"); if(f) f.onsubmit=ev=>{ ev.preventDefault(); const b=f.querySelector("button"); b.disabled=true; say("Importerer og komprimerer kort ...");
+    advImport($("#aimp").files).then(slug=>{ advOpen=slug; advScene=null; render(); }).catch(e=>{ say("Fejl: "+e.message); b.disabled=false; }); };
 };
 
 // ---------- DM-oversigt over gruppen ----------
