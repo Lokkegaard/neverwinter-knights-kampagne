@@ -23,6 +23,14 @@ service cloud.firestore {
       allow read: if signedIn() && (resource.data.published == true || isDm());
       allow write: if isDm();
     }
+    // Initiativtracker: DM's private tilstand og den filtrerede live-visning til spillerne
+    match /encounters/{id} {
+      allow read, write: if isDm();
+    }
+    match /live/{id} {
+      allow read: if hasProfile() && prof().role in ['player','dm'];
+      allow write: if isDm();
+    }
     match /loot/{id} {
       allow read: if isDm() || (hasProfile() && resource.data.owner == myChar()) || (hasProfile() && resource.data.owner in ['faelles','ufordelt'] && resource.data.hidden == false);
       allow create, update: if isDm() || (hasProfile() && (request.resource.data.owner == myChar() || request.resource.data.owner == 'faelles') && request.resource.data.hidden == false);

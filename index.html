@@ -63,6 +63,14 @@
   button.b{background:var(--gold);color:var(--ink);border:1px solid var(--gold-l);padding:6px 14px;border-radius:4px;cursor:pointer;font-size:.95rem}
   button.b:hover{background:var(--gold-l)} button.b.red{background:var(--mar);color:#fff;border-color:var(--mar-d)}
   button.b.small{padding:2px 8px;font-size:.85rem}
+  .trw{overflow-x:auto} .trw table td,.trw table th{white-space:nowrap}
+  .trw input,.trw select{width:auto} .trw input[type=number]{width:62px} .trw input.nm{width:150px}
+  tr.cur{background:#f3dd9c;box-shadow:inset 4px 0 0 var(--mar)} tr.dead td{opacity:.5} tr.dead td.nmc{text-decoration:line-through}
+  .chip{display:inline-block;background:var(--mar);color:#fff;border-radius:12px;padding:1px 9px;font-size:.8rem;margin:1px 3px 1px 0}
+  .chip button{background:none;border:none;color:#fff;cursor:pointer;padding:0 0 0 4px}
+  .hpb{display:inline-block;width:80px;height:8px;background:#d9c9a6;border-radius:4px;vertical-align:middle;margin-left:6px;overflow:hidden}
+  .hpb i{display:block;height:100%;background:var(--green)}
+  .turnbox{background:var(--gold-l);color:var(--ink);border:2px solid var(--mar);border-radius:6px;padding:12px;text-align:center;font-size:1.4rem;margin:10px 0;font-family:'MedievalSharp',serif}
   .login{max-width:360px;margin:30px auto}
   .err{color:#a00;font-size:.9rem;min-height:1.2em}
   footer{text-align:center;padding:14px;font-size:.78rem;color:var(--soft);background:var(--parch-d);border-top:1px solid var(--bd)}
@@ -83,7 +91,7 @@
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,signOut} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import {getFirestore,collection,doc,getDoc,setDoc,addDoc,updateDoc,deleteDoc,query,where,getDocs} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import {getFirestore,collection,doc,getDoc,setDoc,addDoc,updateDoc,deleteDoc,query,where,getDocs,onSnapshot} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 const app = initializeApp({
   apiKey:"AIzaSyBq-UH7dJLt28Q9FPZbjpky9sEAxNbRzZo",
@@ -142,8 +150,8 @@ function start(){
     return $("#main").innerHTML=`<div class="box">Din konto er oprettet. Din DM skal først tildele dig en karakter, før du kan se noget. Prøv at genindlæse siden senere.</div>`;
   }
   if(isDm() && !asChar) asChar="dorin";
-  const tabs=[["journal","Journal"],["bio","Karakter"],["sheet","Character sheet"],["mine","Mit loot"],["faelles","Fælles loot"],["noter","Noter"],["traade","Åbne tråde"]];
-  if(isDm()) tabs.push(["alt","Samlet loot"],["admin","DM"]);
+  const tabs=[["journal","Journal"],["bio","Karakter"],["sheet","Character sheet"],["mine","Mit loot"],["faelles","Fælles loot"],["noter","Noter"],["traade","Åbne tråde"],["kamp","Kamp"]];
+  if(isDm()) tabs.push(["encounter","Encounter"],["alt","Samlet loot"],["admin","DM"]);
   $("#nav").style.display="flex";
   $("#nav").innerHTML=tabs.map(t=>`<button data-v="${t[0]}">${t[1]}</button>`).join("");
   $("#nav").onclick=e=>{const v=e.target.dataset&&e.target.dataset.v; if(v){view=v;render();}};
@@ -168,7 +176,9 @@ async function askQuestions(){
   }catch(e){}
 }
 
+let unsub=null;
 async function render(){
+  if(unsub){unsub();unsub=null;}
   document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("on",b.dataset.v===view));
   $("#main").innerHTML=`<div class="box">Indlæser ...</div>`;
   try{ $("#main").innerHTML = await VIEWS[view](); bind[view]&&bind[view](); }
@@ -365,6 +375,163 @@ const bind={
       await updateDoc(doc(db,"users",id),{role:document.querySelector(`[data-r="${id}"]`).value,character:document.querySelector(`[data-c="${id}"]`).value});b.textContent="Gemt";});
     const s=$("#seed"); if(s) s.onclick=async()=>{ s.disabled=true; await seed(); render(); };
   }
+};
+
+// ---------- Initiativtracker ----------
+// <tracker-logic>
+const CONDS=["Blind","Charmeret","Døv","Bange","Grebet","Uarbejdsdygtig","Usynlig","Lammet","Forstenet","Forgiftet","Liggende","Fastholdt","Bedøvet","Bevidstløs","Koncentration"];
+const trId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const d20=()=>1+Math.floor(Math.random()*20);
+const newT=()=>({name:"",active:false,round:1,turnId:null,seq:0,cs:[]});
+const trInit=c=>c.init==null?-99:c.init;
+function trSort(cs){ return [...cs].sort((a,b)=>(trInit(b)-trInit(a))||((b.bonus||0)-(a.bonus||0))||(a.seq-b.seq)); }
+const trSkip=c=>c.kind==="monster"&&c.hpmax>0&&c.hp<=0;
+function trStep(T,dir){
+  const o=trSort(T.cs); if(!o.length) return;
+  let i=o.findIndex(c=>c.id===T.turnId), round=T.round;
+  for(let n=0;n<o.length;n++){
+    i+=dir;
+    if(i>=o.length){i=0;round++;} else if(i<0){i=o.length-1;round--;}
+    if(!trSkip(o[i])){ if(round<1) return; T.turnId=o[i].id; T.round=round; return; }
+  }
+}
+function trAdd(T,c){ T.seq++; T.cs.push({id:trId(),seq:T.seq,name:"",kind:"monster",char:"",init:null,bonus:0,hp:0,hpmax:0,ac:"",cond:[],hidden:false,...c}); return T; }
+function trHp(c,delta){ c.hp=Math.max(0,Math.min(c.hpmax||Infinity,(Number(c.hp)||0)+delta)); }
+function trHealth(c){
+  if(!c.hpmax) return ""; const p=c.hp/c.hpmax;
+  return c.hp<=0?"Faldet":p>=1?"Uskadt":p>.5?"Let såret":p>.25?"Såret":"Hårdt såret";
+}
+// Det spillerne må se: ingen skjulte væsener og ingen HP-tal på monstre
+function trPublic(T){
+  if(!T.active) return {active:false,name:"",round:1,turnId:null,order:[],updated:Date.now()};
+  return {active:true,name:T.name||"",round:T.round,turnId:T.turnId,updated:Date.now(),
+    order:trSort(T.cs).filter(c=>!c.hidden).map(c=>({id:c.id,name:c.name,kind:c.kind,char:c.char||"",init:c.init==null?null:c.init,
+      hp:c.kind==="pc"?(Number(c.hp)||0):null,hpmax:c.kind==="pc"?(Number(c.hpmax)||0):null,label:c.kind==="pc"?"":trHealth(c),cond:c.cond||[]}))};
+}
+// </tracker-logic>
+
+let T=null;
+async function trSave(){
+  const clean=o=>JSON.parse(JSON.stringify(o));
+  await setDoc(doc(db,"encounters","current"),clean(T));
+  await setDoc(doc(db,"live","current"),clean(trPublic(T)));
+}
+const trCur=()=>T.cs.find(c=>c.id===T.turnId);
+function trHtml(){
+  const o=trSort(T.cs);
+  const ctrl=T.active
+    ?`<b>Runde ${T.round}</b> <button class="b" data-tr="prev">Forrige tur</button> <button class="b" data-tr="next">Næste tur</button> <button class="b red" data-tr="end">Afslut kamp</button>`
+    :`<button class="b" data-tr="start" ${o.length?"":"disabled"}>Start kamp</button> <span class="subtle">Spillerne ser først noget, når kampen starter.</span>`;
+  const rows=o.map(c=>{
+    const cur=T.active&&c.id===T.turnId, dead=trSkip(c);
+    const chips=(c.cond||[]).map((k,i)=>`<span class="chip">${esc(k)}<button data-cx="${i}" title="Fjern">×</button></span>`).join("");
+    return `<tr class="${cur?"cur":""} ${dead?"dead":""}" data-id="${c.id}"><td>${cur?"▶":""}</td>
+    <td><input type="number" data-f="init" value="${c.init==null?"":c.init}"></td>
+    <td class="nmc"><input class="nm" data-f="name" value="${esc(c.name)}"> <span class="subtle">${c.kind==="pc"?"(helt)":""}</span></td>
+    <td><input type="number" data-f="hp" value="${esc(c.hp)}"> / <input type="number" data-f="hpmax" value="${esc(c.hpmax)}"></td>
+    <td><input type="number" data-amt placeholder="±"><button class="b small red" data-hit>Skade</button> <button class="b small" data-heal>Helbred</button></td>
+    <td><input type="number" data-f="ac" value="${esc(c.ac)}"></td>
+    <td>${chips}<select data-addc><option value="">+ tilstand</option>${CONDS.map(k=>`<option>${k}</option>`).join("")}</select></td>
+    <td><label><input type="checkbox" data-f="hidden" ${c.hidden?"checked":""}> skjult</label></td>
+    <td><button class="b small red" data-rm>Fjern</button></td></tr>`;}).join("");
+  const pcs=Object.keys(CHARS).map(k=>`<button class="b small" data-addpc="${k}" ${T.cs.some(c=>c.char===k)?"disabled":""}>+ ${CHARS[k]}</button>`).join(" ");
+  return `<div class="row" style="margin-bottom:10px">${ctrl}</div>
+  <div class="trw">${o.length?`<table><tr><th></th><th>Init</th><th>Navn</th><th>HP / max</th><th>Skade / helbred</th><th>AC</th><th>Tilstande</th><th>Skjult</th><th></th></tr>${rows}</table>`:`<div class="box">Ingen deltagere endnu. Tilføj helte og monstre nedenfor.</div>`}</div>
+  <h3>Tilføj</h3><div class="row" style="margin-bottom:8px">${pcs}</div>
+  <form class="f" id="trmf"><div class="row"><div><label>Monster</label><input id="trn" required placeholder="fx Goblin"></div><div><label>Antal</label><input id="trc" type="number" min="1" value="1" style="width:70px"></div><div><label>HP</label><input id="trh" type="number" min="1" style="width:80px" required></div><div><label>AC</label><input id="tra" type="number" style="width:70px"></div><div><label>Init-bonus</label><input id="trb" type="number" value="0" style="width:80px"></div></div>
+  <label><input type="checkbox" id="trg" checked> Gruppen slår initiativ samlet</label><div class="row"><button class="b" type="submit">Tilføj monstre</button></div></form>
+  <div class="row"><button class="b" data-tr="rollm">Slå initiativ om for monstre</button><button class="b" data-tr="rolla">Slå initiativ for alle</button><button class="b red" data-tr="reset">Nulstil alt</button></div>
+  <div class="row" style="margin-top:10px"><label>Kampens navn (vises for spillerne)</label><input id="trname" value="${esc(T.name)}" style="max-width:320px"></div>`;
+}
+function trDraw(){ $("#tr").innerHTML=trHtml(); }
+async function trCommit(){ trDraw(); try{ await trSave(); $("#trerr").textContent=""; }catch(e){ $("#trerr").textContent="Kunne ikke gemme: "+e.message; } }
+async function trAddPc(k){
+  const s=await getDoc(doc(db,"characters",k)); const sd=(s.exists()&&s.data().sd)||{};
+  const m=String(sd.init??"").match(/[-+]?\d+/);
+  trAdd(T,{name:CHARS[k],kind:"pc",char:k,bonus:m?Number(m[0]):amod((sd.ab||{}).dex),hp:Number(sd.hpcur)||0,hpmax:Number(sd.hpmax)||0,ac:sd.ac??""});
+}
+function trRoll(list,group){
+  const g={};
+  list.forEach(c=>{ const key=group?c.name.replace(/\s\d+$/,""):c.id; if(!(key in g)) g[key]=d20(); c.init=g[key]+(c.bonus||0); });
+}
+VIEWS.encounter=async()=>{
+  if(!T){ const s=await getDoc(doc(db,"encounters","current")); T=s.exists()?{...newT(),...s.data()}:newT(); }
+  return `<h2>Encounter</h2><p class="subtle">Din private tracker. Spillerne ser kun den rækkefølge, du viser dem under fanen Kamp: ingen skjulte væsener og ingen HP-tal på monstre.</p><div class="err" id="trerr"></div><div id="tr">${trHtml()}</div>`;
+};
+bind.encounter=()=>{
+  const el=$("#tr"), row=e=>{const r=e.target.closest("tr[data-id]"); return r&&T.cs.find(c=>c.id===r.dataset.id);};
+  el.addEventListener("change",e=>{
+    const t=e.target, c=row(e);
+    if(t.id==="trname"){ T.name=t.value; return trCommit(); }
+    if(!c) return;
+    if(t.dataset.f){
+      const f=t.dataset.f;
+      if(f==="name") c.name=t.value;
+      else if(f==="hidden") c.hidden=t.checked;
+      else if(f==="init") c.init=t.value===""?null:Number(t.value);
+      else c[f]=t.value===""?"":Number(t.value);
+      if(f==="hp") c.hp=Math.max(0,c.hp||0);
+      return trCommit();
+    }
+    if(t.dataset.addc!==undefined&&t.value){ (c.cond=c.cond||[]).push(t.value); return trCommit(); }
+  });
+  el.addEventListener("click",async e=>{
+    const t=e.target, c=row(e), a=t.dataset;
+    if(a.addpc){ await trAddPc(a.addpc); return trCommit(); }
+    if(c){
+      if(a.hit!==undefined||a.heal!==undefined){
+        const n=Math.abs(Number(t.closest("tr").querySelector("[data-amt]").value)||0); if(!n) return;
+        trHp(c,a.hit!==undefined?-n:n); return trCommit();
+      }
+      if(a.cx!==undefined){ c.cond.splice(Number(a.cx),1); return trCommit(); }
+      if(a.rm!==undefined){
+        if(!confirm("Fjerne "+c.name+"?")) return;
+        if(T.active&&T.turnId===c.id){ const r=T.round; trStep(T,1); if(T.turnId===c.id) T.turnId=null; if(T.cs.length<=1) T.round=r; }
+        T.cs=T.cs.filter(x=>x!==c); return trCommit();
+      }
+    }
+    switch(a.tr){
+      case "start":{
+        trRoll(T.cs.filter(x=>x.kind==="monster"&&x.init==null),$("#trg")&&$("#trg").checked);
+        const miss=T.cs.filter(x=>x.init==null).map(x=>x.name);
+        if(miss.length&&!confirm("Mangler initiativ: "+miss.join(", ")+". Start alligevel?")) return trCommit();
+        T.active=true; T.round=1; T.turnId=null; trStep(T,1); return trCommit(); }
+      case "next": trStep(T,1); return trCommit();
+      case "prev": trStep(T,-1); return trCommit();
+      case "end":
+        if(!confirm("Afslutte kampen? Monstre fjernes, heltene beholdes.")) return;
+        T.cs=T.cs.filter(x=>x.kind==="pc"); T.cs.forEach(x=>x.init=null); T.active=false; T.round=1; T.turnId=null; return trCommit();
+      case "rollm": trRoll(T.cs.filter(x=>x.kind==="monster"),true); return trCommit();
+      case "rolla": trRoll(T.cs,false); return trCommit();
+      case "reset": if(!confirm("Nulstille hele trackeren?")) return; T=newT(); return trCommit();
+    }
+  });
+  el.addEventListener("submit",e=>{
+    e.preventDefault();
+    const n=$("#trn").value.trim(), cnt=Math.max(1,Math.min(30,Number($("#trc").value)||1)), hp=Number($("#trh").value)||1, ac=$("#tra").value, b=Number($("#trb").value)||0;
+    const made=[]; for(let i=1;i<=cnt;i++){ trAdd(T,{name:cnt>1?`${n} ${i}`:n,kind:"monster",bonus:b,hp,hpmax:hp,ac:ac===""?"":Number(ac)}); made.push(T.cs[T.cs.length-1]); }
+    trRoll(made,$("#trg").checked); trCommit();
+  });
+};
+
+// Spillernes live-visning (og DM's forhåndsvisning)
+function liveHtml(L){
+  if(!L||!L.active) return `<div class="box">Ingen kamp i gang.</div>`;
+  const cur=L.order.find(c=>c.id===L.turnId), me=myChar();
+  const yours=cur&&cur.kind==="pc"&&cur.char===me;
+  const rows=L.order.map(c=>{
+    const dead=c.kind==="monster"&&c.label==="Faldet";
+    const hp=c.kind==="pc"?`${esc(c.hp)} / ${esc(c.hpmax)}<span class="hpb"><i style="width:${c.hpmax?Math.max(0,Math.min(100,c.hp/c.hpmax*100)):0}%"></i></span>`:esc(c.label);
+    return `<tr class="${c.id===L.turnId?"cur":""} ${dead?"dead":""}"><td>${c.id===L.turnId?"▶":""}</td><td>${c.init==null?"":esc(c.init)}</td><td class="nmc">${esc(c.name)}${c.kind==="pc"&&c.char===me?" (dig)":""}</td><td>${hp}</td><td>${(c.cond||[]).map(k=>`<span class="chip">${esc(k)}</span>`).join("")}</td></tr>`;}).join("");
+  return `<p><b>${esc(L.name||"Kamp")}</b> · Runde ${esc(L.round)}</p>`+
+    (yours?`<div class="turnbox">Det er din tur!</div>`:cur?`<p class="subtle">Tur nu: ${esc(cur.name)}</p>`:"")+
+    `<div class="trw"><table><tr><th></th><th>Init</th><th>Navn</th><th>Helbred</th><th>Tilstande</th></tr>${rows}</table></div>`;
+}
+VIEWS.kamp=async()=>`<h2>Kamp</h2>${dmPicker()}<p class="subtle">Rækkefølgen opdateres live, mens din DM styrer kampen.</p><div id="live"><div class="box">Indlæser ...</div></div>`;
+bind.kamp=()=>{
+  bindPicker();
+  unsub=onSnapshot(doc(db,"live","current"),s=>{ const el=$("#live"); if(el) el.innerHTML=liveHtml(s.exists()?s.data():null); },
+    e=>{ const el=$("#live"); if(el) el.innerHTML=`<div class="box">Kunne ikke hente kampen: ${esc(e.message)}</div>`; });
 };
 
 async function seed(){
