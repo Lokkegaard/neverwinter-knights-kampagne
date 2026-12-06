@@ -27,6 +27,10 @@ service cloud.firestore {
     match /encounters/{id} {
       allow read, write: if isDm();
     }
+    // DM-skærmens private noter
+    match /dm/{id} {
+      allow read, write: if isDm();
+    }
     // Kort og handouts: biblioteket er kun for DM, spillerne ser kun live/show
     match /handouts/{id} {
       allow read, write: if isDm();

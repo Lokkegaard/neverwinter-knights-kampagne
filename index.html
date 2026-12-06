@@ -93,6 +93,13 @@
   .alerts{background:#fbeecb;border:1px solid var(--gold);border-radius:4px;padding:10px 14px;margin-bottom:14px}
   .alerts li{margin:2px 0}
   td.best{font-weight:bold;background:#f3dd9c}
+  details.ref{background:#fffaf0;border:1px solid var(--bd);border-radius:4px;margin-bottom:8px;padding:6px 14px}
+  details.ref summary{cursor:pointer;font-family:'MedievalSharp',serif;color:var(--mar-d);font-size:1.1rem;padding:4px 0}
+  details.ref td:first-child{white-space:nowrap;font-weight:bold;width:1%}
+  .dl{margin-top:8px;max-height:220px;overflow:auto} .dl div{border-bottom:1px dotted var(--bd);padding:3px 0;font-size:.95rem}
+  .dl b{display:inline-block;min-width:44px;font-size:1.2rem;color:var(--mar-d)} .dl .crit b{color:var(--green)} .dl .fumble b{color:#a00}
+  .snotes{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+  .snotes textarea{min-height:150px}
   .login{max-width:360px;margin:30px auto}
   .err{color:#a00;font-size:.9rem;min-height:1.2em}
   footer{text-align:center;padding:14px;font-size:.78rem;color:var(--soft);background:var(--parch-d);border-top:1px solid var(--bd)}
@@ -173,7 +180,7 @@ function start(){
   }
   if(isDm() && !asChar) asChar="dorin";
   const tabs=[["journal","Journal"],["bio","Karakter"],["sheet","Character sheet"],["mine","Mit loot"],["faelles","Fælles loot"],["noter","Noter"],["traade","Åbne tråde"],["kamp","Kamp"]];
-  if(isDm()) tabs.push(["gruppe","Gruppen"],["vis","Vis for spillerne"],["encounter","Encounter"],["alt","Samlet loot"],["admin","DM"]);
+  if(isDm()) tabs.push(["gruppe","Gruppen"],["skaerm","DM-skærm"],["vis","Vis for spillerne"],["encounter","Encounter"],["alt","Samlet loot"],["admin","DM"]);
   $("#nav").style.display="flex";
   $("#nav").innerHTML=tabs.map(t=>`<button data-v="${t[0]}">${t[1]}</button>`).join("");
   $("#nav").onclick=e=>{const v=e.target.dataset&&e.target.dataset.v; if(v){view=v;render();}};
@@ -555,6 +562,109 @@ bind.kamp=()=>{
   bindPicker();
   unsub=onSnapshot(doc(db,"live","current"),s=>{ const el=$("#live"); if(el) el.innerHTML=liveHtml(s.exists()?s.data():null); },
     e=>{ const el=$("#live"); if(el) el.innerHTML=`<div class="box">Kunne ikke hente kampen: ${esc(e.message)}</div>`; });
+};
+
+// ---------- DM-skærm: terninger, hurtigreference, private noter ----------
+// <dice-logic>
+function rollExpr(s,rnd=Math.random){
+  const t=String(s).replace(/\s+/g,"").toLowerCase();
+  if(!/^[+-]?(\d*d\d+|\d+)([+-](\d*d\d+|\d+))*$/.test(t)) return null;
+  let total=0, nat=null, text=""; const terms=[...t.matchAll(/([+-]?)(\d*)d(\d+)|([+-]?)(\d+)/g)];
+  for(const m of terms){
+    const neg=(m[1]||m[4])==="-", sign=neg?"-":text?"+":"";
+    if(m[3]){
+      const n=m[2]===""?1:Number(m[2]), f=Number(m[3]);
+      if(n<1||n>100||f<1||f>1000) return null;
+      const r=[]; for(let i=0;i<n;i++) r.push(1+Math.floor(rnd()*f));
+      const sum=r.reduce((a,b)=>a+b,0); total+=neg?-sum:sum;
+      text+=`${sign?" "+sign+" ":""}${n}d${f} [${r.join(", ")}]`;
+      if(terms.length===1&&n===1&&f===20) nat=r[0];
+    } else { const v=Number(m[5]); total+=neg?-v:v; text+=` ${sign||"+"} ${v}`; }
+  }
+  return {total,nat,text:text.trim()};
+}
+function rollAdv(s,mode,rnd=Math.random){
+  const a=rollExpr(s,rnd), b=rollExpr(s,rnd); if(!a||!b) return null;
+  const pick=(mode==="adv")===(a.total>=b.total)?a:b;
+  return {total:pick.total,nat:pick.nat,text:`${mode==="adv"?"Fordel":"Ulempe"}: ${a.total} | ${b.total} (${pick.text})`};
+}
+// </dice-logic>
+const DLOG=[];
+const REF={
+ "Tilstande":[
+  ["Blind","Kan ikke se og fejler checks, der kræver syn. Angreb mod den har fordel, dens egne angreb har ulempe."],
+  ["Charmeret","Kan ikke angribe charmøren eller ramme den med skadelige effekter. Charmøren har fordel på sociale checks mod den."],
+  ["Døv","Kan ikke høre og fejler checks, der kræver hørelse."],
+  ["Bange","Ulempe på ability checks og angreb, mens kilden til frygten er i sigte. Kan ikke frivilligt bevæge sig tættere på den."],
+  ["Grebet","Fart 0. Slutter, hvis griberen bliver uarbejdsdygtig, eller en effekt flytter målet ud af rækkevidde."],
+  ["Uarbejdsdygtig","Kan hverken tage handlinger eller reaktioner."],
+  ["Usynlig","Kan ikke ses uden magi eller særlig sans. Angreb mod den har ulempe, dens egne angreb har fordel."],
+  ["Lammet","Uarbejdsdygtig, kan ikke bevæge sig eller tale. Fejler Str- og Dex-saves. Angreb mod den har fordel, og træffere fra 1,5 m er kritiske."],
+  ["Forstenet","Forvandlet til sten: uarbejdsdygtig, kan ikke bevæge sig eller tale. Fejler Str- og Dex-saves. Angreb mod den har fordel. Modstand mod al skade, immun mod gift og sygdom."],
+  ["Forgiftet","Ulempe på angreb og ability checks."],
+  ["Liggende","Kan kun kravle, eller bruge halvdelen af farten på at rejse sig. Ulempe på egne angreb. Angreb mod den har fordel fra 1,5 m, ellers ulempe."],
+  ["Fastholdt","Fart 0. Angreb mod den har fordel, dens egne har ulempe. Ulempe på Dex-saves."],
+  ["Bedøvet","Uarbejdsdygtig, kan ikke bevæge sig og kun tale usikkert. Fejler Str- og Dex-saves. Angreb mod den har fordel."],
+  ["Bevidstløs","Uarbejdsdygtig, kan ikke bevæge sig eller tale og er uvidende om omgivelserne. Taber, hvad den holder, og falder liggende. Fejler Str- og Dex-saves. Angreb har fordel, og træffere fra 1,5 m er kritiske."],
+  ["Udmattelse","1: ulempe på checks. 2: fart halveret. 3: ulempe på angreb og saves. 4: HP max halveret. 5: fart 0. 6: død. Et trin forsvinder ved en lang hvile med mad og drikke."]],
+ "Handlinger i kamp":[
+  ["Angreb","Ét angreb (flere med Extra Attack)."],["Cast a Spell","Magi med casting time 1 handling."],
+  ["Dash (spurt)","Ekstra bevægelse svarende til din fart."],["Disengage (frigør)","Ingen opportunity attacks resten af turen."],
+  ["Dodge (undvig)","Angreb mod dig har ulempe, og du har fordel på Dex-saves, indtil din næste tur."],
+  ["Help (hjælp)","En allieret får fordel på næste check eller angreb mod et mål, du truer."],
+  ["Hide (skjul)","Dex (Stealth) mod modstandernes passive Perception eller Perception-check."],
+  ["Ready (forbered)","Vælg en udløser og en reaktion. Magi kræver koncentration."],["Search (søg)","Perception eller Investigation."],
+  ["Use an Object","Interagér med en genstand ud over den gratis interaktion."],
+  ["Reaktion","Én pr. runde, fx opportunity attack, når en fjende forlader din rækkevidde."],
+  ["Bonushandling","Kun når en egenskab eller magi giver den. Én pr. tur."]],
+ "Dækning og dødssaves":[
+  ["Halv dækning","+2 AC og Dex-saves."],["Trefjerdedels dækning","+5 AC og Dex-saves."],["Fuld dækning","Kan ikke målrettes direkte."],
+  ["0 HP","Bevidstløs. Dødssave hver tur: 10 eller højere er succes. 3 succeser = stabil, 3 fejl = død."],
+  ["Naturlig 20 / 1","20: du kommer til 1 HP. 1: to fejl."],
+  ["Skade ved 0 HP","Én fejl (to ved kritisk). Massiv skade: hvis resterende skade er lig med eller over HP max, dør du på stedet."]],
+ "DC og skade":[
+  ["DC 5","Meget let"],["DC 10","Let"],["DC 15","Middel"],["DC 20","Svær"],["DC 25","Meget svær"],["DC 30","Næsten umulig"],
+  ["Improviseret skade","Niveau 1-4: 1d10 / 2d10 / 4d10. Niveau 5-10: 2d10 / 4d10 / 10d10. Niveau 11-16: 4d10 / 10d10 / 18d10. Niveau 17-20: 10d10 / 18d10 / 24d10. (Ubehagelig / farlig / dødelig)"],
+  ["Fald","1d6 stumpe skade pr. 3 m, højst 20d6. Man lander liggende."],
+  ["Kvælning","Kan holde vejret 1 + Con-modifier minutter (mindst 30 sekunder). Derefter 0 HP næste runde, hvis ikke man kan trække vejret."]],
+ "Lys, rejse og hvile":[
+  ["Lys","Normalt syn. Svagt lys: let skjult, ulempe på Perception, der kræver syn. Mørke: kraftigt skjult, som blind."],
+  ["Mørkesyn","Svagt lys ses som lys, og mørke som svagt lys (kun gråtoner), inden for rækkevidden."],
+  ["Langsom rejse","ca. 3 km i timen, 29 km om dagen. Kan snige sig."],["Normal rejse","ca. 5 km i timen, 38 km om dagen."],
+  ["Hurtig rejse","ca. 6 km i timen, 48 km om dagen. -5 på passiv Perception."],
+  ["Kort hvile","Mindst 1 time. Brug Hit Dice til at hele."],
+  ["Lang hvile","Mindst 8 timer, højst én pr. 24 timer. Alle HP og halvdelen af Hit Dice (mindst 1) tilbage. Afbrydes af mindst 1 times hård aktivitet."],
+  ["Runde / bevægelse","En runde er 6 sekunder. Et felt er 1,5 m."]]
+};
+const DMKEYS=[["scene","Aktuel scene"],["npcs","NPC'er og navne"],["husk","Husk til næste gang"]];
+VIEWS.skaerm=async()=>{
+  const keys=Object.keys(CHARS);
+  const [cs,sn]=await Promise.all([Promise.all(keys.map(k=>getDoc(doc(db,"characters",k)))),getDoc(doc(db,"dm","screen"))]);
+  const notes=sn.exists()?sn.data():{};
+  const party=keys.map((k,i)=>{const d=cs[i].exists()?cs[i].data().sd:null; return d?`<tr><td>${esc(CHARS[k])}</td><td>${esc(d.hpcur)} / ${esc(d.hpmax)}</td><td>${esc(d.ac)}</td><td>${passive(d,"perception","wis")}</td><td>${passive(d,"insight","wis")}</td><td>${passive(d,"investigation","int")}</td><td>${esc(d.spdc||"")}</td></tr>`:`<tr><td>${esc(CHARS[k])}</td><td colspan="6" class="subtle">Intet sheet</td></tr>`;}).join("");
+  const ref=Object.entries(REF).map(([t,rows],i)=>`<details class="ref" ${i===0?"open":""}><summary>${t}</summary><table>${rows.map(r=>`<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td></tr>`).join("")}</table></details>`).join("");
+  return `<h2>DM-skærm</h2><p class="subtle">Kun for dig. Spillerne kan hverken se noterne eller terningerne.</p>
+  <h3>Gruppen</h3><div class="trw"><table><tr><th>Helt</th><th>HP</th><th>AC</th><th>Pass. Perc.</th><th>Pass. Insight</th><th>Pass. Invest.</th><th>Spell DC</th></tr>${party}</table></div>
+  <h3>Terninger</h3><div class="row">${[4,6,8,10,12,20,100].map(n=>`<button class="b" data-d="${n}">d${n}</button>`).join("")}
+  <label class="subtle">Antal <input id="dn" type="number" min="1" max="100" value="1" style="width:64px"></label><label class="subtle">Bonus <input id="dm" type="number" value="0" style="width:64px"></label></div>
+  <div class="row" style="margin-top:8px"><input id="dx" placeholder="fx 2d6+3" style="max-width:200px"><button class="b" data-x="n">Slå</button><button class="b" data-x="adv">Fordel</button><button class="b" data-x="dis">Ulempe</button></div>
+  <div class="err" id="derr"></div><div class="dl" id="dlog"></div>
+  <h3>Hurtigreference</h3>${ref}
+  <h3>Private noter</h3><div class="snotes">${DMKEYS.map(([k,l])=>`<div><label class="subtle">${l}</label><textarea data-sn="${k}">${esc(notes[k]||"")}</textarea></div>`).join("")}</div><div class="subtle" id="snst">Gemmes automatisk, når du forlader et felt.</div>`;
+};
+bind.skaerm=()=>{
+  const draw=()=>{ $("#dlog").innerHTML=DLOG.map(r=>`<div class="${r.nat===20?"crit":r.nat===1?"fumble":""}"><b>${r.total}</b> ${esc(r.text)} <span class="subtle">${esc(r.label)}</span></div>`).join(""); };
+  const push=(r,label)=>{ if(!r){ $("#derr").textContent="Skriv fx 2d6+3 eller d20."; return; } $("#derr").textContent=""; DLOG.unshift({...r,label}); DLOG.length=Math.min(DLOG.length,15); draw(); };
+  draw();
+  document.querySelectorAll("[data-d]").forEach(b=>b.onclick=()=>{
+    const n=Math.max(1,Math.min(100,Number($("#dn").value)||1)), m=Number($("#dm").value)||0;
+    const e=`${n}d${b.dataset.d}${m?(m>0?"+":"")+m:""}`; push(rollExpr(e),e); });
+  document.querySelectorAll("[data-x]").forEach(b=>b.onclick=()=>{
+    const e=$("#dx").value.trim()||"d20", m=b.dataset.x; push(m==="n"?rollExpr(e):rollAdv(e,m),e); });
+  $("#dx").onkeydown=e=>{ if(e.key==="Enter") document.querySelector('[data-x="n"]').click(); };
+  document.querySelectorAll("[data-sn]").forEach(t=>t.onchange=async()=>{
+    try{ await setDoc(doc(db,"dm","screen"),{[t.dataset.sn]:t.value},{merge:true}); $("#snst").textContent="Gemt."; }
+    catch(e){ $("#snst").textContent="Kunne ikke gemme: "+e.message; } });
 };
 
 // ---------- DM-oversigt over gruppen ----------
