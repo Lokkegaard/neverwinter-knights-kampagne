@@ -25,6 +25,8 @@ Siden: https://lokkegaard.github.io/neverwinter-knights-kampagne/
 - `loot`: `{owner: dorin|rosilys|saelos|faelles|ufordelt|ikke-hentet, item, qty, source, note, hidden}`.
 - `notes`: `{author, about, body, visibility: private|shared|all, sharedWith[], created}`.
 - `characters/{char}`: `{bio, sd: {...sheet-data...}, qs: [{t, a}]}`. `sd` er det levende character sheet (stats, saves, skills, angreb, udstyr, spells, slots, HP). `qs` er spørgsmål fra DM, som spilleren får ved login.
+- `encounters/current` (kun DM): initiativtrackerens fulde tilstand. `live/current`: den filtrerede version spillerne ser (ingen skjulte væsener, ingen monster-HP-tal).
+- `handouts/{id}` (kun DM): `{title, kind: kort|handout, th, text, hasImg, created}`. `handoutImgs/{id}` (kun DM): `{img}` (JPEG data-URL under ca. 850 KB). `live/show`: `{active, hid, title, kind, text, img, updated}`, det spillerne ser lige nu som overlay.
 
 ## Sikkerhedsregler (se firestore.rules)
 Rollen læses via `get()` på `users/{uid}`. Spørgsmål mod databasen skal passe til reglerne (fx loot: `owner == myChar` eller `owner in ['faelles','ufordelt'] and hidden == false`). Ændr aldrig regler, så en spiller kan læse andres data. Test med en rigtig spillerkonto.

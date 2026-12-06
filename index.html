@@ -71,6 +71,18 @@
   .hpb{display:inline-block;width:80px;height:8px;background:#d9c9a6;border-radius:4px;vertical-align:middle;margin-left:6px;overflow:hidden}
   .hpb i{display:block;height:100%;background:var(--green)}
   .turnbox{background:var(--gold-l);color:var(--ink);border:2px solid var(--mar);border-radius:6px;padding:12px;text-align:center;font-size:1.4rem;margin:10px 0;font-family:'MedievalSharp',serif}
+  .hcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;margin-bottom:14px}
+  .hc{background:#fffaf0;border:1px solid var(--bd);border-radius:4px;padding:8px;display:flex;flex-direction:column;gap:6px}
+  .hc.on{border:2px solid var(--mar);background:#f8e9bd}
+  .hc .th{height:120px;background:var(--parch-d);border-radius:3px;display:flex;align-items:center;justify-content:center;overflow:hidden;font-size:2rem;color:var(--soft)}
+  .hc .th img{width:100%;height:100%;object-fit:cover}
+  .hc h4{margin:0;font-size:1rem}
+  #hov{position:fixed;inset:0;background:rgba(20,12,6,.88);z-index:60;display:flex;align-items:center;justify-content:center;padding:14px;overflow:auto}
+  #hov .in{background:var(--parch);border:2px solid var(--gold);border-radius:6px;max-width:960px;width:100%;max-height:100%;overflow:auto;padding:16px;text-align:center}
+  #hov img{max-width:100%;max-height:70vh;border:1px solid var(--bd);border-radius:4px;cursor:zoom-in}
+  #hov img.zoom{max-height:none;cursor:zoom-out}
+  #hov .tx{text-align:left;white-space:pre-wrap;line-height:1.5;margin:12px auto;max-width:720px}
+  #hpill{position:fixed;right:14px;bottom:14px;z-index:55}
   .login{max-width:360px;margin:30px auto}
   .err{color:#a00;font-size:.9rem;min-height:1.2em}
   footer{text-align:center;padding:14px;font-size:.78rem;color:var(--soft);background:var(--parch-d);border-top:1px solid var(--bd)}
@@ -133,7 +145,7 @@ function renderLogin(msg){
 
 onAuthStateChanged(auth, async u=>{
   user=u;
-  if(!u){ profile=null; return renderLogin(); }
+  if(!u){ profile=null; stopShow(); return renderLogin(); }
   try{
     const ref=doc(db,"users",u.uid); let s=await getDoc(ref);
     if(!s.exists()){ await setDoc(ref,{role:"pending",character:"",email:u.email}); s=await getDoc(ref); }
@@ -151,12 +163,13 @@ function start(){
   }
   if(isDm() && !asChar) asChar="dorin";
   const tabs=[["journal","Journal"],["bio","Karakter"],["sheet","Character sheet"],["mine","Mit loot"],["faelles","Fælles loot"],["noter","Noter"],["traade","Åbne tråde"],["kamp","Kamp"]];
-  if(isDm()) tabs.push(["encounter","Encounter"],["alt","Samlet loot"],["admin","DM"]);
+  if(isDm()) tabs.push(["vis","Vis for spillerne"],["encounter","Encounter"],["alt","Samlet loot"],["admin","DM"]);
   $("#nav").style.display="flex";
   $("#nav").innerHTML=tabs.map(t=>`<button data-v="${t[0]}">${t[1]}</button>`).join("");
   $("#nav").onclick=e=>{const v=e.target.dataset&&e.target.dataset.v; if(v){view=v;render();}};
   render();
   if(!isDm() && profile.character) askQuestions();
+  if(profile.role==="player") watchShow();
 }
 
 // Spørgsmål fra DM vises ved login, indtil de er besvaret
@@ -533,6 +546,87 @@ bind.kamp=()=>{
   unsub=onSnapshot(doc(db,"live","current"),s=>{ const el=$("#live"); if(el) el.innerHTML=liveHtml(s.exists()?s.data():null); },
     e=>{ const el=$("#live"); if(el) el.innerHTML=`<div class="box">Kunne ikke hente kampen: ${esc(e.message)}</div>`; });
 };
+
+// ---------- Vis for spillerne (kort og handouts) ----------
+// Billeder komprimeres i browseren til under ca. 850 KB og gemmes som data-URL (ingen Firebase Storage).
+// handouts/{id}: titel, type, thumbnail, tekst (DM). handoutImgs/{id}: det store billede (DM, hentes kun ved visning).
+// live/show: det spillerne ser lige nu.
+const fileToImg=f=>new Promise((res,rej)=>{const u=URL.createObjectURL(f),i=new Image();i.onload=()=>{URL.revokeObjectURL(u);res(i);};i.onerror=()=>rej(new Error("Kunne ikke læse billedet."));i.src=u;});
+function shrink(img,max,q){
+  const s=Math.min(1,max/Math.max(img.width,img.height)), c=document.createElement("canvas");
+  c.width=Math.max(1,Math.round(img.width*s)); c.height=Math.max(1,Math.round(img.height*s));
+  const x=c.getContext("2d"); x.fillStyle="#fff"; x.fillRect(0,0,c.width,c.height); x.drawImage(img,0,0,c.width,c.height);
+  return c.toDataURL("image/jpeg",q);
+}
+async function packImage(f){
+  const img=await fileToImg(f);
+  for(const max of [2000,1600,1300,1000,800]) for(const q of [.85,.7,.55]){ const d=shrink(img,max,q); if(d.length<850000) return {full:d,th:shrink(img,240,.7)}; }
+  throw new Error("Billedet er for stort, også efter komprimering.");
+}
+async function showHandout(id){
+  const m=(await getDoc(doc(db,"handouts",id))).data();
+  const img=m.hasImg?(await getDoc(doc(db,"handoutImgs",id))).data().img:"";
+  await setDoc(doc(db,"live","show"),{active:true,hid:id,title:m.title,kind:m.kind,text:m.text||"",img,updated:Date.now()});
+}
+const hideShow=()=>setDoc(doc(db,"live","show"),{active:false,hid:"",updated:Date.now()});
+const KINDS={kort:"Kort",handout:"Handout"};
+VIEWS.vis=async()=>{
+  const l=(await docs(collection(db,"handouts"))).sort((a,b)=>(b.created||0)-(a.created||0));
+  const s=await getDoc(doc(db,"live","show")), cur=s.exists()&&s.data().active?s.data():null;
+  const card=h=>`<div class="hc ${cur&&cur.hid===h.id?"on":""}"><div class="th">${h.th?`<img src="${esc(h.th)}" alt="">`:"📜"}</div><h4>${esc(h.title)}</h4><span class="subtle">${esc(KINDS[h.kind]||"")}${h.text&&h.hasImg?" med tekst":""}</span>
+    <div class="row">${cur&&cur.hid===h.id?`<button class="b small red" data-hhide>Skjul</button>`:`<button class="b small" data-hshow="${h.id}">Vis for spillerne</button>`}<button class="b small red" data-hdel="${h.id}">Slet</button></div></div>`;
+  return `<h2>Vis for spillerne</h2><p class="subtle">Det, du viser, dukker straks op på spillernes skærme, uanset hvilken fane de står på.</p>
+  <div class="err" id="herr"></div>
+  ${cur?`<div class="box" style="margin-bottom:12px">Spillerne ser nu: <b>${esc(cur.title)}</b> <button class="b small red" data-hhide>Skjul fra spillerne</button></div>`:""}
+  <div class="hcards">${l.map(card).join("")||`<div class="box">Intet i biblioteket endnu.</div>`}</div>
+  <h3>Nyt kort eller handout</h3>
+  <form class="f" id="hf"><label>Titel</label><input id="ht" required><label>Type</label><select id="hk"><option value="kort">Kort</option><option value="handout">Handout</option></select>
+  <label>Billede (komprimeres automatisk)</label><input type="file" id="hfile" accept="image/*">
+  <label>Tekst (valgfri, fx indholdet af et brev)</label><textarea id="htx"></textarea>
+  <div class="row"><button class="b" type="submit">Gem i biblioteket</button></div></form>`;
+};
+bind.vis=()=>{
+  const err=m=>{$("#herr").textContent=m||"";};
+  const run=async fn=>{ try{ await fn(); render(); }catch(e){ err("Fejl: "+e.message); const sb=$("#hf button"); if(sb) sb.disabled=false; } };
+  document.querySelectorAll("[data-hshow]").forEach(b=>b.onclick=()=>run(()=>showHandout(b.dataset.hshow)));
+  document.querySelectorAll("[data-hhide]").forEach(b=>b.onclick=()=>run(hideShow));
+  document.querySelectorAll("[data-hdel]").forEach(b=>b.onclick=()=>{ if(!confirm("Slette fra biblioteket?")) return;
+    run(async()=>{ const id=b.dataset.hdel; const s=await getDoc(doc(db,"live","show")); if(s.exists()&&s.data().hid===id) await hideShow();
+      await deleteDoc(doc(db,"handoutImgs",id)); await deleteDoc(doc(db,"handouts",id)); }); });
+  $("#hf").onsubmit=ev=>{ ev.preventDefault(); err("");
+    const f=$("#hfile").files[0], text=$("#htx").value.trim();
+    if(!f&&!text) return err("Vælg et billede eller skriv en tekst.");
+    $("#hf button").disabled=true;
+    run(async()=>{
+      const p=f?await packImage(f):null;
+      const r=await addDoc(collection(db,"handouts"),{title:$("#ht").value.trim(),kind:$("#hk").value,th:p?p.th:"",text,hasImg:!!p,created:Date.now()});
+      if(p) await setDoc(doc(db,"handoutImgs",r.id),{img:p.full});
+    }); };
+};
+
+// Spillernes side: overlay, så snart DM viser noget
+let showUnsub=null, shown=null, dismissed=0;
+function stopShow(){ if(showUnsub){showUnsub();showUnsub=null;} shown=null; drawShow(); }
+function watchShow(){
+  if(showUnsub) return;
+  showUnsub=onSnapshot(doc(db,"live","show"),s=>{ shown=s.exists()&&s.data().active?s.data():null; drawShow(); },()=>{});
+}
+function drawShow(){
+  ["hov","hpill"].forEach(i=>{const e=document.getElementById(i); if(e) e.remove();});
+  if(!shown) return;
+  if(shown.updated>dismissed){
+    const ov=document.createElement("div"); ov.id="hov";
+    ov.innerHTML=`<div class="in"><h2>${esc(shown.title)}</h2>${shown.img?`<img src="${esc(shown.img)}" alt="${esc(shown.title)}">`:""}${shown.text?`<div class="tx">${esc(shown.text)}</div>`:""}<div class="row" style="justify-content:center;margin-top:12px"><button class="b" id="hclose">Luk</button></div></div>`;
+    document.body.appendChild(ov);
+    const im=ov.querySelector("img"); if(im) im.onclick=()=>im.classList.toggle("zoom");
+    const close=()=>{ dismissed=shown.updated; drawShow(); };
+    ov.querySelector("#hclose").onclick=close;
+    ov.onclick=e=>{ if(e.target===ov) close(); };
+  } else {
+    const p=document.createElement("button"); p.id="hpill"; p.className="b"; p.textContent="Se igen: "+shown.title;
+    p.onclick=()=>{ dismissed=0; drawShow(); }; document.body.appendChild(p);
+  }
+}
 
 async function seed(){
   const J=[

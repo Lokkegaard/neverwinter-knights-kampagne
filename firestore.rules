@@ -27,6 +27,13 @@ service cloud.firestore {
     match /encounters/{id} {
       allow read, write: if isDm();
     }
+    // Kort og handouts: biblioteket er kun for DM, spillerne ser kun live/show
+    match /handouts/{id} {
+      allow read, write: if isDm();
+    }
+    match /handoutImgs/{id} {
+      allow read, write: if isDm();
+    }
     match /live/{id} {
       allow read: if hasProfile() && prof().role in ['player','dm'];
       allow write: if isDm();
