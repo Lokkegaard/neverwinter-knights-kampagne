@@ -15,7 +15,7 @@ Siden: https://lokkegaard.github.io/neverwinter-knights-kampagne/
 ## Regler for indhold (vigtigt)
 - Al tekst på dansk, med korrekte æ, ø, å. Ingen lange tankestreger (em dashes).
 - Journalindlæg skrives som dagbog i datid med "jeg" og "vi", uden at sige hvilken karakter der skriver.
-- Spillere må ALDRIG se: planlagte eventyr, DM-viden, genstande med owner `ikke-hentet`, andre spilleres sheets/noter, ting markeret skjult.
+- Spillere må ALDRIG se: planlagte eventyr, DM-viden, genstande med owner `ikke-hentet` eller `solgt`, andre spilleres sheets/noter, ting markeret skjult.
 - DM-viden lægges i journalindlæg med `published:false` (titel starter med "DM:").
 - Skrift: IM Fell English og MedievalSharp. Pergament-tema.
 - Brugeren ønsker korte, direkte svar.
@@ -24,7 +24,7 @@ Siden: https://lokkegaard.github.io/neverwinter-knights-kampagne/
 - `users/{uid}`: `{role: pending|player|dm, character: ''|dorin|rosilys|saelos, email}`. Nye brugere oprettes selv som `pending`. DM tildeler rolle og karakter i DM-fanen. Karakter-nøglen `dorin` vises som "Dorrin".
 - `journal`: `{sort, title, status: Afsluttet|I gang|Planlagt, body: string[], published}`.
 - `threads`: `{text, published}` (åbne tråde).
-- `loot`: `{owner: dorin|rosilys|saelos|faelles|ufordelt|ikke-hentet, item, qty, source, note, hidden}`.
+- `loot`: `{owner: dorin|rosilys|saelos|faelles|ufordelt|ikke-hentet|solgt, item, qty, source, note, hidden}`.
 - `notes`: `{author, about, body, visibility: private|shared|all, sharedWith[], created}`.
 - `characters/{char}`: `{bio, sd: {...sheet-data...}, qs: [{t, a}]}`. `sd` er det levende character sheet (stats, saves, skills, angreb, udstyr, spells, slots, HP). `qs` er spørgsmål fra DM, som spilleren får ved login.
 - `encounters/current` (kun DM): initiativtrackerens fulde tilstand. `live/current`: den filtrerede version spillerne ser (ingen skjulte væsener, ingen monster-HP-tal).

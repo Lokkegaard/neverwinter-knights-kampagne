@@ -151,7 +151,7 @@ const app = initializeApp({
 const auth = getAuth(app), db = getFirestore(app);
 
 const CHARS = {dorin:"Dorrin", rosilys:"Rosilys Morningdew", saelos:"Saelos"};
-const OWNERS = {faelles:"Fælles", ufordelt:"Ufordelt", "ikke-hentet":"Ikke hentet"};
+const OWNERS = {faelles:"Fælles", ufordelt:"Ufordelt", "ikke-hentet":"Ikke hentet", solgt:"Solgt"};
 const SHARED = ["faelles","ufordelt"];
 
 let user=null, profile=null, view="journal", asChar=null;
@@ -296,7 +296,7 @@ const VIEWS={
   },
   async alt(){
     const all=await docs(collection(db,"loot"));
-    const order=["dorin","rosilys","saelos","faelles","ufordelt","ikke-hentet"];
+    const order=["dorin","rosilys","saelos","faelles","ufordelt","ikke-hentet","solgt"];
     const name=o=>CHARS[o]||OWNERS[o];
     const sum=`<table><tr><th>Ejer</th><th>Antal genstande</th></tr>${order.map(o=>`<tr><td>${esc(name(o))}</td><td>${all.filter(l=>l.owner===o).length}</td></tr>`).join("")}</table>`;
     return `<h2>Samlet loot</h2><p class="subtle">Alt gruppens loot og hvem der har det. Skift ejer i listen for at fordele det.</p>${sum}`+
@@ -328,7 +328,7 @@ const VIEWS={
     const l=isDm()? await docs(collection(db,"loot")) : await docs(query(collection(db,"loot"),where("owner","in",SHARED),where("hidden","==",false)));
     const sh=l.filter(x=>SHARED.includes(x.owner));
     const g=o=>sh.filter(x=>x.owner===o);
-    const nh=isDm()?`<h3>Endnu ikke hentet (kun DM)</h3>${lootTable(l.filter(x=>x.owner==="ikke-hentet"),true)}`:"";
+    const nh=isDm()?`<h3>Endnu ikke hentet (kun DM)</h3>${lootTable(l.filter(x=>x.owner==="ikke-hentet"),true)}<h3>Solgt (kun DM)</h3>${lootTable(l.filter(x=>x.owner==="solgt"),true)}`:"";
     return `<h2>Fælles loot</h2><h3>Gruppens fælles ting</h3>${lootTable(g("faelles"),true)}<h3>Ufordelt</h3>${lootTable(g("ufordelt"),isDm())}${nh}${lootForm("faelles")}`;
   },
   async noter(){
@@ -366,7 +366,7 @@ const VIEWS={
 
 function lootTable(rows,canDel){
   if(!rows.length) return `<div class="box">Intet her endnu.</div>`;
-  return `<table><tr><th>Genstand</th><th>Antal</th><th>Fra</th><th>Note</th>${isDm()?"<th>Ejer</th>":""}<th></th></tr>${rows.map(r=>`<tr class="${r.owner==="ikke-hentet"?"out":""}"><td>${esc(r.item)}${r.hidden?" (skjult)":""}</td><td>${esc(r.qty)}</td><td>${esc(r.source)}</td><td>${esc(r.note)}</td>${isDm()?`<td><select data-lo="${r.id}">${["dorin","rosilys","saelos","faelles","ufordelt","ikke-hentet"].map(o=>`<option value="${o}" ${o===r.owner?"selected":""}>${CHARS[o]||OWNERS[o]}</option>`).join("")}</select></td>`:""}<td>${canDel?`<button class="b small red" data-ldel="${r.id}">Slet</button>`:""}</td></tr>`).join("")}</table>`;
+  return `<table><tr><th>Genstand</th><th>Antal</th><th>Fra</th><th>Note</th>${isDm()?"<th>Ejer</th>":""}<th></th></tr>${rows.map(r=>`<tr class="${r.owner==="ikke-hentet"?"out":""}"><td>${esc(r.item)}${r.hidden?" (skjult)":""}</td><td>${esc(r.qty)}</td><td>${esc(r.source)}</td><td>${esc(r.note)}</td>${isDm()?`<td><select data-lo="${r.id}">${["dorin","rosilys","saelos","faelles","ufordelt","ikke-hentet","solgt"].map(o=>`<option value="${o}" ${o===r.owner?"selected":""}>${CHARS[o]||OWNERS[o]}</option>`).join("")}</select></td>`:""}<td>${canDel?`<button class="b small red" data-ldel="${r.id}">Slet</button>`:""}</td></tr>`).join("")}</table>`;
 }
 function lootForm(owner){
   return `<h3>Tilføj genstand</h3><form class="f" id="lf2" data-o="${owner}"><label>Genstand</label><input id="li" required><div class="row"><div><label>Antal</label><input id="lq" value="1"></div><div><label>Fra</label><input id="ls"></div></div><label>Note</label><input id="ln">${isDm()?`<label><input type="checkbox" id="lh"> Skjult for spillere</label>`:""}<div class="row"><button class="b" type="submit">Tilføj</button></div></form>`;
