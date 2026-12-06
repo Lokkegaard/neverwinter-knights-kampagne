@@ -30,7 +30,7 @@ Siden: https://lokkegaard.github.io/neverwinter-knights-kampagne/
 - `handouts/{id}` (kun DM): `{title, kind: kort|handout, th, text, hasImg, created}`. `handoutImgs/{id}` (kun DM): `{img}` (JPEG data-URL under ca. 850 KB). `live/show`: `{active, hid, title, kind, text, img, updated}`, det spillerne ser lige nu som overlay.
 
 ## Deploy (semiautomatisk)
-`/deploy` eller `./deploy.sh "besked"` committer, deployer regler kun hvis `firestore.rules` er ændret, og pusher til `main`. Når en opgave er færdig og testet, så foreslå `/deploy` med én linje. Kør det først, når Henrik siger ja.
+`/deploy` eller `./deploy.sh "besked"` committer, deployer regler kun hvis `firestore.rules` er ændret, og pusher til `main`. Henrik har sagt ja til automatisk deploy: når en opgave er færdig og testet, så kør `/deploy` uden at spørge, og rapportér bagefter. Stop og spørg i stedet, hvis tests fejler, hvis `./deploy.sh` fejler, eller hvis en regelændring kunne give en spiller adgang til andres data.
 
 ## Sikkerhedsregler (se firestore.rules)
 Rollen læses via `get()` på `users/{uid}`. Spørgsmål mod databasen skal passe til reglerne (fx loot: `owner == myChar` eller `owner in ['faelles','ufordelt'] and hidden == false`). Ændr aldrig regler, så en spiller kan læse andres data. Test med en rigtig spillerkonto.
