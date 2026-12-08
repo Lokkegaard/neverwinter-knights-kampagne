@@ -183,6 +183,25 @@
   .bord{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px;align-items:start}
   @media(max-width:860px){.bord{grid-template-columns:minmax(0,1fr)}}
   details.ref h4,.bord h4{font-family:'MedievalSharp',serif;font-weight:normal;color:var(--mar-d);text-transform:uppercase;letter-spacing:.06em;font-size:.98rem;border-bottom:3px double var(--gold-l);margin:18px 0 6px}
+  .fcard h3{margin:2px 0 6px;font-size:1.5rem}
+  .fwarn{background:#fbeecb;border:1px solid var(--gold);border-left:5px solid var(--mar);border-radius:3px;padding:6px 10px;margin:8px 0}
+  .fch{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin:10px 0}
+  .fch button{text-align:left;cursor:pointer;padding:10px 14px;border:2px solid var(--leather);border-left:8px solid var(--mar);border-radius:4px;background:var(--card);color:var(--ink);font-size:1.08rem;box-shadow:0 3px 6px rgba(70,40,12,.3)}
+  .fch button:hover{background:#f3dd9c;transform:translateY(-1px)}
+  .fch b{display:block;font-weight:normal} .fch small{display:block;color:var(--soft);font-size:.82rem;margin-top:3px}
+  .fsc{margin-top:8px}
+  .fmap{position:relative;overflow:auto;max-height:70vh;margin-top:12px;border:2px solid var(--leather);border-radius:4px;background:var(--noise),#e6d3ac;box-shadow:inset 0 0 40px rgba(110,70,25,.35)}
+  .fmap svg{position:absolute;left:0;top:0;overflow:visible}
+  .fmap path{fill:none;stroke:#8a6434;stroke-width:1.6;opacity:.75}
+  .fmap path.faint{stroke-dasharray:3 5;opacity:.5}
+  .fmap path.next{stroke:var(--mar);stroke-width:2.4;stroke-dasharray:7 5;opacity:1}
+  .fmap path.taken{stroke:var(--mar);stroke-width:4;opacity:1}
+  .fn{position:absolute;width:170px;height:58px;display:flex;align-items:center;justify-content:center;text-align:center;padding:3px 8px;border:1px solid #8a6434;border-radius:5px;background:var(--card);color:var(--ink);font-size:.86rem;line-height:1.15;cursor:pointer;overflow:hidden;box-shadow:0 2px 5px rgba(70,40,12,.35)}
+  .fn.kamp{border:2px solid var(--mar)} .fn.slut{border-radius:30px}
+  .fn.seen{background:var(--noise),#dcc084}
+  .fn.next{border:2px dashed var(--mar);box-shadow:0 0 12px rgba(210,150,40,.95)}
+  .fn.cur{background:var(--mar-d);color:#fbeecb;border:2px solid var(--gold-l);box-shadow:0 0 16px rgba(210,150,40,1)}
+  .fn.peek{outline:3px solid var(--gold)}
   .bside .gc{margin-bottom:12px} .bside .gc h3{margin:0 0 6px;font-size:1.15rem}
   .bpc{border-bottom:1px dotted var(--bd);padding:6px 2px;overflow:hidden}
   .bpc.cur{background:#f3dd9c;box-shadow:inset 4px 0 0 var(--mar);padding-left:8px} .bpc.dead{opacity:.5;text-decoration:line-through}
@@ -283,7 +302,7 @@ function start(){
   if(isDm() && !asChar) asChar="dorin";
   const tabs=[["journal","Journal"],["bio","Karakter"],["sheet","Character sheet"],["mine","Mit loot"],["faelles","Fælles loot"],["noter","Noter"],["beskeder","Beskeder"],["traade","Åbne tråde"],["kamp","Kamp"]];
   if(!isDm()) tabs.splice(6,0,["privat","Private noter"]);
-  if(isDm()) tabs.unshift(["bord","Spilbord"]);
+  if(isDm()) tabs.unshift(["bord","Spilbord"],["kort","Historiekort"]);
   if(isDm()) tabs.push(["gruppe","Gruppen"],["skaerm","DM-skærm"],["eventyr","Eventyr"],["vis","Vis for spillerne"],["encounter","Encounter"],["alt","Samlet loot"],["admin","DM"]);
   $("#nav").style.display="flex";
   if(isDm() && view==="journal") view="bord";
@@ -992,7 +1011,7 @@ VIEWS.bord=async()=>{
     :`<div class="box" style="margin-bottom:8px">Ingen sessionsplan endnu. Skriv /forbered-session til Claude før næste spilaften.</div>`;
   return `<h2>Spilbord</h2><div id="bshow"></div><div class="err" id="amsg"></div>
   <div class="bord"><div>${plan}
-    <div class="row" style="margin-bottom:8px"><select id="badv" style="width:auto"><option value="">Vælg eventyr ...</option>${advs.map(a=>`<option value="${esc(a.id)}" ${A&&A.id===a.id?"selected":""}>${esc(a.title)}</option>`).join("")}</select>
+    <div class="row" style="margin-bottom:8px"><select id="badv" style="width:auto"><option value="">Vælg eventyr ...</option>${advs.map(a=>`<option value="${esc(a.id)}" ${A&&A.id===a.id?"selected":""}>${esc(a.title)}</option>`).join("")}</select><button class="b small red" data-bflow>Historiekort</button>
     ${A?`<select id="bsc" style="width:auto;max-width:100%">${groups.map(g=>`<optgroup label="${esc(g)}">${(A.scenes||[]).filter(s=>(s.group||"")===g).map(s=>`<option value="${esc(s.id)}" ${s.id===advScene?"selected":""}>${(A.done||{})[s.id]?"✓ ":""}${esc(s.title)}</option>`).join("")}</optgroup>`).join("")}</select>
     <button class="b small" data-bstep="-1">◀</button><button class="b small" data-bstep="1">▶</button><button class="b small" data-bnext>Overstået, næste</button>`:""}</div>
     <div id="advroot"></div></div>
@@ -1017,6 +1036,7 @@ bind.bord=()=>{
   root.onclick=e=>{
     if(view!=="bord") return;
     const t=e.target.closest("button,input"); if(!t) return; const d=t.dataset;
+    if(d.bflow!==undefined){ view="kort"; return render(); }
     if(d.bstep!==undefined) return advRun(()=>step(Number(d.bstep)));
     if(d.bnext!==undefined) return advRun(async()=>{ await advDone(advScene,true); bordScene(); await step(1); });
     if(d.brecap!==undefined) return advRun(async()=>{ await advShow("Sidst i eventyret","handout",bordPlan.recap,""); });
@@ -1043,6 +1063,165 @@ bind.bord=()=>{
   root.onchange=e=>{
     const t=e.target; if(view!=="bord"||t.dataset.binit===undefined) return;
     const c=T.cs.find(x=>x.id===t.dataset.binit); if(c){ c.init=t.value===""?null:Number(t.value); advRun(trSave); }
+  };
+};
+
+// ---------- Historiekort: klik spillernes valg og følg forgreningerne ----------
+// dm/flow_{slug} (kun DM): {title, adv, start, side:[id], nodes:[{id,title,kind,text,warn,scene,choices:[{t,to,set,unset,if,ifnot}]}], path:[{from,to,t,set,unset,log}]}
+// Kortene laves af Claude med /forgreninger.
+// <flow-logic>
+const flowArr=x=>x==null||x===""?[]:[].concat(x);
+const flowBy=F=>Object.fromEntries(F.nodes.map(n=>[n.id,n]));
+function flowState(F){
+  let cur=F.start; const flags=new Set();
+  for(const p of F.path||[]){ flowArr(p.set).forEach(f=>flags.add(f)); flowArr(p.unset).forEach(f=>flags.delete(f)); cur=p.to; }
+  return {cur,flags};
+}
+const flowOk=(c,flags)=>flowArr(c.if).every(f=>flags.has(f))&&!flowArr(c.ifnot).some(f=>flags.has(f));
+// "@back" = tilbage til der, hvor man var, da man kom til det nuværende punkt
+function flowTarget(F,to){
+  if(to!=="@back") return to;
+  const {cur}=flowState(F), p=[...(F.path||[])].reverse().find(p=>p.to===cur&&p.from!==cur);
+  return p?p.from:F.start;
+}
+// Lagdelt opstilling oppefra og ned. Sidehændelser står ikke på kortet.
+function flowLayout(F){
+  const side=new Set(F.side||[]), nodes=F.nodes.filter(n=>!side.has(n.id)), by=flowBy({nodes});
+  const all={}; nodes.forEach(n=>all[n.id]=[...new Set((n.choices||[]).map(c=>c.to).filter(t=>by[t]&&t!==n.id))]);
+  const seen={}, order=[], fwd=[];
+  const visit=id=>{ seen[id]=1; for(const t of (by[id].extra?[]:all[id])){ if(seen[t]===1) continue; fwd.push([id,t]); if(!seen[t]) visit(t); } seen[id]=2; order.unshift(id); };
+  if(by[F.start]) visit(F.start); nodes.forEach(n=>{ if(!seen[n.id]) visit(n.id); });
+  const depth={}; order.forEach(id=>depth[id]=0);
+  order.forEach(id=>fwd.filter(e=>e[0]===id).forEach(([,t])=>depth[t]=Math.max(depth[t],depth[id]+1)));
+  const W=170,H=58,GX=22,GY=44,LANE=24, rows=[], items={}, lanes={};
+  const add=(id,d,w)=>{ items[id]={w,d,x:0,up:[],down:[]}; (rows[d]=rows[d]||[]).push(items[id]); };
+  const link=(a,b)=>{ items[a].down.push(items[b]); items[b].up.push(items[a]); };
+  order.forEach(id=>add(id,depth[id],W));
+  // en forbindelse, der springer lag over, får sin egen bane uden om felterne
+  fwd.forEach(([a,b])=>{
+    let prev=a; const lane=[];
+    for(let d=depth[a]+1;d<depth[b];d++){ const k=a+">"+b+">"+d; add(k,d,LANE); link(prev,k); lane.push(items[k]); prev=k; }
+    link(prev,b); lanes[a+">"+b]=lane;
+  });
+  const avg=(a,other)=>a.length?a.reduce((s,n)=>s+n.x,0)/a.length:other;
+  const spread=l=>{ let x=0; l.forEach(n=>{ n.x=x+n.w/2; x+=n.w+GX; }); l.forEach(n=>n.x-=(x-GX)/2); };
+  const sort=(l,key)=>{ l.sort((a,b)=>avg(a[key],a.x)-avg(b[key],b.x)); spread(l); };
+  rows.forEach(spread); rows.forEach(l=>sort(l,"up")); [...rows].reverse().forEach(l=>sort(l,"down")); rows.forEach(l=>sort(l,"up"));
+  // træk hvert felt mod dets naboer, uden at felterne overlapper
+  const settle=(l,key)=>{
+    const want=l.map(n=>avg(n[key],n.x)); let end=-1e9;
+    l.forEach((n,i)=>{ n.x=Math.max(want[i],end+n.w/2); end=n.x+n.w/2+GX; });
+    const off=l.reduce((s,n,i)=>s+want[i]-n.x,0)/l.length; l.forEach(n=>n.x+=off);
+  };
+  for(let k=0;k<4;k++){ rows.forEach(l=>settle(l,"up")); [...rows].reverse().forEach(l=>settle(l,"down")); }
+  const all2=Object.values(items), min=Math.min(...all2.map(n=>n.x-n.w/2))-GX;
+  all2.forEach(n=>n.x-=min);
+  const Y=d=>GX+d*(H+GY), pos={};
+  order.forEach(id=>pos[id]={x:items[id].x-W/2,y:Y(depth[id]),d:depth[id]});
+  const edges=nodes.flatMap(n=>all[n.id].map(t=>[n.id,t,(lanes[n.id+">"+t]||[]).map(k=>({x:k.x,y:Y(k.d)}))]));
+  const back=edges.some(([a,b])=>pos[b].d<=pos[a].d);
+  return {pos,width:Math.max(0,...all2.map(n=>n.x+n.w/2))+(back?80:GX),height:rows.length*(H+GY),W,H,edges};
+}
+// </flow-logic>
+let flowDoc=null, flowPeek=null;
+VIEWS.kort=async()=>{
+  const [dms,sn]=await Promise.all([docs(collection(db,"dm")),getDoc(doc(db,"dm","screen"))]);
+  const list=dms.filter(d=>d.id.startsWith("flow_")), want=(sn.exists()&&sn.data().flow)||"";
+  flowDoc=list.find(f=>f.id===want)||list[0]||null; flowPeek=null; advMsg=""; A=null;
+  if(!flowDoc) return `<h2>Historiekort</h2><div class="box">Intet historiekort endnu. Skriv /forgreninger til Claude, så tegner jeg et ud fra eventyret.</div>`;
+  if(flowDoc.adv){ const a=await getDoc(doc(db,"adventures",flowDoc.adv)); if(a.exists()) A={id:a.id,...a.data()}; }
+  return `<h2>Historiekort</h2>${list.length>1?`<div class="row" style="margin-bottom:8px"><select id="fsel" style="width:auto">${list.map(f=>`<option value="${esc(f.id)}" ${f.id===flowDoc.id?"selected":""}>${esc(f.title)}</option>`).join("")}</select></div>`:""}
+  <div class="err" id="amsg"></div><div id="fnow"></div><div class="fmap" id="fmap"></div><p class="subtle">Klik på et lysende felt for at gå videre, eller på et andet felt for at kigge eller springe dertil.</p>`;
+};
+const flowScene=n=>n&&n.scene&&A?(A.scenes||[]).find(s=>s.id===n.scene):null;
+function flowDraw(){
+  const F=flowDoc, box=$("#fnow"); if(!F||!box) return;
+  const by=flowBy(F), {cur,flags}=flowState(F), id=flowPeek&&by[flowPeek]?flowPeek:cur, n=by[id], peek=id!==cur, path=F.path||[];
+  if(!n){ box.innerHTML=`<div class="box">Punktet findes ikke længere. <button class="b small" data-freset>Start forfra</button></div>`; return; }
+  const sc=flowScene(n);
+  const choices=(n.choices||[]).map((c,i)=>({c,i})).filter(x=>flowOk(x.c,flags)&&(x.c.to==="@back"||by[x.c.to]));
+  const sides=(F.side||[]).map(k=>by[k]).filter(x=>x&&x.id!==cur&&!(F.side||[]).includes(cur)&&flowOk(x,flags));
+  box.innerHTML=`<div class="gc fcard">
+    <div class="subtle">${peek?"Du kigger på et andet punkt":path.length?"Sidste valg: "+path.slice(-3).map(p=>esc(p.t)).join(" → "):"Her starter I"}</div>
+    <h3>${n.kind==="kamp"?"⚔ ":""}${esc(n.title)}</h3>${advParas(n.text)}${n.warn?`<div class="fwarn">${esc(n.warn)}</div>`:""}
+    ${peek?`<div class="row"><button class="b" data-fjump="${esc(id)}">Spring hertil</button><button class="b red" data-fback>Tilbage til nu</button></div>`
+    :`<div class="fch">${choices.map(({c,i})=>{const t=flowTarget(F,c.to); return `<button data-fc="${i}"><b>${esc(c.t)}</b><small>${c.to==="@back"?"↩ ":"→ "}${esc((by[t]||{}).title||"")}</small></button>`;}).join("")||`<span class="subtle">Ingen flere valg herfra.</span>`}</div>`}
+    ${sc?`<div class="row fsc">${(sc.reads||[]).map((r,i)=>`<button class="b small" data-fread="${i}">Læs for spillerne${r.label?": "+esc(r.label):""}</button>`).join("")}${(sc.encounters||[]).map((e,i)=>`<button class="b small" data-fenc="${i}">Send til Encounter: ${esc(e.name)}</button>`).join("")}<button class="b small red" data-fopen>Åbn scenen</button></div>`:""}
+    ${!peek&&sides.length?`<div class="row fsc"><span class="subtle">Kan ske når som helst:</span>${sides.map(x=>`<button class="b small red" data-fside="${esc(x.id)}">${esc(x.title)}</button>`).join("")}</div>`:""}
+    ${flags.size?`<div class="fsc">${[...flags].map(f=>`<span class="chip">${esc(f)}</span>`).join("")}</div>`:""}
+    ${peek?"":`<form class="row fsc" id="fother"><input id="fotext" maxlength="60" placeholder="De gør noget helt andet ..." style="flex:1;min-width:180px;width:auto" required><button class="b small" type="submit">Tilføj gren</button></form>
+    <div class="row fsc">${path.length?`<button class="b small red" data-fundo>Fortryd sidste valg</button><button class="b small red" data-freset>Start forfra</button>`:""}</div>`}
+  </div>`;
+  const f=$("#fother"); if(f) f.onsubmit=ev=>{ ev.preventDefault(); const t=$("#fotext").value.trim(); if(!t) return;
+    const nid="x"+Date.now().toString(36), back=(n.choices||[]).filter(c=>!c.extra).map(c=>JSON.parse(JSON.stringify(c)));
+    F.nodes.push({id:nid,title:t,kind:"valg",extra:true,text:"",choices:[{t:"Tilbage til: "+n.title,to:n.id},...back]});
+    n.choices=[...(n.choices||[]),{t,to:nid,extra:true}];
+    advRun(()=>flowGo({from:n.id,to:nid,t,added:true,log:`Valg ved "${n.title}": ${t}`})); };
+  flowMap(F,by,cur,flags,id);
+}
+function flowMap(F,by,cur,flags,shown){
+  const el=$("#fmap"), L=flowLayout(F), path=F.path||[];
+  const taken=new Set(path.map(p=>p.from+">"+p.to)), been=new Set([F.start,...path.map(p=>p.to)]);
+  const next=new Set((by[cur].choices||[]).filter(c=>flowOk(c,flags)).map(c=>flowTarget(F,c.to)));
+  const lines=L.edges.map(([a,b,lane])=>{
+    const p=L.pos[a], q=L.pos[b], up=q.d<=p.d;
+    let d;
+    if(up){
+      const x1=p.x+L.W, y1=p.y+L.H/2, x2=q.x+L.W, y2=q.y+L.H/2, c=Math.max(x1,x2)+60;
+      d=`M${x1} ${y1} C${c} ${y1}, ${c} ${y2}, ${x2} ${y2}`;
+    }else{
+      let x=p.x+L.W/2, y=p.y+L.H; d=`M${x} ${y}`;
+      const to=(x2,y2)=>{ const m=(y+y2)/2; d+=` C${x} ${m}, ${x2} ${m}, ${x2} ${y2}`; x=x2; y=y2; };
+      lane.forEach(k=>{ to(k.x,k.y); y=k.y+L.H; d+=` L${x} ${y}`; });
+      to(q.x+L.W/2,q.y);
+    }
+    const cls=taken.has(a+">"+b)?"taken":a===cur&&next.has(b)?"next":by[a].extra||up?"faint":"";
+    return `<path class="${cls}" d="${d}"/>`;
+  }).join("");
+  const cards=Object.entries(L.pos).map(([id,p])=>`<button class="fn ${by[id].kind||""} ${id===cur?"cur":next.has(id)?"next":been.has(id)?"seen":""} ${id===shown&&id!==cur?"peek":""}" style="left:${p.x}px;top:${p.y}px" data-fn="${esc(id)}"><span>${by[id].kind==="kamp"?"⚔ ":""}${esc(by[id].title)}</span></button>`).join("");
+  el.innerHTML=`<div style="position:relative;width:${L.width}px;height:${L.height}px;margin:0 auto"><svg width="${L.width}" height="${L.height}">${lines}</svg>${cards}</div>`;
+  const at=L.pos[shown]||L.pos[cur];
+  if(at){ el.scrollTop=Math.max(0,at.y-el.clientHeight/3); el.scrollLeft=Math.max(0,at.x+L.W/2-el.clientWidth/2); }
+}
+async function flowGo(entry){
+  const F=flowDoc, clean=o=>JSON.parse(JSON.stringify(o));
+  F.path=[...(F.path||[]),clean(entry)]; flowPeek=null; flowDraw();
+  await updateDoc(doc(db,"dm",F.id),{path:F.path,nodes:clean(F.nodes)});
+  logAuto(entry.log);
+  const n=flowBy(F)[entry.to]; if(n&&n.scene&&F.adv) await setDoc(doc(db,"dm","screen"),{adv:F.adv,sceneId:n.scene},{merge:true});
+}
+function flowChoose(i){
+  const F=flowDoc, by=flowBy(F), n=by[flowState(F).cur], c=n.choices[i];
+  return flowGo({from:n.id,to:flowTarget(F,c.to),t:c.t,set:c.set,unset:c.unset,log:`Valg ved "${n.title}": ${c.t}`});
+}
+bind.kort=()=>{
+  if(!flowDoc) return;
+  flowDraw();
+  const sel=$("#fsel"); if(sel) sel.onchange=()=>advRun(async()=>{ await setDoc(doc(db,"dm","screen"),{flow:sel.value},{merge:true}); render(); });
+  $("#main").onclick=e=>{
+    if(view!=="kort") return;
+    const t=e.target.closest("button"); if(!t) return;
+    const d=t.dataset, F=flowDoc, by=flowBy(F), {cur,flags}=flowState(F), shown=by[flowPeek||cur];
+    if(d.fc!==undefined) return advRun(()=>flowChoose(Number(d.fc)));
+    if(d.fn!==undefined){
+      const hit=(by[cur].choices||[]).map((c,i)=>({c,i})).filter(x=>flowOk(x.c,flags)&&flowTarget(F,x.c.to)===d.fn);
+      if(!flowPeek&&hit.length===1) return advRun(()=>flowChoose(hit[0].i));
+      flowPeek=d.fn===cur?null:d.fn; return flowDraw();
+    }
+    if(d.fback!==undefined){ flowPeek=null; return flowDraw(); }
+    if(d.fjump!==undefined) return advRun(()=>flowGo({from:cur,to:d.fjump,t:"sprang til "+by[d.fjump].title,log:`Videre til "${by[d.fjump].title}"`}));
+    if(d.fside!==undefined) return advRun(()=>flowGo({from:cur,to:d.fside,t:by[d.fside].title,log:`Hændelse: ${by[d.fside].title}`}));
+    if(d.fundo!==undefined) return advRun(async()=>{
+      const last=F.path.pop(); flowPeek=null;
+      // fortrydes en gren, der lige er tilføjet, fjernes den igen
+      if(last.added){ F.nodes=F.nodes.filter(n=>n.id!==last.to); F.nodes.forEach(n=>n.choices=(n.choices||[]).filter(c=>c.to!==last.to)); }
+      flowDraw(); await updateDoc(doc(db,"dm",F.id),{path:F.path,nodes:JSON.parse(JSON.stringify(F.nodes))});
+      await logChange(l=>{ const i=l.map(x=>x.t).lastIndexOf(last.log); return i<0?l:l.filter((x,k)=>k!==i); }); });
+    if(d.freset!==undefined){ if(!confirm("Starte historiekortet forfra? Valgene nulstilles.")) return;
+      return advRun(async()=>{ F.path=[]; flowPeek=null; flowDraw(); await updateDoc(doc(db,"dm",F.id),{path:[]}); }); }
+    if(d.fread!==undefined) return advRun(async()=>{ const sc=flowScene(shown); await advShow(sc.title,"handout",sc.reads[Number(d.fread)].t,""); advSay("Vist for spillerne: "+sc.title); });
+    if(d.fenc!==undefined) return advRun(async()=>{ const k=await advSend(flowScene(shown).encounters[Number(d.fenc)]); advSay(`${k} væsener lagt i trackeren. Start kampen på Spilbordet.`); });
+    if(d.fopen!==undefined) return advRun(async()=>{ await setDoc(doc(db,"dm","screen"),{adv:F.adv,sceneId:shown.scene},{merge:true}); view="bord"; render(); });
   };
 };
 
