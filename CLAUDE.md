@@ -10,7 +10,8 @@ Siden: https://lokkegaard.github.io/neverwinter-knights-kampagne/
 - Firebase-webconfig står i `index.html`. Den er offentlig af design. Sikkerheden ligger i `firestore.rules`.
 - Deploy af regler: `firebase deploy --only firestore:rules`. Siden: `git push`.
 
-- Billeder til designet ligger i `img/` (banner, segl, hjørneornament, lavet med Gemini, under ca. 110 KB hver). `design/` er arbejdsmappe og ligger i `.gitignore`.
+- Billeder til designet ligger i `img/` (banner af kroen, pergament, læder, egetræ, segl, hjørneornament og portrætter, lavet med Gemini, under ca. 120 KB hver). `design/` er arbejdsmappe og ligger i `.gitignore`.
+- Portrætter: læg et kvadratisk billede i `img/` og tilføj det i `PORTRAETTER` i `index.html`. Helte uden billede får forbogstavet i rammen. Indtil videre kun Dorrin (visir lukket, udseendet er ikke beskrevet).
 
 ## Menu (hold den enkel)
 - DM: Spilbord (Bordet, Kamp, Vis for spillerne), Eventyr (Historiekort, Scener), Historien, Gruppen (Overblik, Sheets, Spillere), Skatte, Noter, Beskeder.
