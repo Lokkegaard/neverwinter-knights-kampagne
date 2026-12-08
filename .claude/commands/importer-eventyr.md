@@ -3,7 +3,7 @@ description: Gør et PDF-eventyr (med kort) klar til import i fanen Eventyr
 argument-hint: <sti til mappen med eventyr-PDF og kort>
 ---
 
-Mappen er `$ARGUMENTS`. Gør eventyret klar, så Henrik kan importere det i fanen "Eventyr" på siden.
+Mappen er `$ARGUMENTS`. Gør eventyret klar, så Henrik kan importere det under Eventyr, Scener på siden.
 
 ## Trin
 
@@ -11,7 +11,7 @@ Mappen er `$ARGUMENTS`. Gør eventyret klar, så Henrik kan importere det i fane
 2. Opret `eventyr/<slug>/` i projektet (mappen er i `.gitignore`, fordi eventyrerne er andres ophavsretsbeskyttede værker og ikke må ligge i det offentlige repo). Kopiér kortfilerne dertil.
 3. Skriv `eventyr/<slug>/eventyr.json` efter skemaet nedenfor.
 4. Valider JSON med `python3 -c "import json;json.load(open('eventyr/<slug>/eventyr.json'))"`.
-5. Sig til Henrik, at han skal vælge `eventyr.json` og alle kortfilerne på én gang under Eventyr, Importér. Importér ikke selv i den rigtige database, medmindre han beder om det.
+5. Sig til Henrik, at han skal vælge `eventyr.json` og alle kortfilerne på én gang under Eventyr, Scener, Importér eventyr. Importér ikke selv i den rigtige database, medmindre han beder om det.
 
 ## Regler for indholdet
 

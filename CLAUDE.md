@@ -12,6 +12,12 @@ Siden: https://lokkegaard.github.io/neverwinter-knights-kampagne/
 
 - Billeder til designet ligger i `img/` (banner, segl, hjørneornament, lavet med Gemini, under ca. 110 KB hver). `design/` er arbejdsmappe og ligger i `.gitignore`.
 
+## Menu (hold den enkel)
+- DM: Spilbord (Bordet, Kamp, Vis for spillerne), Eventyr (Historiekort, Scener), Historien, Gruppen (Overblik, Sheets, Spillere), Skatte, Noter, Beskeder.
+- Spillere: Historien, Min helt, Skatte, Noter, Beskeder, Kamp.
+- Nye funktioner lægges ind i en eksisterende side, ikke i en ny fane. Formularer foldes bag en "+"-knap (`fold()`).
+- Noter: "Kun mig" gemmes i `diaries`, alt andet i `notes`. Flyttes en note fra "Kun mig" til delt, skal spilleren bekræfte.
+
 ## Regler for indhold (vigtigt)
 - Al tekst på dansk, med korrekte æ, ø, å. Ingen lange tankestreger (em dashes).
 - Journalindlæg skrives som dagbog i datid med "jeg" og "vi", uden at sige hvilken karakter der skriver.
@@ -22,18 +28,18 @@ Siden: https://lokkegaard.github.io/neverwinter-knights-kampagne/
 - Brugeren ønsker korte, direkte svar.
 
 ## Datamodel (Firestore)
-- `users/{uid}`: `{role: pending|player|dm, character: ''|dorin|rosilys|saelos, email}`. Nye brugere oprettes selv som `pending`. DM tildeler rolle og karakter i DM-fanen. Karakter-nøglen `dorin` vises som "Dorrin".
+- `users/{uid}`: `{role: pending|player|dm, character: ''|dorin|rosilys|saelos, email}`. Nye brugere oprettes selv som `pending`. DM tildeler rolle og karakter under Gruppen, Spillere. Karakter-nøglen `dorin` vises som "Dorrin".
 - `journal`: `{sort, title, status: Afsluttet|I gang|Planlagt, body: string[], published, draft?, target?}`. `draft:true` får knappen Udgiv (med `target` føjes teksten til det indlæg). `threads` kan også have `draft`.
 - `threads`: `{text, published}` (åbne tråde).
 - `loot`: `{owner: dorin|rosilys|saelos|faelles|ufordelt|ikke-hentet|solgt, item, qty, source, note, hidden}`.
 - `notes`: `{author, about, body, visibility: private|shared|all, sharedWith[], created}`.
 - `characters/{char}`: `{bio, sd: {...sheet-data...}, qs: [{t, a}]}`. `sd` er det levende character sheet (stats, saves, skills, angreb, udstyr, spells, slots, HP). `qs` er spørgsmål fra DM, som spilleren får ved login. `levelup: true` sættes af DM i Gruppen og giver spilleren level up-guiden på sheetet (D&D 5e 2014, ikke multiclass).
-- `diaries/{uid}/entries/{id}` (kun ejeren, heller ikke DM): `{title, body, created}`, fanen Private noter.
+- `diaries/{uid}/entries/{id}` (kun ejeren, heller ikke DM): `{title, about, body, created}`, noter markeret "Kun mig" i fanen Noter.
 - `chats/{char}/messages/{id}` (DM og den spiller): `{from: dm|player, body, created, read}`, fanen Beskeder.
 - `encounters/current` (kun DM): initiativtrackerens fulde tilstand. `live/current`: den filtrerede version spillerne ser (ingen skjulte væsener, ingen monster-HP-tal).
 - `adventures/{slug}` (kun DM): `{title, level, summary, source, scenes[{id, group, title, reads[{label,t}], dm, checks[{dc,t}], encounters[{name,tactics,monsters[{name,count,hp,ac,bonus,stat}]}], loot[{item,qty,note}], maps[]}], maps[{key,title,dm,th}], done{}, given{}}`. `adventureImgs/{slug}__{kortnøgle}` (kun DM): `{img}`.
-- `dm/screen` (kun DM): `{scene, npcs, husk}`, private noter på DM-skærmen, og `{adv, sceneId}`, hvor Spilbordet er nået til. `dm/plan`: `{updated, title, recap, sections:[{h,t}]}` (skrives af `/forbered-session`; `recap` kan vises for spillerne). `dm/log`: `{entries:[{t, created, auto}]}`, hændelser under spil til `/efter-session`.
-- `dm/flow_{slug}` (kun DM): historiekortet `{title, adv, start, side[], nodes[{id,title,kind,text,warn,scene,extra,choices[{t,to,set,unset,if,ifnot}]}], path[]}`. DM klikker spillernes valg i fanen Historiekort; hvert valg gemmes i `path` og i hændelsesloggen. Claude tegner kortet med `/forgreninger`. `dm/screen.flow` husker det valgte kort.
+- `dm/screen` (kun DM): `{scene, npcs, husk}`, DM's egne noter ("Mine noter" på Spilbordet), og `{adv, sceneId}`, hvor Spilbordet er nået til. `dm/plan`: `{updated, title, recap, sections:[{h,t}]}` (skrives af `/forbered-session`; `recap` kan vises for spillerne). `dm/log`: `{entries:[{t, created, auto}]}`, hændelser under spil til `/efter-session`.
+- `dm/flow_{slug}` (kun DM): historiekortet `{title, adv, start, side[], nodes[{id,title,kind,text,warn,scene,extra,choices[{t,to,set,unset,if,ifnot}]}], path[]}`. DM klikker spillernes valg under Eventyr, Historiekort; hvert valg gemmes i `path` og i hændelsesloggen. Claude tegner kortet med `/forgreninger`. `dm/screen.flow` husker det valgte kort.
 - Heltenes HP: sheetet (`sd.hpcur`) er sandheden. Trackeren og Spilbordet holder sig synkrone med det.
 - `handouts/{id}` (kun DM): `{title, kind: kort|handout, th, text, hasImg, created}`. `handoutImgs/{id}` (kun DM): `{img}` (JPEG data-URL under ca. 850 KB). `live/show`: `{active, hid, title, kind, text, img, updated}`, det spillerne ser lige nu som overlay.
 
@@ -44,12 +50,12 @@ Siden: https://lokkegaard.github.io/neverwinter-knights-kampagne/
 Rollen læses via `get()` på `users/{uid}`. Spørgsmål mod databasen skal passe til reglerne (fx loot: `owner == myChar` eller `owner in ['faelles','ufordelt'] and hidden == false`). Ændr aldrig regler, så en spiller kan læse andres data. Test med en rigtig spillerkonto. Nye (pending) konti må intet se, da alle kan oprette en konto: brug `member()` i reglerne, ikke bare `hasProfile()` eller `signedIn()`. Kun DM må opdatere loot.
 
 ## Mål
-Siden bruges under sessioner. Bygget og i drift: "Vis for spillerne" (kort/handouts live), initiativtracker, DM-oversigt over gruppen, DM-skærm, Spilbord, Historiekort, Eventyr, private spillernoter, beskeder mellem DM og spiller og level up. Owlbear Rodeo bruges stadig til gitter, tåge og tokens. Billeder skal være under ca. 900 KB (gemmes som data-URL i Firestore). Firebase Storage kræver betalt plan, så undgå det.
+Siden bruges under sessioner. Bygget og i drift: "Vis for spillerne" (kort/handouts live), initiativtracker, DM-oversigt over gruppen, Spilbord, Historiekort, Eventyr, private spillernoter, beskeder mellem DM og spiller og level up. Owlbear Rodeo bruges stadig til gitter, tåge og tokens. Billeder skal være under ca. 900 KB (gemmes som data-URL i Firestore). Firebase Storage kræver betalt plan, så undgå det.
 
 ### Eventyr: fra PDF til spilbart
 Henrik uploader et færdigt eventyr (PDF og kort, fx "The Road to Swordfall") til Claude, som gør det spilbart på siden:
 1. Henrik kører `/importer-eventyr <mappe>`. Claude læser PDF'en og kortene og skriver `eventyr/<slug>/eventyr.json` (dansk tekst, scener, oplæsning, checks, encounters med HP/AC, fund) og kopierer kortene dertil. Skemaet står i `.claude/commands/importer-eventyr.md`.
-2. Henrik vælger JSON og kortfilerne på én gang under fanen Eventyr, Importér. Kortene komprimeres i browseren.
+2. Henrik vælger JSON og kortfilerne på én gang under Eventyr, Scener, Importér eventyr. Kortene komprimeres i browseren.
 3. Under spil: oplæsning og kort kan vises for spillerne, encounters sendes til trackeren, fund gives til gruppen, og scener kan afkrydses.
 `eventyr/` ligger i `.gitignore`, fordi eventyr og kort er andres ophavsretsbeskyttede værker og repoet er offentligt. Læg dem aldrig i repoet.
 
