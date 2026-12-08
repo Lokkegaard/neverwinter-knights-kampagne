@@ -6,6 +6,8 @@ service cloud.firestore {
     function prof() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
     function isDm() { return hasProfile() && prof().role == 'dm'; }
     function myChar() { return hasProfile() ? prof().character : ''; }
+    // Kun konti, som DM har gjort til spiller eller DM. Nye (pending) konti må intet se.
+    function member() { return hasProfile() && prof().role in ['player','dm']; }
 
     match /users/{uid} {
       allow read: if signedIn() && (request.auth.uid == uid || isDm());
@@ -13,14 +15,14 @@ service cloud.firestore {
       allow update, delete: if isDm();
     }
     match /characters/{id} {
-      allow read, write: if isDm() || (hasProfile() && myChar() == id);
+      allow read, write: if isDm() || (member() && myChar() == id);
     }
     match /journal/{id} {
-      allow read: if signedIn() && (resource.data.published == true || isDm());
+      allow read: if isDm() || (member() && resource.data.published == true);
       allow write: if isDm();
     }
     match /threads/{id} {
-      allow read: if signedIn() && (resource.data.published == true || isDm());
+      allow read: if isDm() || (member() && resource.data.published == true);
       allow write: if isDm();
     }
     // Initiativtracker: DM's private tilstand og den filtrerede live-visning til spillerne
@@ -46,12 +48,12 @@ service cloud.firestore {
       allow read, write: if isDm();
     }
     match /live/{id} {
-      allow read: if hasProfile() && prof().role in ['player','dm'];
+      allow read: if member();
       allow write: if isDm();
     }
     // Private spillernoter: kun ejeren selv, heller ikke DM
     match /diaries/{uid}/entries/{id} {
-      allow read, write: if signedIn() && request.auth.uid == uid && hasProfile() && prof().role in ['player','dm'];
+      allow read, write: if signedIn() && request.auth.uid == uid && member();
     }
     // Beskeder: kun DM og den spiller, der har karakteren
     match /chats/{char}/messages/{id} {
@@ -66,14 +68,15 @@ service cloud.firestore {
       allow delete: if isDm();
     }
     match /loot/{id} {
-      allow read: if isDm() || (hasProfile() && resource.data.owner == myChar()) || (hasProfile() && resource.data.owner in ['faelles','ufordelt'] && resource.data.hidden == false);
-      allow create, update: if isDm() || (hasProfile() && (request.resource.data.owner == myChar() || request.resource.data.owner == 'faelles') && request.resource.data.hidden == false);
-      allow delete: if isDm() || (hasProfile() && (resource.data.owner == myChar() || resource.data.owner == 'faelles'));
+      allow read: if isDm() || (member() && resource.data.owner == myChar()) || (member() && resource.data.owner in ['faelles','ufordelt'] && resource.data.hidden == false);
+      allow create: if isDm() || (member() && (request.resource.data.owner == myChar() || request.resource.data.owner == 'faelles') && request.resource.data.hidden == false);
+      allow update: if isDm();
+      allow delete: if isDm() || (member() && (resource.data.owner == myChar() || resource.data.owner == 'faelles'));
     }
     match /notes/{id} {
-      allow read: if isDm() || (hasProfile() && (resource.data.author == myChar() || resource.data.visibility == 'all' || (resource.data.visibility == 'shared' && myChar() in resource.data.sharedWith)));
-      allow create: if isDm() || (hasProfile() && request.resource.data.author == myChar());
-      allow update, delete: if isDm() || (hasProfile() && resource.data.author == myChar());
+      allow read: if isDm() || (member() && (resource.data.author == myChar() || resource.data.visibility == 'all' || (resource.data.visibility == 'shared' && myChar() in resource.data.sharedWith)));
+      allow create: if isDm() || (member() && request.resource.data.author == myChar());
+      allow update, delete: if isDm() || (member() && resource.data.author == myChar());
     }
   }
 }

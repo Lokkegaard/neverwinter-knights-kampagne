@@ -39,7 +39,7 @@ Siden: https://lokkegaard.github.io/neverwinter-knights-kampagne/
 `/deploy` eller `./deploy.sh "besked"` committer, deployer regler kun hvis `firestore.rules` er ændret, og pusher til `main`. Henrik har sagt ja til automatisk deploy: når en opgave er færdig og testet, så kør `/deploy` uden at spørge, og rapportér bagefter. Stop og spørg i stedet, hvis tests fejler, hvis `./deploy.sh` fejler, eller hvis en regelændring kunne give en spiller adgang til andres data.
 
 ## Sikkerhedsregler (se firestore.rules)
-Rollen læses via `get()` på `users/{uid}`. Spørgsmål mod databasen skal passe til reglerne (fx loot: `owner == myChar` eller `owner in ['faelles','ufordelt'] and hidden == false`). Ændr aldrig regler, så en spiller kan læse andres data. Test med en rigtig spillerkonto.
+Rollen læses via `get()` på `users/{uid}`. Spørgsmål mod databasen skal passe til reglerne (fx loot: `owner == myChar` eller `owner in ['faelles','ufordelt'] and hidden == false`). Ændr aldrig regler, så en spiller kan læse andres data. Test med en rigtig spillerkonto. Nye (pending) konti må intet se, da alle kan oprette en konto: brug `member()` i reglerne, ikke bare `hasProfile()` eller `signedIn()`. Kun DM må opdatere loot.
 
 ## Mål
 Siden bruges under sessioner. Bygget og i drift: "Vis for spillerne" (kort/handouts live), initiativtracker, DM-oversigt over gruppen, DM-skærm, Eventyr, private spillernoter, beskeder mellem DM og spiller og level up. Owlbear Rodeo bruges stadig til gitter, tåge og tokens. Billeder skal være under ca. 900 KB (gemmes som data-URL i Firestore). Firebase Storage kræver betalt plan, så undgå det.
