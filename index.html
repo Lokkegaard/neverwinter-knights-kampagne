@@ -398,7 +398,7 @@ function sheetView(d){
   const slots=lines(d.slots).map(l=>l.split("|").map(s=>s.trim())).map((a,i)=>`<li><span>Niveau ${esc(a[0])}</span><span><input type="number" class="slotu" data-i="${i}" value="${esc(a[2]||0)}" style="width:60px;display:inline-block"> brugt af ${esc(a[1])}</span></li>`).join("");
   const spells=lines(d.spells).map(l=>{const i=l.indexOf(":");return `<h4>${i<0?"":(l.slice(0,i).trim()==="0"?"Cantrips":"Niveau "+esc(l.slice(0,i).trim()))}</h4><div class="pre">${esc(i<0?l:l.slice(i+1).trim())}</div>`}).join("");
   return `<div class="cs"><div class="top"><h3>${esc(d.name)}</h3><div class="subtle">${[d.cls,d.race,d.bg,d.align].filter(Boolean).map(esc).join(" · ")}</div></div>
-  <div class="grid">${st("Færdighedsbonus",sg(pb))}${st("AC",d.ac)}${st("Initiativ",d.init)}${st("Fart",d.speed)}${st("Passiv Perception",pp)}${st("Hit Dice",d.hd)}
+  <div class="grid">${st("Færdigheds&shy;bonus",sg(pb))}${st("AC",d.ac)}${st("Initiativ",d.init)}${st("Fart",d.speed)}${st("Passiv Perception",pp)}${st("Hit Dice",d.hd)}
   <div class="stat"><span>HP nu / max</span><input type="number" id="hpc" value="${esc(d.hpcur)}"> / ${esc(d.hpmax)}</div>
   <div class="stat"><span>Midlertidig HP</span><input type="number" id="hpt" value="${esc(d.hptemp||0)}"></div></div>
   <div class="grid">${abil}</div>
