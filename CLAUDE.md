@@ -15,7 +15,8 @@ Siden: https://lokkegaard.github.io/neverwinter-knights-kampagne/
 ## Regler for indhold (vigtigt)
 - Al tekst på dansk, med korrekte æ, ø, å. Ingen lange tankestreger (em dashes).
 - Journalindlæg skrives som dagbog i datid med "jeg" og "vi", uden at sige hvilken karakter der skriver.
-- Spillere må ALDRIG se: planlagte eventyr, DM-viden, genstande med owner `ikke-hentet` eller `solgt`, andre spilleres sheets/noter, ting markeret skjult.
+- Spillere må ALDRIG se: planlagte eventyr, DM-viden, genstande med owner `ikke-hentet` eller `solgt`, andre spilleres sheets/noter/beskeder, ting markeret skjult.
+- DM må ikke kunne se spillernes private noter på siden (`diaries`). Giv aldrig `isDm()` adgang til dem.
 - DM-viden lægges i journalindlæg med `published:false` (titel starter med "DM:").
 - Skrift: IM Fell English og MedievalSharp. Pergament-tema.
 - Brugeren ønsker korte, direkte svar.
@@ -26,7 +27,9 @@ Siden: https://lokkegaard.github.io/neverwinter-knights-kampagne/
 - `threads`: `{text, published}` (åbne tråde).
 - `loot`: `{owner: dorin|rosilys|saelos|faelles|ufordelt|ikke-hentet|solgt, item, qty, source, note, hidden}`.
 - `notes`: `{author, about, body, visibility: private|shared|all, sharedWith[], created}`.
-- `characters/{char}`: `{bio, sd: {...sheet-data...}, qs: [{t, a}]}`. `sd` er det levende character sheet (stats, saves, skills, angreb, udstyr, spells, slots, HP). `qs` er spørgsmål fra DM, som spilleren får ved login.
+- `characters/{char}`: `{bio, sd: {...sheet-data...}, qs: [{t, a}]}`. `sd` er det levende character sheet (stats, saves, skills, angreb, udstyr, spells, slots, HP). `qs` er spørgsmål fra DM, som spilleren får ved login. `levelup: true` sættes af DM i Gruppen og giver spilleren level up-guiden på sheetet (D&D 5e 2014, ikke multiclass).
+- `diaries/{uid}/entries/{id}` (kun ejeren, heller ikke DM): `{title, body, created}`, fanen Private noter.
+- `chats/{char}/messages/{id}` (DM og den spiller): `{from: dm|player, body, created, read}`, fanen Beskeder.
 - `encounters/current` (kun DM): initiativtrackerens fulde tilstand. `live/current`: den filtrerede version spillerne ser (ingen skjulte væsener, ingen monster-HP-tal).
 - `adventures/{slug}` (kun DM): `{title, level, summary, source, scenes[{id, group, title, reads[{label,t}], dm, checks[{dc,t}], encounters[{name,tactics,monsters[{name,count,hp,ac,bonus,stat}]}], loot[{item,qty,note}], maps[]}], maps[{key,title,dm,th}], done{}, given{}}`. `adventureImgs/{slug}__{kortnøgle}` (kun DM): `{img}`.
 - `dm/screen` (kun DM): `{scene, npcs, husk}`, private noter på DM-skærmen.
@@ -39,7 +42,7 @@ Siden: https://lokkegaard.github.io/neverwinter-knights-kampagne/
 Rollen læses via `get()` på `users/{uid}`. Spørgsmål mod databasen skal passe til reglerne (fx loot: `owner == myChar` eller `owner in ['faelles','ufordelt'] and hidden == false`). Ændr aldrig regler, så en spiller kan læse andres data. Test med en rigtig spillerkonto.
 
 ## Mål
-Siden bruges under sessioner. Bygget og i drift: "Vis for spillerne" (kort/handouts live), initiativtracker, DM-oversigt over gruppen, DM-skærm og Eventyr. Owlbear Rodeo bruges stadig til gitter, tåge og tokens. Billeder skal være under ca. 900 KB (gemmes som data-URL i Firestore). Firebase Storage kræver betalt plan, så undgå det.
+Siden bruges under sessioner. Bygget og i drift: "Vis for spillerne" (kort/handouts live), initiativtracker, DM-oversigt over gruppen, DM-skærm, Eventyr, private spillernoter, beskeder mellem DM og spiller og level up. Owlbear Rodeo bruges stadig til gitter, tåge og tokens. Billeder skal være under ca. 900 KB (gemmes som data-URL i Firestore). Firebase Storage kræver betalt plan, så undgå det.
 
 ### Eventyr: fra PDF til spilbart
 Henrik uploader et færdigt eventyr (PDF og kort, fx "The Road to Swordfall") til Claude, som gør det spilbart på siden:

@@ -10,10 +10,14 @@
 <style>
   *,button,input,select,textarea,table,th,td,a{font-family:'IM Fell English','Palatino Linotype','Book Antiqua',Georgia,serif}
   h1,h2,h3,.badge,nav button{font-family:'MedievalSharp','IM Fell English',Georgia,serif !important;font-weight:normal}
-  :root{--parch:#f4e9d8;--parch-d:#e8d9bd;--ink:#2b2016;--soft:#5a4a37;--mar:#7a2626;--mar-d:#5c1c1c;--gold:#a8791f;--gold-l:#c99a3d;--green:#3f6b4a;--bd:#c9b48a}
+  :root{--parch:#f4e9d8;--parch-d:#e8d9bd;--ink:#2b2016;--soft:#5a4a37;--mar:#7a2626;--mar-d:#5c1c1c;--gold:#a8791f;--gold-l:#c99a3d;--green:#3f6b4a;--bd:#bd9f6c;--leather:#4a2f1a;
+    --grain:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='400' height='300'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.004 .35' numOctaves='3' seed='4'/><feColorMatrix values='0 0 0 0 .05  0 0 0 0 .03  0 0 0 0 .01  0 0 0 .55 -.12'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+    --noise:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.7' numOctaves='3' seed='9' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .38  0 0 0 0 .24  0 0 0 0 .09  0 0 0 .16 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+    --card:var(--noise),linear-gradient(165deg,#fbf3df,#f1e2c2);
+    --wood:var(--grain),linear-gradient(#5a3f26,#3a2616)}
   *{box-sizing:border-box}
-  body{margin:0;font-size:1.1rem;background:radial-gradient(ellipse at 50% 0,rgba(255,170,70,.16) 0,transparent 55%),repeating-linear-gradient(90deg,rgba(0,0,0,.4) 0 2px,transparent 2px 150px),url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='400' height='300'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.004 .35' numOctaves='3' seed='4'/><feColorMatrix values='0 0 0 0 .05  0 0 0 0 .03  0 0 0 0 .01  0 0 0 .55 -.12'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"),linear-gradient(#3a2a1b,#1d140c);background-attachment:fixed;color:var(--ink);min-height:100vh;padding:24px 14px 60px}
-  .page{max-width:980px;margin:0 auto;background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.7' numOctaves='3' seed='9' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .38  0 0 0 0 .24  0 0 0 0 .09  0 0 0 .16 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"),var(--parch);border:2px solid #6b4a24;border-radius:6px;box-shadow:0 12px 40px rgba(0,0,0,.6),0 0 0 6px #2a1b0e,inset 0 0 90px rgba(140,90,30,.22);overflow:hidden}
+  body{margin:0;font-size:1.1rem;background:radial-gradient(ellipse at 50% 0,rgba(255,170,70,.16) 0,transparent 55%),repeating-linear-gradient(90deg,rgba(0,0,0,.4) 0 2px,transparent 2px 150px),var(--grain),linear-gradient(#3a2a1b,#1d140c);background-attachment:fixed;color:var(--ink);min-height:100vh;padding:24px 14px 60px}
+  .page{max-width:980px;margin:0 auto;background:var(--noise),var(--parch);border:2px solid #6b4a24;border-radius:6px;box-shadow:0 12px 40px rgba(0,0,0,.6),0 0 0 6px #2a1b0e,inset 0 0 90px rgba(140,90,30,.22);overflow:hidden}
   header{background:#f0e0c3;color:var(--ink);text-align:center;border-bottom:4px solid var(--gold)}
   .banner{position:relative;height:245px;background:url(img/banner.jpg) center/auto 100% no-repeat #f0e0c3}
   .sign{position:absolute;left:50%;top:139px;width:270px;transform:translate(calc(-50% - 55px),-50%);color:#f7e8c8;text-shadow:0 2px 3px #1a0f06,0 0 8px #1a0f06;line-height:1.1}
@@ -28,7 +32,7 @@
   main::before{top:0;left:0} main::after{bottom:0;right:0;transform:rotate(180deg)}
   main>*{position:relative;z-index:1}
   .seal{display:block;width:120px;height:auto;margin:6px auto 0;filter:drop-shadow(0 3px 4px rgba(60,20,10,.35))}
-  nav{display:flex;background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='400' height='300'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.004 .35' numOctaves='3' seed='4'/><feColorMatrix values='0 0 0 0 .05  0 0 0 0 .03  0 0 0 0 .01  0 0 0 .55 -.12'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"),linear-gradient(#5a3f26,#3a2616);border-bottom:3px solid #1f140a;flex-wrap:wrap}
+  nav{display:flex;background:var(--grain),linear-gradient(#5a3f26,#3a2616);border-bottom:3px solid #1f140a;flex-wrap:wrap}
   nav button{flex:1;min-width:110px;padding:12px 6px;background:none;border:none;border-right:1px solid #1f140a;box-shadow:inset 0 1px 0 rgba(255,220,160,.15);font-size:1rem;color:#ead7b0;text-shadow:0 1px 2px #000;cursor:pointer}
   nav button:last-child{border-right:none}
   nav button:hover{background:rgba(255,200,120,.16)}
@@ -120,7 +124,74 @@
   #dmov img{max-width:100%;max-height:100%}
   .login{max-width:360px;margin:30px auto}
   .err{color:#a00;font-size:.9rem;min-height:1.2em}
-  footer{text-align:center;padding:14px;font-size:.78rem;color:#cdb88f;background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='400' height='300'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.004 .35' numOctaves='3' seed='4'/><feColorMatrix values='0 0 0 0 .05  0 0 0 0 .03  0 0 0 0 .01  0 0 0 .55 -.12'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"),linear-gradient(#3a2616,#2a1a0e);border-top:3px solid #1f140a}
+  footer{text-align:center;padding:14px;font-size:.78rem;color:#cdb88f;background:var(--grain),linear-gradient(#3a2616,#2a1a0e);border-top:3px solid #1f140a}
+  /* ---------- Rustik finish ---------- */
+  ::selection{background:#d9b25f;color:#2b2016}
+  html{scrollbar-color:#8a6434 #24170c}
+  input,select,textarea{accent-color:var(--mar)}
+  .entry,.cs,.hc,.gc,.scl,details.ref,form.f,table,.box,.readbox{background:var(--card)}
+  .entry,.cs,.gc,.hc,form.f{border:1px solid #a9854f;border-radius:3px;box-shadow:0 3px 8px rgba(70,40,12,.28),inset 0 0 34px rgba(150,100,40,.17)}
+  .cs,form.f{outline:1px dashed rgba(122,86,40,.55);outline-offset:-6px}
+  form.f{padding:18px}
+  .cs{padding:20px}
+  h2{text-align:center;border:none;font-size:2rem;letter-spacing:.02em;text-shadow:0 1px 0 rgba(255,250,230,.9);padding-bottom:0;margin-bottom:14px}
+  h2::after{content:"";display:block;height:18px;margin:2px auto 0;max-width:330px;background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='330' height='18' viewBox='0 0 330 18' fill='none' stroke='%23996d22' stroke-width='1.4'><path d='M4 9H128M202 9H326M128 9c10 0 12-6 20-6s6 6 0 6M202 9c-10 0-12-6-20-6s-6 6 0 6M128 9c10 0 12 6 20 6s6-6 0-6M202 9c-10 0-12 6-20 6s-6-6 0-6'/><path d='M165 2l7 7-7 7-7-7z' fill='%237a2626' stroke='%235c1c1c'/></svg>") center no-repeat}
+  main>h3,main>div>h3{display:flex;align-items:center;gap:10px}
+  main>h3::after,main>div>h3::after{content:"";flex:1;height:3px;border-top:1px solid var(--gold);border-bottom:1px solid var(--gold-l);opacity:.7}
+  .entry{border-left:7px solid var(--leather);padding:14px 20px;margin-bottom:16px}
+  .entry.draft{border-left-color:var(--mar)}
+  .entry h3{font-size:1.3rem}
+  .jr p:first-of-type::first-letter{font-family:'MedievalSharp',serif;float:left;font-size:3.1rem;line-height:.95;padding:3px 8px 0 0;color:var(--mar)}
+  .gc{border-top:5px solid var(--leather);border-left-width:1px}
+  .badge{border-radius:3px;border:1px solid rgba(0,0,0,.3);box-shadow:inset 0 0 0 2px rgba(255,240,200,.25);letter-spacing:.06em}
+  table{border:2px solid var(--leather);box-shadow:0 3px 8px rgba(70,40,12,.25)}
+  th{background:var(--grain),linear-gradient(#5e3d22,#40271a);color:#f1d79b;border-bottom:2px solid var(--gold-l);letter-spacing:.05em;text-shadow:0 1px 1px #000}
+  td{border-bottom:1px solid rgba(140,100,50,.4)}
+  tbody tr:nth-child(odd) td{background:rgba(160,110,50,.08)}
+  td.best,tbody tr:nth-child(odd) td.best{background:#f0d68c}
+  input:not([type=checkbox]):not([type=radio]):not([type=file]),select,textarea{background:#fdf8ea;border:1px solid #a9854f;border-radius:2px;box-shadow:inset 0 2px 4px rgba(90,55,20,.18)}
+  input:focus,select:focus,textarea:focus{outline:2px solid var(--gold-l);outline-offset:1px}
+  button:focus-visible,summary:focus-visible{outline:2px solid #e8b955;outline-offset:2px}
+  button.b:disabled{filter:grayscale(.6);cursor:default}
+  nav{background:var(--wood);padding:6px 6px 0;gap:4px;border-bottom:4px solid var(--gold)}
+  nav button{min-width:90px;flex-basis:90px}
+  nav button,nav button:last-child{position:relative;background:var(--grain),linear-gradient(#6b4a2c,#4a3019);border:1px solid #1f140a;border-bottom:none;border-radius:8px 8px 0 0;box-shadow:inset 0 1px 0 rgba(255,220,160,.22)}
+  nav button:hover{background:var(--grain),linear-gradient(#835b35,#5b3b20)}
+  nav button.on{background:var(--card);color:var(--mar-d);text-shadow:none;box-shadow:inset 0 3px 0 var(--mar)}
+  nav button .n{font-style:normal;display:inline-block;min-width:20px;margin-left:6px;padding:0 5px;border-radius:10px;background:radial-gradient(circle at 35% 28%,#e0665c,#8a2a26 70%);color:#fff;font-size:.8rem;line-height:20px;text-shadow:none;box-shadow:0 1px 3px #000}
+  .cs .stat{background:var(--card);border:2px solid var(--leather);border-radius:10px 10px 28px 28px;box-shadow:inset 0 0 0 3px rgba(201,154,61,.55),0 2px 5px rgba(70,40,12,.3);padding:10px 8px 12px}
+  .cs .stat b{font-family:'MedievalSharp',serif;font-size:1.8rem}
+  .cs h4,.lvl h4{font-family:'MedievalSharp',serif;font-weight:normal;letter-spacing:.06em;font-size:.95rem;border-bottom:3px double var(--gold-l)}
+  .lvl h4{margin:10px 0 0;color:var(--mar-d);text-transform:uppercase}
+  .hpbar,.hpb{border:1px solid var(--leather);box-shadow:inset 0 1px 3px rgba(0,0,0,.35)}
+  .box{border:1px dashed #a9854f}
+  .turnbox,.alerts{box-shadow:0 3px 8px rgba(70,40,12,.3)}
+  .login{background:var(--card);border:1px solid #a9854f;outline:1px dashed rgba(122,86,40,.55);outline-offset:-7px;padding:22px 20px;box-shadow:0 6px 18px rgba(70,40,12,.35),inset 0 0 40px rgba(150,100,40,.18)}
+  .login form.f{background:none;border:none;box-shadow:none;outline:none;padding:0}
+  #hov .in{background:var(--noise),var(--parch);border:3px double var(--gold);box-shadow:0 0 0 6px #2a1b0e,0 20px 60px #000}
+  .chat{display:flex;flex-direction:column;gap:10px;max-height:55vh;min-height:160px;overflow-y:auto;padding:14px;margin:12px 0;border:2px solid var(--leather);border-radius:4px;background:var(--noise),#e6d3ac;box-shadow:inset 0 0 40px rgba(110,70,25,.35)}
+  .msg{position:relative;align-self:flex-start;max-width:82%;background:var(--card);border:1px solid #a9854f;border-radius:3px 14px 14px 14px;padding:8px 14px;box-shadow:0 2px 4px rgba(70,40,12,.3)}
+  .msg.me{align-self:flex-end;border-radius:14px 3px 14px 14px;background:var(--noise),linear-gradient(165deg,#f3dfb0,#e6c98c)}
+  .mh{font-size:.76rem;color:var(--soft)} .mb{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.4}
+  .mx{position:absolute;top:2px;right:4px;background:none;border:none;color:var(--soft);cursor:pointer;font-size:.7rem;opacity:.6}
+  .msg .mh:first-child{padding-right:14px}
+  .lvlbox{display:flex;gap:14px;flex-wrap:wrap;align-items:center;justify-content:center;margin-bottom:14px;padding:14px;border:3px double var(--mar);border-radius:4px;background:var(--noise),linear-gradient(#f7e3a8,#e9c675);box-shadow:0 0 18px rgba(210,150,40,.6);font-size:1.25rem}
+  form.lvl h3{margin:0;text-align:center;font-size:1.5rem}
+  form.lvl .chk{display:flex;gap:8px;align-items:center;color:var(--ink)} form.lvl input[type=radio]{width:auto;box-shadow:none}
+  .hints{margin:0;padding-left:20px;font-style:italic;color:var(--soft)}
+  .prev ul{list-style:none;margin:0;padding:0} .prev li{display:flex;justify-content:space-between;gap:10px;border-bottom:1px dotted var(--bd);padding:3px 0} .prev b{color:var(--mar-d)}
+  @media(max-width:600px){
+    body{padding:8px 6px 30px}
+    main{padding:18px 12px 30px} main::before,main::after{width:80px;height:80px}
+    nav button{min-width:0;flex:1 1 30%;padding:9px 4px;font-size:.92rem}
+    h2{font-size:1.6rem}
+    .msg{max-width:94%}
+    .entry{padding:12px 14px}
+    .cs{padding:14px 12px} form.f{padding:14px 12px}
+    .cs .grid{grid-template-columns:repeat(auto-fit,minmax(92px,1fr));gap:8px}
+    .cs .stat{padding:8px 2px 12px} .cs .stat span{font-size:.6rem;overflow-wrap:anywhere}
+    .cs .stat input{width:54px}
+  }
 </style>
 </head>
 <body>
@@ -132,7 +203,7 @@
   </header>
   <nav id="nav" style="display:none"></nav>
   <main id="main"><div class="box">Indlæser ...</div></main>
-  <footer>Din DM kan se alt. Spillere ser kun deres eget og det, andre har delt med dem.</footer>
+  <footer>Private noter kan kun du se på siden. Beskeder ses kun af dig og din DM. Resten kan din DM se.</footer>
 </div>
 
 <script type="module">
@@ -180,7 +251,7 @@ function renderLogin(msg){
 
 onAuthStateChanged(auth, async u=>{
   user=u;
-  if(!u){ profile=null; stopShow(); return renderLogin(); }
+  if(!u){ profile=null; view="journal"; asChar=null; lvlOpen=false; stopShow(); stopBadges(); return renderLogin(); }
   try{
     const ref=doc(db,"users",u.uid); let s=await getDoc(ref);
     if(!s.exists()){ await setDoc(ref,{role:"pending",character:"",email:u.email}); s=await getDoc(ref); }
@@ -197,14 +268,16 @@ function start(){
     return $("#main").innerHTML=`<div class="box">Din konto er oprettet. Din DM skal først tildele dig en karakter, før du kan se noget. Prøv at genindlæse siden senere.</div>`;
   }
   if(isDm() && !asChar) asChar="dorin";
-  const tabs=[["journal","Journal"],["bio","Karakter"],["sheet","Character sheet"],["mine","Mit loot"],["faelles","Fælles loot"],["noter","Noter"],["traade","Åbne tråde"],["kamp","Kamp"]];
+  const tabs=[["journal","Journal"],["bio","Karakter"],["sheet","Character sheet"],["mine","Mit loot"],["faelles","Fælles loot"],["noter","Noter"],["beskeder","Beskeder"],["traade","Åbne tråde"],["kamp","Kamp"]];
+  if(!isDm()) tabs.splice(6,0,["privat","Private noter"]);
   if(isDm()) tabs.push(["gruppe","Gruppen"],["skaerm","DM-skærm"],["eventyr","Eventyr"],["vis","Vis for spillerne"],["encounter","Encounter"],["alt","Samlet loot"],["admin","DM"]);
   $("#nav").style.display="flex";
   $("#nav").innerHTML=tabs.map(t=>`<button data-v="${t[0]}">${t[1]}</button>`).join("");
-  $("#nav").onclick=e=>{const v=e.target.dataset&&e.target.dataset.v; if(v){view=v;render();}};
+  $("#nav").onclick=e=>{const b=e.target.closest("button[data-v]"); if(b){view=b.dataset.v;lvlOpen=false;render();}};
   render();
   if(!isDm() && profile.character) askQuestions();
   if(profile.role==="player") watchShow();
+  watchBadges();
 }
 
 // Spørgsmål fra DM vises ved login, indtil de er besvaret
@@ -228,12 +301,13 @@ let unsub=null;
 async function render(){
   if(unsub){unsub();unsub=null;}
   document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("on",b.dataset.v===view));
+  $("#main").dataset.view=view;
   $("#main").innerHTML=`<div class="box">Indlæser ...</div>`;
   try{ $("#main").innerHTML = await VIEWS[view](); bind[view]&&bind[view](); }
   catch(e){ $("#main").innerHTML=`<div class="box">Kunne ikke hente data: ${esc(e.message)}</div>`; }
 }
 const dmPicker = () => isDm() ? `<p class="subtle">Som DM ser du som: <select id="asc" style="width:auto">${Object.keys(CHARS).map(k=>`<option value="${k}" ${k===asChar?"selected":""}>${CHARS[k]}</option>`).join("")}</select></p>` : "";
-const bindPicker = () => { const s=$("#asc"); if(s) s.onchange=()=>{asChar=s.value;sheetEdit=false;render();}; };
+const bindPicker = () => { const s=$("#asc"); if(s) s.onchange=()=>{asChar=s.value;sheetEdit=false;lvlOpen=false;render();}; };
 
 // ---------- Character sheet ----------
 const ABS=[["str","Styrke"],["dex","Smidighed"],["con","Konstitution"],["int","Intelligens"],["wis","Visdom"],["cha","Karisma"]];
@@ -291,7 +365,7 @@ const VIEWS={
     const q = isDm()? collection(db,"journal") : query(collection(db,"journal"),where("published","==",true));
     const list=(await docs(q)).sort((a,b)=>a.sort-b.sort);
     return `<h2>Journal</h2><p class="subtle">Hvad der er sket i eventyret indtil nu.</p>`+
-      (list.map(e=>`<div class="entry ${e.published?"":"draft"}"><div class="head"><h3>${esc(e.title)}</h3><span class="badge ${e.published?(e.status==="I gang"?"ongoing":""):"draft"}">${e.published?esc(e.status):"Skjult for spillere"}</span></div>${(e.body||[]).map(p=>`<p>${esc(p)}</p>`).join("")}${isDm()?`<button class="b small" data-edit="${e.id}">Ret</button> <button class="b small red" data-del="${e.id}">Slet</button>`:""}</div>`).join("")||`<div class="box">Ingen indlæg endnu.</div>`)+
+      (list.map(e=>`<div class="entry jr ${e.published?"":"draft"}"><div class="head"><h3>${esc(e.title)}</h3><span class="badge ${e.published?(e.status==="I gang"?"ongoing":""):"draft"}">${e.published?esc(e.status):"Skjult for spillere"}</span></div>${(e.body||[]).map(p=>`<p>${esc(p)}</p>`).join("")}${isDm()?`<button class="b small" data-edit="${e.id}">Ret</button> <button class="b small red" data-del="${e.id}">Slet</button>`:""}</div>`).join("")||`<div class="box">Ingen indlæg endnu.</div>`)+
       (isDm()?`<h3>Nyt / ret indlæg</h3><form class="f" id="jf"><input type="hidden" id="jid"><label>Titel</label><input id="jt" required><label>Sortering (tal)</label><input id="js" type="number" value="${list.length+1}"><label>Status</label><select id="jst"><option>Afsluttet</option><option>I gang</option><option>Planlagt</option></select><label>Tekst (tom linje = nyt afsnit)</label><textarea id="jb"></textarea><label><input type="checkbox" id="jp" checked> Synlig for spillere (fjern flueben for planlagte eventyr)</label><div class="row"><button class="b" type="submit">Gem</button></div></form>`:"");
   },
   async alt(){
@@ -317,7 +391,9 @@ const VIEWS={
     if(sheetEdit||!d) return head+sheetForm(d||{});
     const qs=sd.qs||[];
     const dmq=isDm()?`<h3>Spørgsmål til spilleren</h3><p class="subtle">Spilleren bliver spurgt ved næste login, indtil spørgsmålet er besvaret.</p><ul class="qlist">${qs.map((q,i)=>`<li><span>${esc(q.t)}<br><b>${q.a?esc(q.a):"(ubesvaret)"}</b></span><button class="b small red" data-qdel="${i}">Slet</button></li>`).join("")||"<li>Ingen spørgsmål</li>"}</ul><form class="f" id="qf"><input id="qt" placeholder="Nyt spørgsmål" required><div class="row"><button class="b" type="submit">Stil spørgsmål</button></div></form>`:"";
-    return head+sheetView(d)+`<div class="row"><button class="b" id="sedit">Ret sheet</button></div>`+dmq;
+    if(lvlOpen && sd.levelup) return head+lvlForm(d);
+    const lv=sd.levelup?`<div class="lvlbox"><b>${isDm()?"Level up venter på spilleren":"Din DM har givet dig et level up!"}</b><button class="b" id="lvlgo">Stig i level</button></div>`:"";
+    return head+lv+sheetView(d)+`<div class="row"><button class="b" id="sedit">Ret sheet</button></div>`+dmq;
   },
   async mine(){
     const c=myChar(); if(!c) return `<h2>Mit loot</h2><div class="box">Ingen karakter tildelt.</div>`;
@@ -345,7 +421,7 @@ const VIEWS={
     const vis={private:"Kun forfatteren",shared:"Delt med udvalgte",all:"Alle spillere"};
     const card=n=>`<div class="entry"><div class="head"><h3>${esc(CHARS[n.author]||n.author)}${n.about?" om "+esc(CHARS[n.about]||n.about):""}</h3><span class="subtle">${vis[n.visibility]}${n.visibility==="shared"?": "+esc((n.sharedWith||[]).map(k=>CHARS[k]).join(", ")):""}</span></div><p>${esc(n.body)}</p>${(isDm()||n.author===me)?`<button class="b small red" data-ndel="${n.id}">Slet</button>`:""}</div>`;
     const mine=all.filter(n=>n.author===me), others=all.filter(n=>n.author!==me);
-    return `<h2>Noter</h2>${dmPicker()}<h3>Mine noter og det, jeg ved om de andre</h3>${mine.map(card).join("")||`<div class="box">Ingen noter endnu.</div>`}`+
+    return `<h2>Noter</h2>${dmPicker()}${isDm()?"":`<p class="subtle">Din DM kan se disse noter. Skal noget være helt dit eget, så skriv det under Private noter.</p>`}<h3>Mine noter og det, jeg ved om de andre</h3>${mine.map(card).join("")||`<div class="box">Ingen noter endnu.</div>`}`+
       (others.length?`<h3>Delt med mig${isDm()?" (alle andres noter)":""}</h3>${others.map(card).join("")}`:"")+
       (me?`<h3>Ny note</h3><form class="f" id="nf"><label>Handler om</label><select id="na"><option value="">Ingen bestemt</option>${Object.keys(CHARS).map(k=>`<option value="${k}">${CHARS[k]}</option>`).join("")}</select><label>Note</label><textarea id="nb" required></textarea><label>Hvem må se den?</label><select id="nv"><option value="private">Kun mig (og DM)</option><option value="shared">Udvalgte spillere</option><option value="all">Alle spillere</option></select><div class="row" id="ns">${Object.keys(CHARS).filter(k=>k!==me).map(k=>`<label><input type="checkbox" value="${k}"> ${CHARS[k]}</label>`).join("")}</div><div class="row"><button class="b" type="submit">Gem note</button></div></form>`:"");
   },
@@ -387,6 +463,7 @@ const bind={
     const ref=()=>doc(db,"characters",myChar());
     const load=async()=>(await getDoc(ref())).data().sd;
     const e=$("#sedit"); if(e) e.onclick=()=>{sheetEdit=true;render();};
+    bindLvl();
     const qs=async()=>{const s=await getDoc(ref()); return (s.exists()&&s.data().qs)||[];};
     const qf=$("#qf"); if(qf) qf.onsubmit=async ev=>{ev.preventDefault(); const q=await qs(); q.push({t:$("#qt").value,a:""}); await setDoc(ref(),{qs:q},{merge:true}); render();};
     document.querySelectorAll("[data-qdel]").forEach(b=>b.onclick=async()=>{const q=await qs(); q.splice(Number(b.dataset.qdel),1); await setDoc(ref(),{qs:q},{merge:true}); render();});
@@ -804,7 +881,7 @@ VIEWS.gruppe=async()=>{
     <div class="row" style="margin:6px 0"><input type="number" data-gamt="${k}" placeholder="±" style="width:64px"><button class="b small red" data-ghit="${k}">Skade</button><button class="b small" data-gheal="${k}">Helbred</button></div>
     ${slots?`<div class="subtle">Spell slots tilbage: ${slots}</div>`:""}
     <div class="subtle">${n} ${n===1?"genstand":"genstande"}${q.length?` · ${q.length} ubesvaret spørgsmål`:""}</div>
-    <div class="row" style="margin-top:8px"><button class="b small" data-gopen="${k}">Åbn sheet</button></div></div>`;
+    <div class="row" style="margin-top:8px"><button class="b small" data-gopen="${k}">Åbn sheet</button>${C[k].levelup?`<button class="b small red" data-glvl="${k}" data-on="">Træk level up tilbage</button>`:`<button class="b small" data-glvl="${k}" data-on="1">Giv level up</button>`}</div></div>`;
   }).join("");
   const have=keys.filter(k=>C[k].sd);
   const best=(f)=>{const v=have.map(k=>f(C[k].sd)); return Math.max(...v);};
@@ -815,7 +892,7 @@ VIEWS.gruppe=async()=>{
     ${row("Færdighedsbonus",d=>Number(d.prof||2),sg)}${ABS.map(([a,n])=>row("Save: "+n,d=>saveMod(d,a),sg)).join("")}</table></div>`:"";
   return `<h2>Gruppen</h2><p class="subtle">Overblik over heltene lige nu. Kun du kan se denne side.</p>
   ${al.length?`<div class="alerts"><b>Til din opmærksomhed</b><ul>${al.map(a=>`<li>${a}</li>`).join("")}</ul></div>`:""}
-  <div class="err" id="gerr"></div><div class="gcards">${cards}</div>${cmp}`;
+  <div class="err" id="gerr"></div><div class="gcards">${cards}</div>${have.length?`<div class="row" style="margin-bottom:12px"><button class="b" id="glvlall">Giv alle level up</button></div>`:""}${cmp}`;
 };
 bind.gruppe=()=>{
   document.querySelectorAll("[data-gopen]").forEach(b=>b.onclick=()=>{ asChar=b.dataset.gopen; sheetEdit=false; view="sheet"; render(); });
@@ -829,6 +906,9 @@ bind.gruppe=()=>{
   };
   document.querySelectorAll("[data-ghit]").forEach(b=>b.onclick=()=>adj(b.dataset.ghit,-1));
   document.querySelectorAll("[data-gheal]").forEach(b=>b.onclick=()=>adj(b.dataset.gheal,1));
+  const grant=async(keys,on)=>{ try{ for(const k of keys) await setDoc(doc(db,"characters",k),{levelup:on},{merge:true}); render(); }catch(e){ $("#gerr").textContent="Fejl: "+e.message; } };
+  document.querySelectorAll("[data-glvl]").forEach(b=>b.onclick=()=>grant([b.dataset.glvl],!!b.dataset.on));
+  const all=$("#glvlall"); if(all) all.onclick=()=>{ if(confirm("Give alle med et sheet et level up?")) grant([...document.querySelectorAll("[data-glvl]")].map(b=>b.dataset.glvl),true); };
 };
 
 // ---------- Vis for spillerne (kort og handouts) ----------
@@ -910,6 +990,212 @@ function drawShow(){
     const p=document.createElement("button"); p.id="hpill"; p.className="b"; p.textContent="Se igen: "+shown.title;
     p.onclick=()=>{ dismissed=0; drawShow(); }; document.body.appendChild(p);
   }
+}
+
+// ---------- Private noter (kun spilleren selv, heller ikke DM) ----------
+const diary=()=>collection(db,"diaries",user.uid,"entries");
+VIEWS.privat=async()=>{
+  const l=(await docs(diary())).sort((a,b)=>(b.created||0)-(a.created||0));
+  const day=t=>new Date(t).toLocaleDateString("da-DK",{day:"numeric",month:"long"});
+  return `<h2>Private noter</h2><p class="subtle">Kun du kan se dem. Hverken de andre spillere eller din DM har adgang til dem på siden.</p>
+  ${l.map(n=>`<div class="entry"><div class="head"><h3>${esc(n.title||"Uden titel")}</h3><span class="subtle">${day(n.created)}</span></div><p>${esc(n.body)}</p><button class="b small" data-pedit="${n.id}">Ret</button> <button class="b small red" data-pdel="${n.id}">Slet</button></div>`).join("")||`<div class="box">Ingen private noter endnu.</div>`}
+  <h3>Ny / ret note</h3><form class="f" id="pf"><input type="hidden" id="pid"><label>Titel</label><input id="pt" maxlength="120"><label>Note</label><textarea id="pb" required style="min-height:160px"></textarea><div class="row"><button class="b" type="submit">Gem</button></div><div class="err" id="perr"></div></form>`;
+};
+bind.privat=()=>{
+  const fail=e=>{$("#perr").textContent="Fejl: "+e.message;};
+  document.querySelectorAll("[data-pdel]").forEach(b=>b.onclick=async()=>{ if(confirm("Slette note?")){ try{ await deleteDoc(doc(db,"diaries",user.uid,"entries",b.dataset.pdel)); render(); }catch(e){fail(e);} } });
+  document.querySelectorAll("[data-pedit]").forEach(b=>b.onclick=async()=>{ const n=(await getDoc(doc(db,"diaries",user.uid,"entries",b.dataset.pedit))).data();
+    $("#pid").value=b.dataset.pedit; $("#pt").value=n.title||""; $("#pb").value=n.body||""; $("#pt").scrollIntoView(); });
+  $("#pf").onsubmit=async ev=>{ ev.preventDefault();
+    const id=$("#pid").value, d={title:$("#pt").value.trim(),body:$("#pb").value};
+    try{ id ? await updateDoc(doc(db,"diaries",user.uid,"entries",id),d) : await addDoc(diary(),{...d,created:Date.now()}); render(); }catch(e){fail(e);} };
+};
+
+// ---------- Beskeder mellem DM og én spiller ----------
+// chats/{char}/messages: {from: dm|player, body, created, read}. Kun DM og den spiller, der har karakteren, kan læse.
+let chat={}, chatWith="dorin", badgeUnsubs=[], lvlPending=false, chatErr="";
+const chatKey=()=>isDm()?chatWith:profile.character;
+const mySide=()=>isDm()?"dm":"player";
+const unread=c=>(chat[c]||[]).filter(m=>!m.read && m.from!==mySide()).length;
+function stopBadges(){ badgeUnsubs.forEach(u=>u()); badgeUnsubs=[]; chat={}; lvlPending=false; chatErr=""; }
+function watchBadges(){
+  stopBadges();
+  const chars=isDm()?Object.keys(CHARS):(profile.character?[profile.character]:[]);
+  chars.forEach(c=>badgeUnsubs.push(onSnapshot(collection(db,"chats",c,"messages"),
+    s=>{ chat[c]=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.created-b.created); drawChat(); drawBadges(); },
+    e=>{ chatErr=e.message; drawChat(); })));
+  if(!isDm() && profile.character) badgeUnsubs.push(onSnapshot(doc(db,"characters",profile.character),
+    s=>{ lvlPending=!!(s.exists()&&s.data().levelup); drawBadges(); },()=>{}));
+}
+function drawBadges(){
+  const set=(v,t)=>{ const b=document.querySelector(`#nav button[data-v="${v}"]`); if(!b) return; let i=b.querySelector("i"); if(!t){ if(i) i.remove(); return; } if(!i){ i=document.createElement("i"); i.className="n"; b.appendChild(i); } i.textContent=t; };
+  set("beskeder",Object.keys(chat).reduce((n,c)=>n+unread(c),0)||"");
+  set("sheet",lvlPending?"▲":"");
+}
+function drawChat(){
+  const box=$("#clist"); if(!box || view!=="beskeder") return;
+  const c=chatKey(), list=chat[c]||[];
+  const who=m=>m.from===mySide()?"Dig":m.from==="dm"?"DM":CHARS[c];
+  const when=t=>new Date(t).toLocaleString("da-DK",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"});
+  const end=box.scrollHeight-box.scrollTop-box.clientHeight<60 || box.dataset.c!==c;
+  box.innerHTML=chatErr?`<div class="err">Kunne ikke hente beskeder: ${esc(chatErr)}</div>`:list.map(m=>`<div class="msg ${m.from===mySide()?"me":""}"><div class="mh">${esc(who(m))} · ${when(m.created)}</div><div class="mb">${esc(m.body)}</div>${m.from===mySide()&&m.read?`<div class="mh">Læst</div>`:""}${isDm()?`<button class="mx" data-mdel="${m.id}" title="Slet besked">✕</button>`:""}</div>`).join("")||`<div class="subtle" style="text-align:center">Ingen beskeder endnu.</div>`;
+  box.dataset.c=c; if(end) box.scrollTop=box.scrollHeight;
+  document.querySelectorAll("[data-chat]").forEach(b=>{ const k=b.dataset.chat, n=unread(k); b.textContent=CHARS[k]+(n?` (${n})`:""); b.classList.toggle("red",k!==chatWith); });
+  box.querySelectorAll("[data-mdel]").forEach(b=>b.onclick=()=>{ if(confirm("Slette beskeden?")) deleteDoc(doc(db,"chats",c,"messages",b.dataset.mdel)); });
+  if(document.visibilityState==="visible") list.filter(m=>!m.read && m.from!==mySide()).forEach(m=>{ updateDoc(doc(db,"chats",c,"messages",m.id),{read:true}).catch(()=>{}); });
+}
+document.addEventListener("visibilitychange",()=>drawChat());
+VIEWS.beskeder=async()=>{
+  if(!isDm() && !profile.character) return `<h2>Beskeder</h2><div class="box">Ingen karakter tildelt.</div>`;
+  return `<h2>Beskeder</h2><p class="subtle">${isDm()?"Hver tråd ses kun af dig og den ene spiller.":"Kun du og din DM kan se denne samtale."}</p>
+  ${isDm()?`<div class="row">${Object.keys(CHARS).map(k=>`<button class="b small" data-chat="${k}">${esc(CHARS[k])}</button>`).join("")}</div>`:""}
+  <div class="chat" id="clist"></div>
+  <form class="f" id="mf"><textarea id="mt" required maxlength="4000" placeholder="${isDm()?"Skriv til spilleren ...":"Skriv til din DM ..."}"></textarea><div class="row"><button class="b" type="submit">Send</button></div><div class="err" id="merr"></div></form>`;
+};
+bind.beskeder=()=>{
+  document.querySelectorAll("[data-chat]").forEach(b=>b.onclick=()=>{ chatWith=b.dataset.chat; $("#mt").value=""; drawChat(); });
+  const f=$("#mf"); if(!f) return;
+  f.onsubmit=async ev=>{ ev.preventDefault();
+    const t=$("#mt").value.trim(); if(!t) return;
+    const b=f.querySelector("button"); b.disabled=true; $("#merr").textContent="";
+    try{ await addDoc(collection(db,"chats",chatKey(),"messages"),{from:mySide(),body:t,created:Date.now(),read:false}); $("#mt").value=""; }
+    catch(e){ $("#merr").textContent="Fejl: "+e.message; }
+    b.disabled=false; };
+  drawChat();
+};
+
+// ---------- Level up (D&D 5e, 2014-reglerne) ----------
+// DM sætter characters/{char}.levelup, og spilleren går guiden igennem på sit sheet. Multiclass rettes manuelt.
+// <levelup-logic>
+const CLASSES={barbarian:{n:"Barbarian",die:12},bard:{n:"Bard",die:8,cast:"cha",slots:"full",cantrip:1},cleric:{n:"Cleric",die:8,cast:"wis",slots:"full",cantrip:1},druid:{n:"Druid",die:8,cast:"wis",slots:"full",cantrip:1},fighter:{n:"Fighter",die:10},monk:{n:"Monk",die:8},paladin:{n:"Paladin",die:10,cast:"cha",slots:"half"},ranger:{n:"Ranger",die:10,cast:"wis",slots:"half"},rogue:{n:"Rogue",die:8},sorcerer:{n:"Sorcerer",die:6,cast:"cha",slots:"full",cantrip:1},warlock:{n:"Warlock",die:8,cast:"cha",slots:"pact",cantrip:1},wizard:{n:"Wizard",die:6,cast:"int",slots:"full",cantrip:1}};
+const FEATS={
+  barbarian:{2:"Reckless Attack, Danger Sense",3:"Primal Path",5:"Extra Attack, Fast Movement",6:"Path-egenskab",7:"Feral Instinct",9:"Brutal Critical",10:"Path-egenskab",11:"Relentless Rage",13:"Brutal Critical (2 terninger)",14:"Path-egenskab",15:"Persistent Rage",17:"Brutal Critical (3 terninger)",18:"Indomitable Might",20:"Primal Champion"},
+  bard:{2:"Jack of All Trades, Song of Rest (d6)",3:"Bard College, Expertise",5:"Bardic Inspiration (d8), Font of Inspiration",6:"Countercharm, College-egenskab",9:"Song of Rest (d8)",10:"Bardic Inspiration (d10), Expertise, Magical Secrets",13:"Song of Rest (d10)",14:"Magical Secrets, College-egenskab",15:"Bardic Inspiration (d12)",17:"Song of Rest (d12)",18:"Magical Secrets",20:"Superior Inspiration"},
+  cleric:{2:"Channel Divinity, Domain-egenskab",5:"Destroy Undead (CR 1/2)",6:"Channel Divinity (2 pr. rest), Domain-egenskab",8:"Destroy Undead (CR 1), Domain-egenskab",10:"Divine Intervention",11:"Destroy Undead (CR 2)",14:"Destroy Undead (CR 3)",17:"Destroy Undead (CR 4), Domain-egenskab",18:"Channel Divinity (3 pr. rest)",20:"Divine Intervention lykkes altid"},
+  druid:{2:"Wild Shape, Druid Circle",4:"Wild Shape forbedret",6:"Circle-egenskab",8:"Wild Shape forbedret",10:"Circle-egenskab",14:"Circle-egenskab",18:"Timeless Body, Beast Spells",20:"Archdruid"},
+  fighter:{2:"Action Surge",3:"Martial Archetype",5:"Extra Attack",7:"Archetype-egenskab",9:"Indomitable",10:"Archetype-egenskab",11:"Extra Attack (2)",13:"Indomitable (2)",15:"Archetype-egenskab",17:"Action Surge (2), Indomitable (3)",18:"Archetype-egenskab",20:"Extra Attack (3)"},
+  monk:{2:"Ki, Unarmored Movement",3:"Monastic Tradition, Deflect Missiles",4:"Slow Fall",5:"Extra Attack, Stunning Strike",6:"Ki-Empowered Strikes, Tradition-egenskab",7:"Evasion, Stillness of Mind",10:"Purity of Body",11:"Tradition-egenskab",13:"Tongue of the Sun and Moon",14:"Diamond Soul",15:"Timeless Body",17:"Tradition-egenskab",18:"Empty Body",20:"Perfect Self"},
+  paladin:{2:"Fighting Style, Spellcasting, Divine Smite",3:"Divine Health, Sacred Oath",5:"Extra Attack",6:"Aura of Protection",7:"Oath-egenskab",10:"Aura of Courage",11:"Improved Divine Smite",14:"Cleansing Touch",15:"Oath-egenskab",18:"Auraerne rækker 30 ft.",20:"Oath-egenskab"},
+  ranger:{2:"Fighting Style, Spellcasting",3:"Ranger Archetype, Primeval Awareness",5:"Extra Attack",6:"Favored Enemy og Natural Explorer forbedret",7:"Archetype-egenskab",8:"Land's Stride",10:"Hide in Plain Sight",11:"Archetype-egenskab",14:"Vanish",15:"Archetype-egenskab",18:"Feral Senses",20:"Foe Slayer"},
+  rogue:{2:"Cunning Action",3:"Sneak Attack 2d6, Roguish Archetype",5:"Sneak Attack 3d6, Uncanny Dodge",6:"Expertise",7:"Sneak Attack 4d6, Evasion",9:"Sneak Attack 5d6, Archetype-egenskab",11:"Sneak Attack 6d6, Reliable Talent",13:"Sneak Attack 7d6, Archetype-egenskab",14:"Blindsense",15:"Sneak Attack 8d6, Slippery Mind",17:"Sneak Attack 9d6, Archetype-egenskab",18:"Elusive",19:"Sneak Attack 10d6",20:"Stroke of Luck"},
+  sorcerer:{2:"Font of Magic",3:"Metamagic",6:"Origin-egenskab",10:"Metamagic",14:"Origin-egenskab",17:"Metamagic",18:"Origin-egenskab",20:"Sorcerous Restoration"},
+  warlock:{2:"Eldritch Invocations",3:"Pact Boon",6:"Patron-egenskab",10:"Patron-egenskab",11:"Mystic Arcanum (niveau 6)",13:"Mystic Arcanum (niveau 7)",14:"Patron-egenskab",15:"Mystic Arcanum (niveau 8)",17:"Mystic Arcanum (niveau 9)",20:"Eldritch Master"},
+  wizard:{2:"Arcane Tradition",6:"Tradition-egenskab",10:"Tradition-egenskab",14:"Tradition-egenskab",18:"Spell Mastery",20:"Signature Spells"}};
+const FULL=[[],[2],[3],[4,2],[4,3],[4,3,2],[4,3,3],[4,3,3,1],[4,3,3,2],[4,3,3,3,1],[4,3,3,3,2],[4,3,3,3,2,1],[4,3,3,3,2,1],[4,3,3,3,2,1,1],[4,3,3,3,2,1,1],[4,3,3,3,2,1,1,1],[4,3,3,3,2,1,1,1],[4,3,3,3,2,1,1,1,1],[4,3,3,3,3,1,1,1,1],[4,3,3,3,3,2,1,1,1],[4,3,3,3,3,2,2,1,1]];
+const pbFor=l=>2+Math.floor((l-1)/4);
+const asiAt=(c,l)=>[4,8,12,16,19].includes(l)||(c==="fighter"&&(l===6||l===14))||(c==="rogue"&&l===10);
+function slotTable(cls,l){ // {spellniveau: antal}
+  const k=CLASSES[cls].slots, o={};
+  if(k==="pact"){ o[Math.min(5,Math.ceil(l/2))]=l>=17?4:l>=11?3:l>=2?2:1; return o; }
+  const row=k==="full"?FULL[l]:k==="half"&&l>=2?FULL[Math.ceil(l/2)]:[];
+  row.forEach((n,i)=>o[i+1]=n); return o;
+}
+function parseCls(t){
+  const m=String(t||"").match(new RegExp("\\b("+Object.keys(CLASSES).join("|")+")\\b\\s*(\\d+)","i"));
+  return m?{cls:m[1].toLowerCase(),level:Number(m[2]),match:m[0]}:null;
+}
+// o: {cls, from, die (terningens resultat), asi:{evne:+n}, feat, features, spells, atk}
+function levelUp(d,o){
+  const C=CLASSES[o.cls], n=o.from+1, ab={...(d.ab||{})}, old=d.ab||{};
+  for(const k in (o.asi||{})) ab[k]=Math.max(Number(ab[k]||10),Math.min(20,Number(ab[k]||10)+o.asi[k]));
+  const diff=k=>amod(ab[k])-amod(old[k]);
+  const pbOld=Number(d.prof)||pbFor(o.from), pb=pbOld+pbFor(n)-pbFor(o.from);
+  const gain=Math.max(1,o.die+amod(ab.con))+diff("con")*o.from;
+  const out={...d,ab,prof:pb,hpmax:(Number(d.hpmax)||0)+gain,hpcur:(Number(d.hpcur)||0)+gain,hd:n+"d"+C.die};
+  const p=parseCls(d.cls);
+  out.cls=p?d.cls.replace(p.match,C.n+" "+n):C.n+" "+n;
+  if(diff("dex") && String(d.init??"").trim()!=="" && !isNaN(Number(d.init))) out.init=sg(Number(d.init)+diff("dex"));
+  if(C.slots){
+    const before=slotTable(o.cls,o.from), after=slotTable(o.cls,n), have={}, other=[];
+    lines(d.slots).forEach(l=>{ const a=l.split("|").map(s=>s.trim()); if(/^\d+$/.test(a[0])) have[a[0]]={total:Number(a[1])||0,used:Number(a[2])||0}; else other.push(l); });
+    if(C.slots==="pact") for(const k in before) delete have[k];
+    for(const k in after){ const h=have[k]||{total:0,used:0}; const total=C.slots==="pact"?after[k]:Math.max(0,h.total+after[k]-(before[k]||0)); have[k]={total,used:Math.min(h.used,total)}; }
+    out.slots=Object.keys(have).sort((a,b)=>a-b).map(k=>`${k} | ${have[k].total} | ${have[k].used}`).concat(other).join("\n");
+    const gotNow=Object.keys(after).length>0;
+    const delta=pb-pbOld+diff(C.cast);
+    if(String(d.spdc??"").trim()!=="" && !isNaN(Number(d.spdc))) out.spdc=String(Number(d.spdc)+delta);
+    else if(gotNow){ out.spab=d.spab||ABS.find(a=>a[0]===C.cast)[1]; out.spdc=String(8+pb+amod(ab[C.cast])); }
+    if(String(d.spatk??"").trim()!=="" && !isNaN(Number(d.spatk))) out.spatk=sg(Number(d.spatk)+delta);
+    else if(gotNow) out.spatk=sg(pb+amod(ab[C.cast]));
+  }
+  const add=[o.features,o.feat?"Feat: "+o.feat:""].map(x=>String(x||"").trim()).filter(Boolean).join("\n");
+  if(add) out.feat=(String(d.feat||"").trim()?String(d.feat).trim()+"\n\n":"")+"Level "+n+":\n"+add;
+  if(o.spells!==undefined) out.spells=o.spells;
+  if(o.atk!==undefined) out.atk=o.atk;
+  return out;
+}
+// </levelup-logic>
+let lvlOpen=false, lvlData=null, lvlPick={cls:"fighter",level:1};
+function lvlForm(d){
+  const p=parseCls(d.cls), cls=p?p.cls:lvlPick.cls, from=p?p.level:lvlPick.level, n=from+1, C=CLASSES[cls];
+  lvlData={cls,from};
+  if(from>=20) return `<div class="box">Du er allerede level 20. <button class="b small red" id="lv_cancel">Tilbage</button></div>`;
+  const hints=[];
+  if(pbFor(n)>pbFor(from)) hints.push("Din færdighedsbonus stiger. Læg +1 til de angreb, du er proficient med.");
+  if(C.cantrip && (n===4||n===10)) hints.push("Du lærer en ny cantrip.");
+  if(cls==="wizard") hints.push("Skriv 2 nye wizard-spells ind.");
+  else if(cls==="paladin") hints.push(`Du kan forberede Karisma-modifier + ${Math.floor(n/2)} spells. Lay on Hands: ${5*n} HP pr. long rest.`);
+  else if(cls==="cleric"||cls==="druid") hints.push(`Du kan forberede Visdom-modifier + ${n} spells.`);
+  else if(C.slots) hints.push("Se klassens tabel for nye spells. Du må også bytte én ud.");
+  if(cls==="monk") hints.push(`Du har nu ${n} ki points.`);
+  if(cls==="sorcerer") hints.push(`Du har nu ${n} sorcery points.`);
+  const opts=`<option value="">Vælg ...</option>`+ABS.map(([k,l])=>`<option value="${k}">${l} (${esc((d.ab||{})[k])})</option>`).join("");
+  return `<form class="f lvl" id="lvlf"><h3>Level ${from} → ${n} ${esc(C.n)}</h3>
+  ${p?"":`<div class="row"><div><label>Klasse</label><select id="lv_cls">${Object.keys(CLASSES).map(k=>`<option value="${k}" ${k===cls?"selected":""}>${CLASSES[k].n}</option>`).join("")}</select></div><div><label>Nuværende level</label><input type="number" id="lv_from" min="1" max="19" value="${from}"></div></div>`}
+  <h4>Hit points (d${C.die} + Konstitution)</h4>
+  <label class="chk"><input type="radio" name="lv_hp" value="avg" checked> Tag gennemsnittet (${C.die/2+1})</label>
+  <label class="chk"><input type="radio" name="lv_hp" value="roll"> Slå selv</label>
+  <div class="row"><input type="number" id="lv_roll" min="1" max="${C.die}" placeholder="1-${C.die}" style="width:100px"><button class="b small" type="button" id="lv_dice">Kast d${C.die}</button></div>
+  ${asiAt(cls,n)?`<h4>Ability score improvement</h4><label class="chk"><input type="radio" name="lv_mode" value="asi" checked> +1 til to evner (vælg samme to gange for +2, højst 20)</label>
+  <div class="row"><select id="lv_a1" style="width:auto">${opts}</select><select id="lv_a2" style="width:auto">${opts}</select></div>
+  <label class="chk"><input type="radio" name="lv_mode" value="feat"> Tag et feat i stedet</label><input id="lv_featname" placeholder="Navn på feat og hvad det gør">`:""}
+  <h4>Nye egenskaber</h4><label>Føjes til dine egenskaber. Ret eller tilføj efter behov.</label><textarea id="lv_features">${esc((FEATS[cls][n]||""))}</textarea>
+  ${hints.length?`<ul class="hints">${hints.map(h=>`<li>${esc(h)}</li>`).join("")}</ul>`:""}
+  ${C.slots?`<h4>Besværgelser</h4><label>Én linje pr. niveau, fx "1: Shield, Sleep"</label><textarea id="lv_spells" style="min-height:130px">${esc(d.spells||"")}</textarea>`:""}
+  <h4>Angreb</h4><label>Én pr. linje: Navn | bonus | skade</label><textarea id="lv_atk">${esc(d.atk||"")}</textarea>
+  <h4>Det ændrer sig</h4><div class="prev" id="lv_prev"></div>
+  <div class="row"><button class="b" type="submit">Gem level ${n}</button><button class="b red" type="button" id="lv_cancel">Annuller</button></div><div class="err" id="lv_err"></div></form>`;
+}
+function lvlRead(){
+  const {cls,from}=lvlData, die=CLASSES[cls].die, v=id=>{const e=document.getElementById(id); return e?e.value:undefined;};
+  const pick=name=>{const e=document.querySelector(`input[name="${name}"]:checked`); return e?e.value:"";};
+  const asi={}; let feat="", err="";
+  if(pick("lv_mode")==="asi"){ const a=[v("lv_a1"),v("lv_a2")]; if(a.some(x=>!x)) err="Vælg to evner (eller tag et feat)."; a.filter(Boolean).forEach(k=>asi[k]=(asi[k]||0)+1); }
+  else if(pick("lv_mode")==="feat"){ feat=v("lv_featname").trim(); if(!feat) err="Skriv hvilket feat du tager."; }
+  let roll=die/2+1;
+  if(pick("lv_hp")==="roll"){ roll=Number(v("lv_roll")); if(!Number.isInteger(roll)||roll<1||roll>die){ err=err||`Skriv dit terningslag (1-${die}).`; roll=0; } }
+  return {err,o:{cls,from,die:roll,asi,feat,features:v("lv_features"),spells:v("lv_spells"),atk:v("lv_atk")}};
+}
+function lvlPreview(d){
+  const el=$("#lv_prev"); if(!el) return;
+  const {o}=lvlRead(), x=levelUp(d,o), r=[];
+  const row=(l,a,b)=>{ if(String(a??"")!==String(b??"")) r.push(`<li><span>${l}</span><b>${esc(a||"-")} → ${esc(b)}</b></li>`); };
+  row("Klasse",d.cls,x.cls); if(o.die) row("HP max",d.hpmax,x.hpmax);
+  row("Færdighedsbonus",sg(Number(d.prof)||pbFor(o.from)),sg(x.prof)); row("Hit Dice",d.hd,x.hd);
+  ABS.forEach(([k,l])=>row(l,(d.ab||{})[k],x.ab[k]));
+  row("Initiativ",d.init,x.init); row("Spell save DC",d.spdc,x.spdc); row("Spell attack",d.spatk,x.spatk);
+  const sl=t=>Object.fromEntries(lines(t).map(l=>l.split("|").map(s=>s.trim())).map(a=>[a[0],a[1]]));
+  const a=sl(d.slots), b=sl(x.slots); Object.keys(b).forEach(k=>row("Spell slots niveau "+esc(k),a[k]||"0",b[k]));
+  el.innerHTML=`<ul>${r.join("")}</ul>${x.ab.dex!==(d.ab||{}).dex?`<div class="subtle">Tjek også din AC, når Smidighed ændres.</div>`:""}`;
+}
+function bindLvl(){
+  const go=$("#lvlgo"); if(go) go.onclick=()=>{lvlOpen=true;render();};
+  const c=$("#lv_cancel"); if(c) c.onclick=()=>{lvlOpen=false;render();};
+  const f=$("#lvlf"); if(!f) return;
+  const ref=doc(db,"characters",myChar()); let d=null;
+  getDoc(ref).then(s=>{ d=s.data().sd; lvlPreview(d); });
+  const sel=$("#lv_cls"); if(sel) sel.onchange=()=>{lvlPick.cls=sel.value;render();};
+  const fr=$("#lv_from"); if(fr) fr.onchange=()=>{lvlPick.level=Math.max(1,Math.min(19,Math.round(Number(fr.value))||1));render();};
+  const roll=$("#lv_roll"), useRoll=()=>{ document.querySelector('input[name="lv_hp"][value="roll"]').checked=true; };
+  $("#lv_dice").onclick=()=>{ roll.value=1+Math.floor(Math.random()*CLASSES[lvlData.cls].die); useRoll(); if(d) lvlPreview(d); };
+  f.oninput=ev=>{ if(ev.target===roll) useRoll(); if(d) lvlPreview(d); };
+  f.onsubmit=async ev=>{ ev.preventDefault(); $("#lv_err").textContent="";
+    const {o,err}=lvlRead(); if(err) return $("#lv_err").textContent=err;
+    if(!confirm(`Gem level ${o.from+1}?`)) return;
+    try{
+      const s=await getDoc(ref); if(!s.data().levelup) throw new Error("Level up er ikke længere åbent.");
+      await setDoc(ref,{sd:levelUp(s.data().sd,o),levelup:false},{merge:true}); lvlOpen=false; render(); window.scrollTo(0,0);
+    }catch(e){ $("#lv_err").textContent="Fejl: "+e.message; } };
 }
 
 async function seed(){

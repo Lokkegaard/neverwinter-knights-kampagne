@@ -49,6 +49,22 @@ service cloud.firestore {
       allow read: if hasProfile() && prof().role in ['player','dm'];
       allow write: if isDm();
     }
+    // Private spillernoter: kun ejeren selv, heller ikke DM
+    match /diaries/{uid}/entries/{id} {
+      allow read, write: if signedIn() && request.auth.uid == uid && hasProfile() && prof().role in ['player','dm'];
+    }
+    // Beskeder: kun DM og den spiller, der har karakteren
+    match /chats/{char}/messages/{id} {
+      function mine() { return hasProfile() && prof().role == 'player' && myChar() == char; }
+      allow read: if isDm() || mine();
+      allow create: if ((isDm() && request.resource.data.from == 'dm') || (mine() && request.resource.data.from == 'player'))
+        && request.resource.data.keys().hasOnly(['from','body','created','read'])
+        && request.resource.data.body is string && request.resource.data.body.size() <= 4000
+        && request.resource.data.read == false;
+      allow update: if ((isDm() && resource.data.from == 'player') || (mine() && resource.data.from == 'dm'))
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read']);
+      allow delete: if isDm();
+    }
     match /loot/{id} {
       allow read: if isDm() || (hasProfile() && resource.data.owner == myChar()) || (hasProfile() && resource.data.owner in ['faelles','ufordelt'] && resource.data.hidden == false);
       allow create, update: if isDm() || (hasProfile() && (request.resource.data.owner == myChar() || request.resource.data.owner == 'faelles') && request.resource.data.hidden == false);
