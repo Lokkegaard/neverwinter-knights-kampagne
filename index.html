@@ -180,6 +180,18 @@
   form.lvl .chk{display:flex;gap:8px;align-items:center;color:var(--ink)} form.lvl input[type=radio]{width:auto;box-shadow:none}
   .hints{margin:0;padding-left:20px;font-style:italic;color:var(--soft)}
   .prev ul{list-style:none;margin:0;padding:0} .prev li{display:flex;justify-content:space-between;gap:10px;border-bottom:1px dotted var(--bd);padding:3px 0} .prev b{color:var(--mar-d)}
+  .bord{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px;align-items:start}
+  @media(max-width:860px){.bord{grid-template-columns:minmax(0,1fr)}}
+  .bside .gc{margin-bottom:12px} .bside .gc h3{margin:0 0 6px;font-size:1.15rem}
+  .bpc{border-bottom:1px dotted var(--bd);padding:6px 2px;overflow:hidden}
+  .bpc.cur{background:#f3dd9c;box-shadow:inset 4px 0 0 var(--mar);padding-left:8px} .bpc.dead{opacity:.5;text-decoration:line-through}
+  .bside input[type=number]{width:62px}
+  .loglist{list-style:none;padding:0;margin:8px 0 0;max-height:260px;overflow:auto;font-size:.92rem}
+  .loglist li{display:flex;justify-content:space-between;gap:6px;border-bottom:1px dotted var(--bd);padding:3px 0}
+  .mx2{background:none;border:none;color:var(--soft);cursor:pointer}
+  #logpill{position:fixed;right:14px;bottom:14px;z-index:55}
+  #logov{position:fixed;inset:0;background:rgba(20,12,6,.7);z-index:65;display:flex;align-items:center;justify-content:center;padding:14px}
+  #logov form{width:100%;max-width:460px}
   @media(max-width:600px){
     body{padding:8px 6px 30px}
     main{padding:18px 12px 30px} main::before,main::after{width:80px;height:80px}
@@ -251,7 +263,7 @@ function renderLogin(msg){
 
 onAuthStateChanged(auth, async u=>{
   user=u;
-  if(!u){ profile=null; view="journal"; asChar=null; lvlOpen=false; stopShow(); stopBadges(); return renderLogin(); }
+  if(!u){ profile=null; view="journal"; asChar=null; lvlOpen=false; stopShow(); stopBadges(); T=null; trP=null; party={}; drawLogPill(); return renderLogin(); }
   try{
     const ref=doc(db,"users",u.uid); let s=await getDoc(ref);
     if(!s.exists()){ await setDoc(ref,{role:"pending",character:"",email:u.email}); s=await getDoc(ref); }
@@ -270,14 +282,17 @@ function start(){
   if(isDm() && !asChar) asChar="dorin";
   const tabs=[["journal","Journal"],["bio","Karakter"],["sheet","Character sheet"],["mine","Mit loot"],["faelles","Fælles loot"],["noter","Noter"],["beskeder","Beskeder"],["traade","Åbne tråde"],["kamp","Kamp"]];
   if(!isDm()) tabs.splice(6,0,["privat","Private noter"]);
+  if(isDm()) tabs.unshift(["bord","Spilbord"]);
   if(isDm()) tabs.push(["gruppe","Gruppen"],["skaerm","DM-skærm"],["eventyr","Eventyr"],["vis","Vis for spillerne"],["encounter","Encounter"],["alt","Samlet loot"],["admin","DM"]);
   $("#nav").style.display="flex";
+  if(isDm() && view==="journal") view="bord";
   $("#nav").innerHTML=tabs.map(t=>`<button data-v="${t[0]}">${t[1]}</button>`).join("");
   $("#nav").onclick=e=>{const b=e.target.closest("button[data-v]"); if(b){view=b.dataset.v;lvlOpen=false;render();}};
   render();
   if(!isDm() && profile.character) askQuestions();
   if(profile.role==="player") watchShow();
   watchBadges();
+  drawLogPill();
 }
 
 // Spørgsmål fra DM vises ved login, indtil de er besvaret
@@ -300,6 +315,7 @@ async function askQuestions(){
 let unsub=null;
 async function render(){
   if(unsub){unsub();unsub=null;}
+  $("#main").onclick=null; $("#main").onchange=null;
   document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("on",b.dataset.v===view));
   $("#main").dataset.view=view;
   $("#main").innerHTML=`<div class="box">Indlæser ...</div>`;
@@ -365,7 +381,7 @@ const VIEWS={
     const q = isDm()? collection(db,"journal") : query(collection(db,"journal"),where("published","==",true));
     const list=(await docs(q)).sort((a,b)=>a.sort-b.sort);
     return `<h2>Journal</h2><p class="subtle">Hvad der er sket i eventyret indtil nu.</p>`+
-      (list.map(e=>`<div class="entry jr ${e.published?"":"draft"}"><div class="head"><h3>${esc(e.title)}</h3><span class="badge ${e.published?(e.status==="I gang"?"ongoing":""):"draft"}">${e.published?esc(e.status):"Skjult for spillere"}</span></div>${(e.body||[]).map(p=>`<p>${esc(p)}</p>`).join("")}${isDm()?`<button class="b small" data-edit="${e.id}">Ret</button> <button class="b small red" data-del="${e.id}">Slet</button>`:""}</div>`).join("")||`<div class="box">Ingen indlæg endnu.</div>`)+
+      (list.map(e=>`<div class="entry jr ${e.published?"":"draft"}"><div class="head"><h3>${esc(e.title)}</h3><span class="badge ${e.published?(e.status==="I gang"?"ongoing":""):"draft"}">${e.published?esc(e.status):e.draft?"Udkast":"Skjult for spillere"}</span></div>${(e.body||[]).map(p=>`<p>${esc(p)}</p>`).join("")}${isDm()&&e.draft?`${e.target?`<p class="subtle">Tilføjes til "${esc((list.find(x=>x.id===e.target)||{}).title||"?")}", når du udgiver.</p>`:""}<button class="b small" data-pub="${e.id}">Udgiv</button> `:""}${isDm()?`<button class="b small" data-edit="${e.id}">Ret</button> <button class="b small red" data-del="${e.id}">Slet</button>`:""}</div>`).join("")||`<div class="box">Ingen indlæg endnu.</div>`)+
       (isDm()?`<h3>Nyt / ret indlæg</h3><form class="f" id="jf"><input type="hidden" id="jid"><label>Titel</label><input id="jt" required><label>Sortering (tal)</label><input id="js" type="number" value="${list.length+1}"><label>Status</label><select id="jst"><option>Afsluttet</option><option>I gang</option><option>Planlagt</option></select><label>Tekst (tom linje = nyt afsnit)</label><textarea id="jb"></textarea><label><input type="checkbox" id="jp" checked> Synlig for spillere (fjern flueben for planlagte eventyr)</label><div class="row"><button class="b" type="submit">Gem</button></div></form>`:"");
   },
   async alt(){
@@ -428,7 +444,7 @@ const VIEWS={
   async traade(){
     const q=isDm()?collection(db,"threads"):query(collection(db,"threads"),where("published","==",true));
     const l=await docs(q);
-    return `<h2>Åbne tråde</h2>${l.map(t=>`<div class="entry ${t.published?"":"draft"}"><p>${esc(t.text)}</p>${isDm()?`<button class="b small red" data-tdel="${t.id}">Slet</button>`:""}</div>`).join("")||`<div class="box">Ingen åbne tråde.</div>`}`+
+    return `<h2>Åbne tråde</h2>${l.map(t=>`<div class="entry ${t.published?"":"draft"}"><p>${esc(t.text)}</p>${isDm()&&t.draft?`<button class="b small" data-tpub="${t.id}">Udgiv</button> `:""}${isDm()?`<button class="b small red" data-tdel="${t.id}">Slet</button>`:""}</div>`).join("")||`<div class="box">Ingen åbne tråde.</div>`}`+
       (isDm()?`<form class="f" id="tf"><label>Ny tråd</label><input id="tt" required><label><input type="checkbox" id="tp" checked> Synlig for spillere</label><div class="row"><button class="b" type="submit">Tilføj</button></div></form>`:"");
   },
   async admin(){
@@ -475,12 +491,19 @@ const bind={
     document.querySelectorAll(".slotu").forEach(i=>i.onchange=async()=>{ const d=await load(); const L=lines(d.slots).map(l=>l.split("|").map(s=>s.trim())); L[Number(i.dataset.i)][2]=i.value; d.slots=L.map(a=>a.join(" | ")).join("\n"); await setDoc(ref(),{sd:d},{merge:true}); });
   }, mine:lootBind, faelles:lootBind,
   journal(){
+    document.querySelectorAll("[data-pub]").forEach(b=>b.onclick=async()=>{
+      if(!confirm("Udgive for spillerne?")) return;
+      const ref=doc(db,"journal",b.dataset.pub), e=(await getDoc(ref)).data();
+      const t=e.target?await getDoc(doc(db,"journal",e.target)):null;
+      if(t&&t.exists()){ await updateDoc(doc(db,"journal",e.target),{body:[...(t.data().body||[]),...(e.body||[])]}); await deleteDoc(ref); }
+      else await updateDoc(ref,{published:true,draft:false});
+      render(); });
     document.querySelectorAll("[data-del]").forEach(b=>b.onclick=async()=>{if(confirm("Slette indlæg?")){await deleteDoc(doc(db,"journal",b.dataset.del));render();}});
     document.querySelectorAll("[data-edit]").forEach(b=>b.onclick=async()=>{const e=(await getDoc(doc(db,"journal",b.dataset.edit))).data();
       $("#jid").value=b.dataset.edit;$("#jt").value=e.title;$("#js").value=e.sort;$("#jst").value=e.status;$("#jb").value=(e.body||[]).join("\n\n");$("#jp").checked=e.published;$("#jt").scrollIntoView();});
     const f=$("#jf"); if(f) f.onsubmit=async ev=>{ev.preventDefault();
       const d={title:$("#jt").value,sort:Number($("#js").value),status:$("#jst").value,body:$("#jb").value.split(/\n\s*\n/).map(s=>s.trim()).filter(Boolean),published:$("#jp").checked};
-      const id=$("#jid").value; id? await setDoc(doc(db,"journal",id),d) : await addDoc(collection(db,"journal"),d); render();};
+      const id=$("#jid").value; id? await setDoc(doc(db,"journal",id),d,{merge:true}) : await addDoc(collection(db,"journal"),d); render();};
   },
   noter(){
     bindPicker();
@@ -492,6 +515,7 @@ const bind={
       await addDoc(collection(db,"notes"),{author:myChar(),about:$("#na").value,body:$("#nb").value,visibility:v,sharedWith:sw,created:Date.now()});render();};
   },
   traade(){
+    document.querySelectorAll("[data-tpub]").forEach(b=>b.onclick=async()=>{await updateDoc(doc(db,"threads",b.dataset.tpub),{published:true,draft:false});render();});
     document.querySelectorAll("[data-tdel]").forEach(b=>b.onclick=async()=>{await deleteDoc(doc(db,"threads",b.dataset.tdel));render();});
     const f=$("#tf"); if(f) f.onsubmit=async e=>{e.preventDefault();await addDoc(collection(db,"threads"),{text:$("#tt").value,published:$("#tp").checked});render();};
   },
@@ -579,7 +603,28 @@ function trRoll(list,group){
   const g={};
   list.forEach(c=>{ const key=group?c.name.replace(/\s\d+$/,""):c.id; if(!(key in g)) g[key]=d20(); c.init=g[key]+(c.bonus||0); });
 }
-async function trLoad(){ if(!T){ const s=await getDoc(doc(db,"encounters","current")); T=s.exists()?{...newT(),...s.data()}:newT(); } return T; }
+let trP=null;
+async function trLoad(){ if(!T){ trP=trP||getDoc(doc(db,"encounters","current")).then(s=>{ T=s.exists()?{...newT(),...s.data()}:newT(); trP=null; }); await trP; } return T; }
+function trStart(group){
+  trRoll(T.cs.filter(x=>x.kind==="monster"&&x.init==null),group);
+  const miss=T.cs.filter(x=>x.init==null).map(x=>x.name);
+  if(miss.length&&!confirm("Mangler initiativ: "+miss.join(", ")+". Start alligevel?")) return;
+  T.active=true; T.round=1; T.turnId=null; trStep(T,1);
+  const n={}; T.cs.filter(x=>x.kind==="monster").forEach(x=>{const k=x.name.replace(/\s\d+$/,""); n[k]=(n[k]||0)+1;});
+  logAuto(`Kamp startet: ${T.name||"uden navn"} (${Object.entries(n).map(([k,v])=>v+" × "+k).join(", ")||"ingen monstre"})`);
+}
+function trEnd(){
+  if(!confirm("Afslutte kampen? Monstre fjernes, heltene beholdes.")) return;
+  const m=T.cs.filter(x=>x.kind==="monster"), down=T.cs.filter(x=>x.kind==="pc"&&x.hpmax>0&&x.hp<=0).map(x=>x.name);
+  if(T.active) logAuto(`Kamp afsluttet efter ${T.round} ${T.round===1?"runde":"runder"}: ${T.name||"uden navn"}. ${m.filter(trSkip).length} af ${m.length} monstre nedkæmpet.${down.length?" Nede: "+down.join(", ")+".":""}`);
+  T.cs=T.cs.filter(x=>x.kind==="pc"); T.cs.forEach(x=>x.init=null); T.active=false; T.round=1; T.turnId=null; T.name="";
+}
+// Sheetet er sandheden for heltenes HP: ændringer i trackeren skrives dertil
+function pcToSheet(c){
+  if(c.kind!=="pc"||!c.char||!party[c.char]) return;
+  const hp=Number(c.hp)||0; if(Number(party[c.char].hpcur)===hp) return;
+  setDoc(doc(db,"characters",c.char),{sd:{hpcur:hp}},{merge:true}).catch(e=>alert("Kunne ikke gemme HP på sheetet: "+e.message));
+}
 VIEWS.encounter=async()=>{
   await trLoad();
   return `<h2>Encounter</h2><p class="subtle">Din private tracker. Spillerne ser kun den rækkefølge, du viser dem under fanen Kamp: ingen skjulte væsener og ingen HP-tal på monstre.</p><div class="err" id="trerr"></div><div id="tr">${trHtml()}</div>`;
@@ -596,7 +641,7 @@ bind.encounter=()=>{
       else if(f==="hidden") c.hidden=t.checked;
       else if(f==="init") c.init=t.value===""?null:Number(t.value);
       else c[f]=t.value===""?"":Number(t.value);
-      if(f==="hp") c.hp=Math.max(0,c.hp||0);
+      if(f==="hp"){ c.hp=Math.max(0,c.hp||0); pcToSheet(c); }
       return trCommit();
     }
     if(t.dataset.addc!==undefined&&t.value){ (c.cond=c.cond||[]).push(t.value); return trCommit(); }
@@ -607,7 +652,7 @@ bind.encounter=()=>{
     if(c){
       if(a.hit!==undefined||a.heal!==undefined){
         const n=Math.abs(Number(t.closest("tr").querySelector("[data-amt]").value)||0); if(!n) return;
-        trHp(c,a.hit!==undefined?-n:n); return trCommit();
+        trHp(c,a.hit!==undefined?-n:n); pcToSheet(c); return trCommit();
       }
       if(a.cx!==undefined){ c.cond.splice(Number(a.cx),1); return trCommit(); }
       if(a.rm!==undefined){
@@ -617,16 +662,10 @@ bind.encounter=()=>{
       }
     }
     switch(a.tr){
-      case "start":{
-        trRoll(T.cs.filter(x=>x.kind==="monster"&&x.init==null),$("#trg")&&$("#trg").checked);
-        const miss=T.cs.filter(x=>x.init==null).map(x=>x.name);
-        if(miss.length&&!confirm("Mangler initiativ: "+miss.join(", ")+". Start alligevel?")) return trCommit();
-        T.active=true; T.round=1; T.turnId=null; trStep(T,1); return trCommit(); }
+      case "start": trStart($("#trg")&&$("#trg").checked); return trCommit();
       case "next": trStep(T,1); return trCommit();
       case "prev": trStep(T,-1); return trCommit();
-      case "end":
-        if(!confirm("Afslutte kampen? Monstre fjernes, heltene beholdes.")) return;
-        T.cs=T.cs.filter(x=>x.kind==="pc"); T.cs.forEach(x=>x.init=null); T.active=false; T.round=1; T.turnId=null; return trCommit();
+      case "end": trEnd(); return trCommit();
       case "rollm": trRoll(T.cs.filter(x=>x.kind==="monster"),true); return trCommit();
       case "rolla": trRoll(T.cs,false); return trCommit();
       case "reset": if(!confirm("Nulstille hele trackeren?")) return; T=newT(); return trCommit();
@@ -826,29 +865,184 @@ async function advSend(en){
     for(let i=1;i<=n;i++){ trAdd(T,{name:n>1?`${m.name} ${i}`:m.name,kind:"monster",bonus:Number(m.bonus)||0,hp:Number(m.hp)||0,hpmax:Number(m.hp)||0,ac:m.ac===undefined||m.ac===""?"":Number(m.ac)}); made.push(T.cs[T.cs.length-1]); } }
   trRoll(made,true); if(!T.name) T.name=en.name; await trSave(); return made.length;
 }
+const advSay=m=>{ advMsg=m; const e=$("#amsg"); if(e) e.textContent=m; };
+const advRun=async fn=>{ try{ await fn(); }catch(e){ advSay("Fejl: "+e.message); } };
+const advCur=()=>(A&&A.scenes||[]).find(s=>s.id===advScene);
+async function advDone(id,on){
+  A.done={...(A.done||{}),[id]:on}; await setDoc(doc(db,"adventures",A.id),{done:A.done},{merge:true});
+  const sc=(A.scenes||[]).find(s=>s.id===id); if(on&&sc) logAuto(`Scene overstået: ${sc.title} (${A.title})`);
+}
+// Klik inde i en scene
+function advAct(t,redraw){
+  const d=t.dataset, scene=advCur;
+  if(d.ahide!==undefined) return advRun(async()=>{ await hideShow(); advSay("Spillerne ser ikke længere noget."); });
+  if(d.aread!==undefined) return advRun(async()=>{ const r=scene().reads[Number(d.aread)]; await advShow(scene().title,"handout",r.t,""); advSay("Vist for spillerne: "+scene().title); });
+  if(d.amap!==undefined) return advRun(async()=>{ const m=A.maps.find(x=>x.key===d.amap); await advShow(m.title,"kort","",await advMapImg(m.key)); advSay("Vist for spillerne: "+m.title); });
+  if(d.aview!==undefined) return advRun(async()=>{ const img=await advMapImg(d.aview), o=document.createElement("div"); o.id="dmov"; o.innerHTML=`<img src="${esc(img)}" alt="">`; o.onclick=()=>o.remove(); document.body.appendChild(o); });
+  if(d.aenc!==undefined) return advRun(async()=>{ const en=scene().encounters[Number(d.aenc)]; const n=await advSend(en); advSay(`${n} væsener lagt i trackeren (spillerne ser intet, før du starter kampen).`); drawCombat(); });
+  if(d.aloot!==undefined) return advRun(async()=>{ const i=Number(d.aloot), sc=scene(), l=sc.loot[i];
+    await addDoc(collection(db,"loot"),{owner:"ufordelt",item:l.item,qty:String(l.qty||1),source:A.title,note:l.note||"",hidden:false});
+    A.given={...(A.given||{}),[sc.id+":"+i]:true}; await setDoc(doc(db,"adventures",A.id),{given:A.given},{merge:true}); logAuto(`Fund givet til gruppen: ${l.item} (${l.qty||1})`); advSay("Tilføjet som ufordelt loot: "+l.item); redraw(); });
+  if(t.matches("[data-adone]")) return advRun(async()=>{ await advDone(advScene,t.checked); redraw(); });
+}
 bind.eventyr=()=>{
-  const root=$("#advroot"), say=m=>{ advMsg=m; const e=$("#amsg"); if(e) e.textContent=m; };
-  const run=async fn=>{ try{ await fn(); }catch(e){ say("Fejl: "+e.message); } };
-  const scene=()=>(A&&A.scenes||[]).find(s=>s.id===advScene);
+  const root=$("#advroot");
   root.addEventListener("click",e=>{
     const t=e.target.closest("button,input"); if(!t) return; const d=t.dataset;
     if(d.aopen!==undefined){ advOpen=d.aopen; advScene=null; return render(); }
     if(d.aback!==undefined){ advOpen=null; return render(); }
     if(d.adel!==undefined){ if(!confirm("Slette eventyret fra siden?")) return;
-      return run(async()=>{ const s=await getDoc(doc(db,"adventures",d.adel)); for(const m of (s.data().maps||[])) await deleteDoc(doc(db,"adventureImgs",d.adel+"__"+m.key)); await deleteDoc(doc(db,"adventures",d.adel)); render(); }); }
+      return advRun(async()=>{ const s=await getDoc(doc(db,"adventures",d.adel)); for(const m of (s.data().maps||[])) await deleteDoc(doc(db,"adventureImgs",d.adel+"__"+m.key)); await deleteDoc(doc(db,"adventures",d.adel)); render(); }); }
     if(d.sc!==undefined){ advScene=d.sc; return advDraw(); }
-    if(d.ahide!==undefined) return run(async()=>{ await hideShow(); say("Spillerne ser ikke længere noget."); });
-    if(d.aread!==undefined) return run(async()=>{ const r=scene().reads[Number(d.aread)]; await advShow(scene().title,"handout",r.t,""); say("Vist for spillerne: "+scene().title); });
-    if(d.amap!==undefined) return run(async()=>{ const m=A.maps.find(x=>x.key===d.amap); await advShow(m.title,"kort","",await advMapImg(m.key)); say("Vist for spillerne: "+m.title); });
-    if(d.aview!==undefined) return run(async()=>{ const img=await advMapImg(d.aview), o=document.createElement("div"); o.id="dmov"; o.innerHTML=`<img src="${esc(img)}" alt="">`; o.onclick=()=>o.remove(); document.body.appendChild(o); });
-    if(d.aenc!==undefined) return run(async()=>{ const en=scene().encounters[Number(d.aenc)]; const n=await advSend(en); say(`${n} væsener lagt i fanen Encounter (skjult for spillerne, til du starter kampen).`); });
-    if(d.aloot!==undefined) return run(async()=>{ const i=Number(d.aloot), sc=scene(), l=sc.loot[i];
-      await addDoc(collection(db,"loot"),{owner:"ufordelt",item:l.item,qty:String(l.qty||1),source:A.title,note:l.note||"",hidden:false});
-      A.given={...(A.given||{}),[sc.id+":"+i]:true}; await setDoc(doc(db,"adventures",A.id),{given:A.given},{merge:true}); say("Tilføjet som ufordelt loot: "+l.item); advDraw(); });
-    if(t.matches("[data-adone]")) return run(async()=>{ A.done={...(A.done||{}),[advScene]:t.checked}; await setDoc(doc(db,"adventures",A.id),{done:A.done},{merge:true}); advDraw(); });
+    advAct(t,advDraw);
   });
-  const f=$("#aimpf"); if(f) f.onsubmit=ev=>{ ev.preventDefault(); const b=f.querySelector("button"); b.disabled=true; say("Importerer og komprimerer kort ...");
-    advImport($("#aimp").files).then(slug=>{ advOpen=slug; advScene=null; render(); }).catch(e=>{ say("Fejl: "+e.message); b.disabled=false; }); };
+  const f=$("#aimpf"); if(f) f.onsubmit=ev=>{ ev.preventDefault(); const b=f.querySelector("button"); b.disabled=true; advSay("Importerer og komprimerer kort ...");
+    advImport($("#aimp").files).then(slug=>{ advOpen=slug; advScene=null; render(); }).catch(e=>{ advSay("Fejl: "+e.message); b.disabled=false; }); };
+};
+
+// ---------- Hændelser under spil (dm/log, kun DM) ----------
+// Bruges af /efter-session til at skrive journaludkast. Tracker, fund og scener noteres automatisk.
+let logQ=Promise.resolve();
+const readLog=async()=>{ const s=await getDoc(doc(db,"dm","log")); return (s.exists()&&s.data().entries)||[]; };
+function logChange(fn){ // én ændring ad gangen, så intet bliver overskrevet
+  const p=logQ.then(async()=>{ await setDoc(doc(db,"dm","log"),{entries:fn(await readLog())},{merge:true}); await drawLog(); });
+  logQ=p.catch(()=>{}); return p;
+}
+const logAdd=(t,auto)=>logChange(l=>[...l,{t,created:Date.now(),auto:!!auto}]);
+const logAuto=t=>{ logAdd(t,true).catch(e=>console.warn("Hændelse ikke noteret:",e.message)); };
+async function drawLog(){
+  const el=$("#bloglist"); if(!el) return;
+  const l=await readLog(), time=t=>new Date(t).toLocaleString("da-DK",{day:"numeric",month:"numeric",hour:"2-digit",minute:"2-digit"});
+  el.innerHTML=l.slice().reverse().map(x=>`<li class="${x.auto?"subtle":""}"><span><small>${time(x.created)}</small> ${esc(x.t)}</span><button class="mx2" data-ldrop="${x.created}" title="Slet">✕</button></li>`).join("")||`<li class="subtle">Intet noteret endnu.</li>`;
+}
+function drawLogPill(){
+  ["logpill","logov"].forEach(i=>{const e=document.getElementById(i); if(e) e.remove();});
+  if(!isDm()) return;
+  const p=document.createElement("button"); p.id="logpill"; p.className="b"; p.textContent="✎ Noter hændelse";
+  p.onclick=()=>{
+    if($("#logov")) return;
+    const o=document.createElement("div"); o.id="logov";
+    o.innerHTML=`<form class="f" id="logf"><label>Hvad skete der lige?</label><textarea id="logt" required maxlength="600"></textarea><div class="row"><button class="b" type="submit">Noter</button><button class="b red" type="button" id="logx">Luk</button></div><div class="err" id="logerr"></div></form>`;
+    document.body.appendChild(o); $("#logt").focus();
+    $("#logx").onclick=()=>o.remove();
+    $("#logt").onkeydown=e=>{ if(e.key==="Enter"&&!e.shiftKey){ e.preventDefault(); $("#logf").requestSubmit(); } if(e.key==="Escape") o.remove(); };
+    $("#logf").onsubmit=async ev=>{ ev.preventDefault(); const t=$("#logt").value.trim(); if(!t) return;
+      try{ await logAdd(t); o.remove(); }catch(e){ $("#logerr").textContent="Fejl: "+e.message; } };
+  };
+  document.body.appendChild(p);
+}
+
+// ---------- Spilbord: DM's ene skærm under spil ----------
+// dm/screen.adv og sceneId husker, hvor vi er. dm/plan skrives af /forbered-session.
+let party={}, bordPlan=null;
+function partyChanged(k,sd){
+  const before=party[k]; party[k]=sd; drawParty();
+  if(!sd || (before && before.hpcur===sd.hpcur && before.hpmax===sd.hpmax)) return;
+  trLoad().then(async()=>{
+    const c=T.cs.find(x=>x.char===k), hp=Number(party[k].hpcur)||0, mx=Number(party[k].hpmax)||0;
+    if(!c || (c.hp===hp && c.hpmax===mx)) return;
+    c.hp=hp; c.hpmax=mx; await trSave(); drawCombat(); if(view==="encounter" && $("#tr")) trDraw();
+  }).catch(e=>console.warn("Tracker ikke opdateret:",e.message));
+}
+function drawParty(){
+  const el=$("#bparty"); if(!el) return;
+  const typed={}; el.querySelectorAll("[data-pamt]").forEach(i=>typed[i.dataset.pamt]=i.value);
+  el.innerHTML=`<h3>Gruppen</h3>`+Object.keys(CHARS).map(k=>{
+    const d=party[k]; if(!d) return `<div class="bpc"><b>${esc(CHARS[k])}</b> <span class="subtle">intet sheet</span></div>`;
+    const hp=Number(d.hpcur)||0, mx=Number(d.hpmax)||0, pct=mx?Math.max(0,Math.min(1,hp/mx)):0;
+    const slots=lines(d.slots).map(l=>l.split("|").map(x=>x.trim())).filter(a=>Number(a[1])>0).map(a=>`${esc(a[0])}: ${Math.max(0,Number(a[1])-(Number(a[2])||0))}/${esc(a[1])}`).join(" · ");
+    return `<div class="bpc"><b>${esc(CHARS[k])}</b> <span style="float:right">${hp} / ${mx} HP</span><div class="hpbar"><i style="width:${pct*100}%;background:${hpColor(pct)}"></i></div>
+    <div class="subtle">AC ${esc(d.ac)} · Pass. Perc. ${passive(d,"perception","wis")}${slots?" · Slots "+slots:""}</div>
+    <div class="row"><input type="number" data-pamt="${k}" placeholder="±" value="${esc(typed[k]||"")}"><button class="b small red" data-phit="${k}">Skade</button><button class="b small" data-pheal="${k}">Helbred</button></div></div>`;
+  }).join("");
+}
+function drawCombat(){
+  const el=$("#bcombat"); if(!el||!T) return;
+  const amt=($("#bamt")||{}).value||"";
+  const o=trSort(T.cs), mons=T.cs.filter(c=>c.kind==="monster");
+  const open=`<button class="b small red" data-btr="open">Åbn trackeren</button>`;
+  if(!T.active){
+    if(!mons.length){ el.innerHTML=`<h3>Kamp</h3><p class="subtle">Ingen monstre klar. Brug "Send til Encounter" i en scene.</p>${open}`; return; }
+    const miss=Object.keys(CHARS).filter(k=>party[k]&&!T.cs.some(c=>c.char===k));
+    el.innerHTML=`<h3>Kamp klar</h3><p class="subtle">${esc(T.name||"")}: ${mons.length} ${mons.length===1?"monster":"monstre"}</p>
+    ${o.filter(c=>c.kind==="pc").map(c=>`<div class="bpc">${esc(c.name)} <label class="subtle" style="float:right">Initiativ <input type="number" data-binit="${c.id}" value="${c.init==null?"":c.init}"></label></div>`).join("")}
+    <div class="row" style="margin-top:8px">${miss.length?`<button class="b small" data-btr="heroes">Tilføj heltene</button>`:""}<button class="b small" data-btr="start">Start kamp</button>${open}</div>`;
+    return;
+  }
+  el.innerHTML=`<h3>Runde ${T.round}: ${esc(T.name||"Kamp")}</h3>
+  <div class="row"><button class="b small" data-btr="prev">Forrige</button><button class="b small" data-btr="next">Næste tur</button><input type="number" id="bamt" placeholder="±" value="${esc(amt)}"></div>
+  ${o.map(c=>`<div class="bpc ${c.id===T.turnId?"cur":""} ${trSkip(c)?"dead":""}">${c.id===T.turnId?"▶ ":""}${esc(c.name)}${c.hidden?" (skjult)":""} <span style="float:right">${esc(c.hp)}/${esc(c.hpmax)} <button class="b small red" data-bhit="${c.id}">−</button> <button class="b small" data-bheal="${c.id}">+</button></span>${(c.cond||[]).length?`<div>${c.cond.map(k=>`<span class="chip">${esc(k)}</span>`).join("")}</div>`:""}</div>`).join("")}
+  <div class="row" style="margin-top:8px"><button class="b small red" data-btr="end">Afslut kamp</button>${open}</div>`;
+}
+function bordScene(){
+  const el=$("#advroot"); if(!el) return;
+  const sc=advCur();
+  el.innerHTML=sc?advSceneHtml(sc):`<div class="box">Vælg et eventyr ovenfor.</div>`;
+  const sel=$("#bsc"); if(sel&&A){ sel.value=advScene; [...sel.options].forEach(o=>{const x=(A.scenes||[]).find(s=>s.id===o.value); if(x) o.textContent=((A.done||{})[x.id]?"✓ ":"")+x.title;}); }
+}
+VIEWS.bord=async()=>{
+  const [sn,pl,advs,hs]=await Promise.all([getDoc(doc(db,"dm","screen")),getDoc(doc(db,"dm","plan")),docs(collection(db,"adventures")),docs(collection(db,"handouts")),trLoad()]);
+  const pos=sn.exists()?sn.data():{}; bordPlan=pl.exists()?pl.data():null; advMsg="";
+  A=advs.find(a=>a.id===pos.adv)||null;
+  if(A){ const sc=A.scenes||[]; advScene=sc.some(x=>x.id===pos.sceneId)?pos.sceneId:(sc.find(x=>!(A.done||{})[x.id])||sc[0]||{}).id; } else advScene=null;
+  const groups=A?[...new Set((A.scenes||[]).map(s=>s.group||""))]:[];
+  const plan=bordPlan?`<details class="ref"><summary>Sessionsplan: ${esc(bordPlan.title||"")} <span class="subtle">${bordPlan.updated?new Date(bordPlan.updated).toLocaleDateString("da-DK",{day:"numeric",month:"long"}):""}</span></summary>
+    ${bordPlan.recap?`<div class="readbox">${esc(bordPlan.recap)}<div class="row" style="margin-top:6px"><button class="b small" data-brecap>Vis resumé for spillerne</button></div></div>`:""}${(bordPlan.sections||[]).map(x=>`<h4>${esc(x.h)}</h4>${advParas(x.t)}`).join("")}</details>`
+    :`<div class="box" style="margin-bottom:8px">Ingen sessionsplan endnu. Skriv /forbered-session til Claude før næste spilaften.</div>`;
+  return `<h2>Spilbord</h2><div id="bshow"></div><div class="err" id="amsg"></div>
+  <div class="bord"><div>${plan}
+    <div class="row" style="margin-bottom:8px"><select id="badv" style="width:auto"><option value="">Vælg eventyr ...</option>${advs.map(a=>`<option value="${esc(a.id)}" ${A&&A.id===a.id?"selected":""}>${esc(a.title)}</option>`).join("")}</select>
+    ${A?`<select id="bsc" style="width:auto;max-width:100%">${groups.map(g=>`<optgroup label="${esc(g)}">${(A.scenes||[]).filter(s=>(s.group||"")===g).map(s=>`<option value="${esc(s.id)}" ${s.id===advScene?"selected":""}>${(A.done||{})[s.id]?"✓ ":""}${esc(s.title)}</option>`).join("")}</optgroup>`).join("")}</select>
+    <button class="b small" data-bstep="-1">◀</button><button class="b small" data-bstep="1">▶</button><button class="b small" data-bnext>Overstået, næste</button>`:""}</div>
+    <div id="advroot"></div></div>
+  <aside class="bside"><div class="gc" id="bparty"></div><div class="gc" id="bcombat"></div>
+    <div class="gc"><h3>Terning</h3><div class="row"><input id="bdx" placeholder="d20" style="width:110px"><button class="b small" data-bd="n">Slå</button><button class="b small" data-bd="adv">Fordel</button><button class="b small" data-bd="dis">Ulempe</button></div><div class="dl" id="bdlog"></div></div>
+    <div class="gc"><h3>Hændelser</h3><form id="blf" class="row"><input id="blt" required maxlength="600" placeholder="Hvad skete der?" style="flex:1;width:auto"><button class="b small" type="submit">Noter</button></form><ul class="loglist" id="bloglist"></ul></div>
+    ${hs.length?`<details class="ref"><summary>Kort og handouts</summary>${hs.sort((a,b)=>(b.created||0)-(a.created||0)).map(h=>`<div class="bpc">${esc(h.title)} <button class="b small" style="float:right" data-bhs="${h.id}">Vis</button></div>`).join("")}</details>`:""}
+  </aside></div>`;
+};
+bind.bord=()=>{
+  const dice=()=>{ $("#bdlog").innerHTML=DLOG.slice(0,5).map(r=>`<div class="${r.nat===20?"crit":r.nat===1?"fumble":""}"><b>${r.total}</b> ${esc(r.text)}</div>`).join(""); };
+  const goto=id=>{ advScene=id; bordScene(); return setDoc(doc(db,"dm","screen"),{adv:A.id,sceneId:id},{merge:true}); };
+  const step=n=>{ const sc=A.scenes||[], i=sc.findIndex(s=>s.id===advScene)+n; if(sc[i]) return goto(sc[i].id); };
+  bordScene(); drawParty(); drawCombat(); drawLog().catch(e=>advSay("Fejl: "+e.message)); dice();
+  unsub=onSnapshot(doc(db,"live","show"),x=>{ const el=$("#bshow"); if(!el) return; const c=x.exists()&&x.data().active?x.data():null;
+    el.innerHTML=c?`<div class="box" style="margin-bottom:10px;padding:8px">Spillerne ser nu: <b>${esc(c.title)}</b> <button class="b small red" data-ahide>Skjul</button></div>`:""; },()=>{});
+  $("#badv").onchange=e=>advRun(async()=>{ await setDoc(doc(db,"dm","screen"),{adv:e.target.value,sceneId:""},{merge:true}); render(); });
+  const sel=$("#bsc"); if(sel) sel.onchange=()=>advRun(()=>goto(sel.value));
+  $("#blf").onsubmit=ev=>{ ev.preventDefault(); const t=$("#blt").value.trim(); if(t) advRun(async()=>{ await logAdd(t); $("#blt").value=""; }); };
+  $("#bdx").onkeydown=e=>{ if(e.key==="Enter") $('[data-bd="n"]').click(); };
+  const root=$("#main");
+  root.onclick=e=>{
+    if(view!=="bord") return;
+    const t=e.target.closest("button,input"); if(!t) return; const d=t.dataset;
+    if(d.bstep!==undefined) return advRun(()=>step(Number(d.bstep)));
+    if(d.bnext!==undefined) return advRun(async()=>{ await advDone(advScene,true); bordScene(); await step(1); });
+    if(d.brecap!==undefined) return advRun(async()=>{ await advShow("Sidst i eventyret","handout",bordPlan.recap,""); });
+    if(d.bhs!==undefined) return advRun(()=>showHandout(d.bhs));
+    if(d.ldrop!==undefined) return advRun(()=>logChange(l=>l.filter(x=>String(x.created)!==d.ldrop)));
+    if(d.bd!==undefined){ const x=$("#bdx").value.trim()||"d20", r=d.bd==="n"?rollExpr(x):rollAdv(x,d.bd); if(!r) return advSay("Skriv fx 2d6+3 eller d20."); DLOG.unshift({...r,label:x}); DLOG.length=Math.min(DLOG.length,15); return dice(); }
+    if(d.phit!==undefined||d.pheal!==undefined) return advRun(async()=>{
+      const k=d.phit!==undefined?d.phit:d.pheal, inp=$(`[data-pamt="${k}"]`), n=Math.abs(Number(inp.value)||0); if(!n) return;
+      const p=party[k], mx=Number(p.hpmax)||Infinity, hp=Math.max(0,Math.min(mx,(Number(p.hpcur)||0)+(d.phit!==undefined?-n:n)));
+      inp.value=""; await setDoc(doc(db,"characters",k),{sd:{hpcur:hp}},{merge:true}); });
+    if(d.bhit!==undefined||d.bheal!==undefined) return advRun(async()=>{
+      const c=T.cs.find(x=>x.id===(d.bhit!==undefined?d.bhit:d.bheal)), n=Math.abs(Number($("#bamt").value)||0); if(!c) return; if(!n) return advSay("Skriv først et tal i ±-feltet under Kamp.");
+      advSay(""); trHp(c,d.bhit!==undefined?-n:n); pcToSheet(c); $("#bamt").value=""; drawCombat(); await trSave(); });
+    if(d.btr!==undefined) return advRun(async()=>{
+      if(d.btr==="open"){ view="encounter"; return render(); }
+      if(d.btr==="heroes"){ for(const k of Object.keys(CHARS)) if(party[k]&&!T.cs.some(c=>c.char===k)) await trAddPc(k); }
+      else if(d.btr==="start") trStart(true);
+      else if(d.btr==="next") trStep(T,1);
+      else if(d.btr==="prev") trStep(T,-1);
+      else if(d.btr==="end") trEnd();
+      drawCombat(); await trSave(); });
+    advAct(t,bordScene);
+  };
+  root.onchange=e=>{
+    const t=e.target; if(view!=="bord"||t.dataset.binit===undefined) return;
+    const c=T.cs.find(x=>x.id===t.dataset.binit); if(c){ c.init=t.value===""?null:Number(t.value); advRun(trSave); }
+  };
 };
 
 // ---------- DM-oversigt over gruppen ----------
@@ -1024,6 +1218,7 @@ function watchBadges(){
   chars.forEach(c=>badgeUnsubs.push(onSnapshot(collection(db,"chats",c,"messages"),
     s=>{ chat[c]=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.created-b.created); drawChat(); drawBadges(); },
     e=>{ chatErr=e.message; drawChat(); })));
+  if(isDm()) Object.keys(CHARS).forEach(k=>badgeUnsubs.push(onSnapshot(doc(db,"characters",k),x=>partyChanged(k,x.exists()?x.data().sd||null:null),()=>{})));
   if(!isDm() && profile.character) badgeUnsubs.push(onSnapshot(doc(db,"characters",profile.character),
     s=>{ lvlPending=!!(s.exists()&&s.data().levelup); drawBadges(); },()=>{}));
 }

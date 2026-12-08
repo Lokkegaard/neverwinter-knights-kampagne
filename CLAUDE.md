@@ -23,7 +23,7 @@ Siden: https://lokkegaard.github.io/neverwinter-knights-kampagne/
 
 ## Datamodel (Firestore)
 - `users/{uid}`: `{role: pending|player|dm, character: ''|dorin|rosilys|saelos, email}`. Nye brugere oprettes selv som `pending`. DM tildeler rolle og karakter i DM-fanen. Karakter-nøglen `dorin` vises som "Dorrin".
-- `journal`: `{sort, title, status: Afsluttet|I gang|Planlagt, body: string[], published}`.
+- `journal`: `{sort, title, status: Afsluttet|I gang|Planlagt, body: string[], published, draft?, target?}`. `draft:true` får knappen Udgiv (med `target` føjes teksten til det indlæg). `threads` kan også have `draft`.
 - `threads`: `{text, published}` (åbne tråde).
 - `loot`: `{owner: dorin|rosilys|saelos|faelles|ufordelt|ikke-hentet|solgt, item, qty, source, note, hidden}`.
 - `notes`: `{author, about, body, visibility: private|shared|all, sharedWith[], created}`.
@@ -32,7 +32,8 @@ Siden: https://lokkegaard.github.io/neverwinter-knights-kampagne/
 - `chats/{char}/messages/{id}` (DM og den spiller): `{from: dm|player, body, created, read}`, fanen Beskeder.
 - `encounters/current` (kun DM): initiativtrackerens fulde tilstand. `live/current`: den filtrerede version spillerne ser (ingen skjulte væsener, ingen monster-HP-tal).
 - `adventures/{slug}` (kun DM): `{title, level, summary, source, scenes[{id, group, title, reads[{label,t}], dm, checks[{dc,t}], encounters[{name,tactics,monsters[{name,count,hp,ac,bonus,stat}]}], loot[{item,qty,note}], maps[]}], maps[{key,title,dm,th}], done{}, given{}}`. `adventureImgs/{slug}__{kortnøgle}` (kun DM): `{img}`.
-- `dm/screen` (kun DM): `{scene, npcs, husk}`, private noter på DM-skærmen.
+- `dm/screen` (kun DM): `{scene, npcs, husk}`, private noter på DM-skærmen, og `{adv, sceneId}`, hvor Spilbordet er nået til. `dm/plan`: `{updated, title, recap, sections:[{h,t}]}` (skrives af `/forbered-session`; `recap` kan vises for spillerne). `dm/log`: `{entries:[{t, created, auto}]}`, hændelser under spil til `/efter-session`.
+- Heltenes HP: sheetet (`sd.hpcur`) er sandheden. Trackeren og Spilbordet holder sig synkrone med det.
 - `handouts/{id}` (kun DM): `{title, kind: kort|handout, th, text, hasImg, created}`. `handoutImgs/{id}` (kun DM): `{img}` (JPEG data-URL under ca. 850 KB). `live/show`: `{active, hid, title, kind, text, img, updated}`, det spillerne ser lige nu som overlay.
 
 ## Deploy (semiautomatisk)
@@ -42,7 +43,7 @@ Siden: https://lokkegaard.github.io/neverwinter-knights-kampagne/
 Rollen læses via `get()` på `users/{uid}`. Spørgsmål mod databasen skal passe til reglerne (fx loot: `owner == myChar` eller `owner in ['faelles','ufordelt'] and hidden == false`). Ændr aldrig regler, så en spiller kan læse andres data. Test med en rigtig spillerkonto. Nye (pending) konti må intet se, da alle kan oprette en konto: brug `member()` i reglerne, ikke bare `hasProfile()` eller `signedIn()`. Kun DM må opdatere loot.
 
 ## Mål
-Siden bruges under sessioner. Bygget og i drift: "Vis for spillerne" (kort/handouts live), initiativtracker, DM-oversigt over gruppen, DM-skærm, Eventyr, private spillernoter, beskeder mellem DM og spiller og level up. Owlbear Rodeo bruges stadig til gitter, tåge og tokens. Billeder skal være under ca. 900 KB (gemmes som data-URL i Firestore). Firebase Storage kræver betalt plan, så undgå det.
+Siden bruges under sessioner. Bygget og i drift: "Vis for spillerne" (kort/handouts live), initiativtracker, DM-oversigt over gruppen, DM-skærm, Spilbord, Eventyr, private spillernoter, beskeder mellem DM og spiller og level up. Owlbear Rodeo bruges stadig til gitter, tåge og tokens. Billeder skal være under ca. 900 KB (gemmes som data-URL i Firestore). Firebase Storage kræver betalt plan, så undgå det.
 
 ### Eventyr: fra PDF til spilbart
 Henrik uploader et færdigt eventyr (PDF og kort, fx "The Road to Swordfall") til Claude, som gør det spilbart på siden:
