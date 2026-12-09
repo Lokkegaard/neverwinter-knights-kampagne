@@ -337,7 +337,7 @@ const auth = getAuth(app), db = getFirestore(app);
 
 const CHARS = {dorin:"Dorrin", rosilys:"Rosilys Morningdew", saelos:"Saelos"};
 // Portrætter ligger i img/. En helt uden billede får sit forbogstav i rammen.
-const PORTRAETTER = {dorin:"img/dorrin.jpg"};
+const PORTRAETTER = {dorin:"img/dorrin.jpg",rosilys:"img/rosilys.jpg"};
 const portraet = (k,str="") => `<span class="portraet ${str}">${PORTRAETTER[k]?`<img src="${PORTRAETTER[k]}" alt="">`:`<span class="intet">${(CHARS[k]||"?")[0]}</span>`}</span>`;
 const OWNERS = {faelles:"Fælles", ufordelt:"Ufordelt", "ikke-hentet":"Ikke hentet", solgt:"Solgt"};
 const SHARED = ["faelles","ufordelt"];
