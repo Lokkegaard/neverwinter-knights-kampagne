@@ -41,9 +41,9 @@
   main>*{position:relative;z-index:1}
   .seal{display:block;width:120px;height:auto;margin:6px auto 0;filter:drop-shadow(0 3px 4px rgba(60,20,10,.35))}
   nav{display:flex;flex-wrap:wrap;gap:5px;padding:0 6px}
-  nav button{flex:1 1 90px;min-width:90px;padding:12px 6px;font-size:1rem;color:#ead7b0;text-shadow:0 1px 2px #000;cursor:pointer;position:relative;background:linear-gradient(rgba(255,205,135,.2),rgba(0,0,0,.18)),url(img/laeder.jpg) 0 0/300px;border:1px solid #120a04;border-bottom:none;border-radius:8px 8px 0 0;box-shadow:inset 0 1px 0 rgba(255,220,160,.3),inset 0 0 0 3px rgba(168,121,31,.28)}
-  nav button:hover{background:linear-gradient(rgba(255,205,135,.34),rgba(255,180,90,.1)),url(img/laeder.jpg) 0 0/300px}
-  nav button.on{background:url(img/pergament.jpg);color:var(--mar-d);text-shadow:none;box-shadow:inset 0 3px 0 var(--mar)}
+  nav button{flex:1 1 90px;min-width:90px;box-sizing:border-box;padding:3px 4px 4px;font-size:1rem;color:#ead7b0;text-shadow:0 1px 2px #000;cursor:pointer;position:relative;background:none;border:15px solid transparent;border-bottom-width:12px;border-image:url(img/fane.webp) 52 fill/15px 15px 12px stretch;border-radius:0;margin-bottom:-2px;filter:drop-shadow(0 -1px 2px rgba(0,0,0,.4))}
+  nav button:hover{filter:brightness(1.2) drop-shadow(0 -1px 2px rgba(0,0,0,.4))}
+  nav button.on{border-image:url(img/fane-aktiv.webp) 52 fill/15px 15px 12px stretch;color:var(--mar-d);text-shadow:none;filter:none;margin-bottom:-4px;padding-bottom:6px}
   main{background:radial-gradient(ellipse at 50% 50%,transparent 62%,rgba(139,90,32,.34) 100%),linear-gradient(90deg,rgba(120,72,22,.28),transparent 26px,transparent calc(100% - 26px),rgba(120,72,22,.28)),linear-gradient(rgba(120,72,22,.26),transparent 22px,transparent calc(100% - 22px),rgba(120,72,22,.26)),url(img/pergament.jpg) 0 0/760px;padding:30px 28px 40px}
   h2{color:var(--mar-d);border-bottom:2px solid var(--gold-l);padding-bottom:6px;margin-top:0}
   h3{color:var(--mar-d)}
@@ -73,9 +73,9 @@
   input[type=checkbox]{width:auto}
   textarea{min-height:80px}
   .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
-  button.b{background:radial-gradient(circle at 35% 28%,#c4524a,#8a2a26 55%,#651c1a);color:#f7e8c8;text-shadow:0 1px 1px rgba(0,0,0,.5);border:1px solid #4a1210;padding:6px 16px;border-radius:18px;cursor:pointer;font-size:.95rem;box-shadow:0 2px 3px rgba(40,10,5,.4),inset 0 1px 0 rgba(255,255,255,.25)}
-  button.b:hover{filter:brightness(1.15)} button.b:active{transform:translateY(1px);box-shadow:none} button.b.red{background:radial-gradient(circle at 35% 28%,#5a4a40,#352820 60%,#211812);border-color:#120c08}
-  button.b.small{padding:2px 8px;font-size:.85rem}
+  button.b{background:none;color:#f7e8c8;text-shadow:0 1px 1px rgba(0,0,0,.6);border:10px solid transparent;border-image:url(img/knap.webp) 44 fill/10px stretch;padding:2px 10px;border-radius:0;cursor:pointer;font-size:.95rem;filter:drop-shadow(0 2px 2px rgba(40,10,5,.45))}
+  button.b:hover{filter:brightness(1.15) drop-shadow(0 2px 2px rgba(40,10,5,.45))} button.b:active{transform:translateY(1px);filter:none} button.b.red{border-image-source:url(img/knap-moerk.webp)}
+  button.b.small{border-width:8px;border-image-width:8px;padding:0 6px;font-size:.85rem}
   .trw{overflow-x:auto} .trw table td,.trw table th{white-space:nowrap}
   .trw input,.trw select{width:auto} .trw input[type=number]{width:62px} .trw input.nm{width:150px}
   tr.cur{background:#f3dd9c;box-shadow:inset 4px 0 0 var(--mar)} tr.dead td{opacity:.5} tr.dead td.nmc{text-decoration:line-through}
@@ -207,7 +207,7 @@
   @media(max-width:600px){
     body{padding:8px 6px 30px}
     main{padding:18px 12px 30px} main::before,main::after{width:80px;height:80px}
-    nav button{min-width:0;flex:1 1 30%;padding:9px 4px;font-size:.92rem}
+    nav button{min-width:0;flex:1 1 30%;padding:2px 2px 3px;font-size:.92rem}
     h2{font-size:1.6rem}
     .msg{max-width:94%}
     .entry{padding:12px 14px}
@@ -216,8 +216,8 @@
   /* ---------- Faner, undersider og foldede formularer ---------- */
   #sub{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding:12px 12px 0}
   #sub:empty{display:none}
-  #sub button{background:var(--card);border:1px solid #a9854f;border-radius:18px;padding:4px 16px;color:var(--ink);cursor:pointer;font-size:.98rem}
-  #sub button.on{background:var(--mar-d);border-color:var(--mar-d);color:#fbeecb}
+  #sub button{background:none;border:10px solid transparent;border-image:url(img/knap-pergament.webp) 44 fill/10px stretch;border-radius:0;padding:1px 10px;color:var(--ink);cursor:pointer;font-size:.98rem;filter:drop-shadow(0 2px 2px rgba(50,25,5,.35))}
+  #sub button.on{border-image-source:url(img/knap.webp);color:#fbeecb;text-shadow:0 1px 1px rgba(0,0,0,.6)}
   details.add{margin:10px 0}
   details.add>summary{display:inline-block;list-style:none;cursor:pointer;font-family:inherit;font-size:.95rem;padding:4px 16px;border-radius:18px;border:1px solid #4a1210;background:radial-gradient(circle at 35% 28%,#c4524a,#8a2a26 55%,#651c1a);color:#f7e8c8;text-shadow:0 1px 1px rgba(0,0,0,.5)}
   details.add>summary::-webkit-details-marker{display:none}
@@ -229,7 +229,7 @@
     body.in .banner{background-position:center}
     .tw td,.tw th{padding:5px 4px;font-size:.8rem;letter-spacing:0;overflow-wrap:anywhere}
     .tw th{overflow-wrap:normal}
-    .tw button.b.small{padding:1px 7px;font-size:.75rem}
+    .tw button.b.small{padding:0 5px;font-size:.75rem}
   }
   /* Character sheet */
   .cs .top{display:flex;align-items:center;gap:22px;margin:0 0 20px}
