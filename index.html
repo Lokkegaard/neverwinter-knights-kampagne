@@ -330,7 +330,7 @@ const CHARS = {dorin:"Dorrin", rosilys:"Rosilys Morningdew", saelos:"Saelos"};
 // Portrætter ligger i img/. En helt uden billede får sit forbogstav i rammen.
 const PORTRAETTER = {dorin:"img/dorrin.jpg",rosilys:"img/rosilys.jpg"};
 const portraet = (k,str="") => `<span class="portraet ${str}">${PORTRAETTER[k]?`<img src="${PORTRAETTER[k]}" alt="">`:`<span class="intet">${(CHARS[k]||"?")[0]}</span>`}</span>`;
-const OWNERS = {faelles:"Fælles", ufordelt:"Ufordelt", "ikke-hentet":"Ikke hentet", solgt:"Solgt"};
+const OWNERS = {faelles:"Fælles", ufordelt:"Ufordelt", "ikke-hentet":"Skjult / ikke hentet", solgt:"Solgt"};
 const SHARED = ["faelles","ufordelt"];
 
 let user=null, profile=null, view="historie", asChar=null;
@@ -599,14 +599,14 @@ const LOOTORDER=["dorin","rosilys","saelos","faelles","ufordelt","ikke-hentet","
 let lootFilter="alle";
 function lootTable(rows,canDel){
   if(!rows.length) return `<div class="box">Intet her endnu.</div>`;
-  return `<div class="tw"><table><tr><th>Genstand</th><th>Antal</th><th>Fra</th><th>Note</th>${isDm()?"<th>Ejer</th>":""}<th></th></tr>${rows.map(r=>`<tr class="${r.owner==="ikke-hentet"?"out":""}"><td>${esc(r.item)}${r.hidden?" (skjult)":""}</td><td>${esc(r.qty)}</td><td>${esc(r.source)}</td><td>${esc(r.note)}</td>${isDm()?`<td><select data-lo="${r.id}" style="width:auto">${LOOTORDER.map(o=>`<option value="${o}" ${o===r.owner?"selected":""}>${CHARS[o]||OWNERS[o]}</option>`).join("")}</select></td>`:""}<td>${canDel?`<button class="b small red" data-ldel="${r.id}">Slet</button>`:""}</td></tr>`).join("")}</table></div>`;
+  return `<div class="tw"><table><tr><th>Genstand</th><th>Antal</th><th>Fra</th><th>Note</th>${isDm()?"<th>Ejer</th>":""}<th></th></tr>${rows.map(r=>`<tr class="${r.owner==="ikke-hentet"?"out":""}"><td>${esc(r.item)}</td><td>${esc(r.qty)}</td><td>${esc(r.source)}</td><td>${esc(r.note)}</td>${isDm()?`<td><select data-lo="${r.id}" style="width:auto">${LOOTORDER.map(o=>`<option value="${o}" ${o===r.owner?"selected":""}>${CHARS[o]||OWNERS[o]}</option>`).join("")}</select></td>`:""}<td>${canDel?`<button class="b small red" data-ldel="${r.id}">Slet</button>`:""}</td></tr>`).join("")}</table></div>`;
 }
 VIEWS.skatte=async()=>{
   const me=isDm()?"":profile.character||"";
   // Spillernes opslag skal passe til sikkerhedsreglerne
   const all=isDm()?await docs(collection(db,"loot")):(await Promise.all([
     me?docs(query(collection(db,"loot"),where("owner","==",me))):[],
-    docs(query(collection(db,"loot"),where("owner","in",SHARED),where("hidden","==",false)))])).flat();
+    docs(query(collection(db,"loot"),where("owner","in",SHARED)))])).flat();
   const order=isDm()?LOOTORDER:[me,...SHARED].filter(Boolean);
   if(lootFilter!=="alle"&&!order.includes(lootFilter)) lootFilter="alle";
   const name=o=>o===me?"Mine":CHARS[o]||OWNERS[o];
@@ -616,14 +616,14 @@ VIEWS.skatte=async()=>{
   const owners=isDm()?LOOTORDER:[me,"faelles"].filter(Boolean), def=owners.includes(lootFilter)?lootFilter:"faelles";
   return `<h2>Skatte</h2><div class="row" style="justify-content:center">${chips}</div>
     ${show.map(o=>`<h3>${esc(name(o))}</h3>${lootTable(of(o),isDm()||o===me||o==="faelles")}`).join("")||`<div class="box">Intet loot endnu.</div>`}
-    ${fold("+ Tilføj genstand",`<form class="f" id="lf2"><label>Genstand</label><input id="li" required><div class="row"><div><label>Antal</label><input id="lq" value="1"></div><div><label>Fra</label><input id="ls"></div><div><label>Til</label><select id="lw">${owners.map(o=>`<option value="${o}" ${o===def?"selected":""}>${o===me?"Mig":esc(CHARS[o]||OWNERS[o])}</option>`).join("")}</select></div></div><label>Note</label><input id="ln">${isDm()?`<label><input type="checkbox" id="lh"> Skjult for spillere</label>`:""}<div class="row"><button class="b" type="submit">Tilføj</button></div></form>`)}`;
+    ${fold("+ Tilføj genstand",`<form class="f" id="lf2"><label>Genstand</label><input id="li" required><div class="row"><div><label>Antal</label><input id="lq" value="1"></div><div><label>Fra</label><input id="ls"></div><div><label>Til</label><select id="lw">${owners.map(o=>`<option value="${o}" ${o===def?"selected":""}>${o===me?"Mig":esc(CHARS[o]||OWNERS[o])}</option>`).join("")}</select></div></div><label>Note</label><input id="ln"><div class="row"><button class="b" type="submit">Tilføj</button></div></form>`)}`;
 };
 bind.skatte=()=>{
   document.querySelectorAll("[data-lf]").forEach(b=>b.onclick=()=>{lootFilter=b.dataset.lf;render();});
   document.querySelectorAll("[data-ldel]").forEach(b=>b.onclick=async()=>{ if(confirm("Slette?")){await deleteDoc(doc(db,"loot",b.dataset.ldel));render();} });
   document.querySelectorAll("[data-lo]").forEach(s=>s.onchange=async()=>{await updateDoc(doc(db,"loot",s.dataset.lo),{owner:s.value});render();});
   const f=$("#lf2"); if(f) f.onsubmit=async e=>{e.preventDefault();
-    await addDoc(collection(db,"loot"),{owner:$("#lw").value,item:$("#li").value,qty:$("#lq").value,source:$("#ls").value,note:$("#ln").value,hidden:isDm()&&$("#lh")?$("#lh").checked:false});render();};
+    await addDoc(collection(db,"loot"),{owner:$("#lw").value,item:$("#li").value,qty:$("#lq").value,source:$("#ls").value,note:$("#ln").value});render();};
 };
 
 // ---------- Noter: private (diaries) og delte (notes) på samme side ----------
@@ -1025,7 +1025,7 @@ function advAct(t,redraw){
   if(d.aview!==undefined) return advRun(async()=>{ const img=await advMapImg(d.aview), o=document.createElement("div"); o.id="dmov"; o.innerHTML=`<img src="${esc(img)}" alt="">`; o.onclick=()=>o.remove(); document.body.appendChild(o); });
   if(d.aenc!==undefined) return advRun(async()=>{ const en=scene().encounters[Number(d.aenc)]; const n=await advSend(en); advSay(`${n} væsener lagt i trackeren (spillerne ser intet, før du starter kampen).`); drawCombat(); });
   if(d.aloot!==undefined) return advRun(async()=>{ const i=Number(d.aloot), sc=scene(), l=sc.loot[i];
-    await addDoc(collection(db,"loot"),{owner:"ufordelt",item:l.item,qty:String(l.qty||1),source:A.title,note:l.note||"",hidden:false});
+    await addDoc(collection(db,"loot"),{owner:"ufordelt",item:l.item,qty:String(l.qty||1),source:A.title,note:l.note||""});
     A.given={...(A.given||{}),[sc.id+":"+i]:true}; await setDoc(doc(db,"adventures",A.id),{given:A.given},{merge:true}); logAuto(`Fund givet til gruppen: ${l.item} (${l.qty||1})`); advSay("Tilføjet som ufordelt loot: "+l.item); redraw(); });
   if(t.matches("[data-adone]")) return advRun(async()=>{ await advDone(advScene,t.checked); redraw(); });
 }

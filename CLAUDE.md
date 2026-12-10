@@ -33,7 +33,7 @@ Siden: https://lokkegaard.github.io/neverwinter-knights-kampagne/
 - `users/{uid}`: `{role: pending|player|dm, character: ''|dorin|rosilys|saelos, email}`. Nye brugere oprettes selv som `pending`. DM tildeler rolle og karakter under Gruppen, Spillere. Karakter-nøglen `dorin` vises som "Dorrin".
 - `journal`: `{sort, title, status: Afsluttet|I gang|Planlagt, body: string[], published, draft?, target?}`. `draft:true` får knappen Udgiv (med `target` føjes teksten til det indlæg). `threads` kan også have `draft`.
 - `threads`: `{text, published}` (åbne tråde).
-- `loot`: `{owner: dorin|rosilys|saelos|faelles|ufordelt|ikke-hentet|solgt, item, qty, source, note, hidden}`.
+- `loot`: `{owner: dorin|rosilys|saelos|faelles|ufordelt|ikke-hentet|solgt, item, qty, source, note}`. Skjulte genstande ligger hos `ikke-hentet` (vises som "Skjult / ikke hentet"). Det gamle felt `hidden` bruges ikke mere, og reglerne afviser `hidden:true`.
 - `notes`: `{author, about, body, visibility: private|shared|all, sharedWith[], created}`.
 - `characters/{char}`: `{bio, sd: {...sheet-data...}, qs: [{t, a}]}`. `sd` er det levende character sheet (stats, saves, skills, angreb, udstyr, spells, slots, HP). `qs` er spørgsmål fra DM, som spilleren får ved login. `levelup: true` sættes af DM i Gruppen og giver spilleren level up-guiden på sheetet (D&D 5e 2014, ikke multiclass).
 - `diaries/{uid}/entries/{id}` (kun ejeren, heller ikke DM): `{title, about, body, created}`, noter markeret "Kun mig" i fanen Noter.
@@ -49,7 +49,7 @@ Siden: https://lokkegaard.github.io/neverwinter-knights-kampagne/
 `/deploy` eller `./deploy.sh "besked"` committer, deployer regler kun hvis `firestore.rules` er ændret, og pusher til `main`. Henrik har sagt ja til automatisk deploy: når en opgave er færdig og testet, så kør `/deploy` uden at spørge, og rapportér bagefter. Stop og spørg i stedet, hvis tests fejler, hvis `./deploy.sh` fejler, eller hvis en regelændring kunne give en spiller adgang til andres data.
 
 ## Sikkerhedsregler (se firestore.rules)
-Rollen læses via `get()` på `users/{uid}`. Spørgsmål mod databasen skal passe til reglerne (fx loot: `owner == myChar` eller `owner in ['faelles','ufordelt'] and hidden == false`). Ændr aldrig regler, så en spiller kan læse andres data. Test med en rigtig spillerkonto. Nye (pending) konti må intet se, da alle kan oprette en konto: brug `member()` i reglerne, ikke bare `hasProfile()` eller `signedIn()`. Kun DM må opdatere loot.
+Rollen læses via `get()` på `users/{uid}`. Spørgsmål mod databasen skal passe til reglerne (fx loot: `owner == myChar` eller `owner in ['faelles','ufordelt']`). Ændr aldrig regler, så en spiller kan læse andres data. Test med en rigtig spillerkonto. Nye (pending) konti må intet se, da alle kan oprette en konto: brug `member()` i reglerne, ikke bare `hasProfile()` eller `signedIn()`. Kun DM må opdatere loot.
 
 ## Mål
 Siden bruges under sessioner. Bygget og i drift: "Vis for spillerne" (kort/handouts live), initiativtracker, DM-oversigt over gruppen, Spilbord, Historiekort, Eventyr, private spillernoter, beskeder mellem DM og spiller og level up. Owlbear Rodeo bruges stadig til gitter, tåge og tokens. Billeder skal være under ca. 900 KB (gemmes som data-URL i Firestore). Firebase Storage kræver betalt plan, så undgå det.

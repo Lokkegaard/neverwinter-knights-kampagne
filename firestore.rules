@@ -68,9 +68,12 @@ service cloud.firestore {
       allow delete: if isDm();
     }
     match /loot/{id} {
-      allow read: if isDm() || (member() && resource.data.owner == myChar()) || (member() && resource.data.owner in ['faelles','ufordelt'] && resource.data.hidden == false);
-      allow create: if isDm() || (member() && (request.resource.data.owner == myChar() || request.resource.data.owner == 'faelles') && request.resource.data.hidden == false);
-      allow update: if isDm();
+      // Skjulte genstande ligger hos ejeren 'ikke-hentet' (eller 'solgt'): dem ser kun DM.
+      // Det gamle felt hidden bruges ikke mere, og kan ikke sættes til true (så en gammel fane ikke kan afsløre noget).
+      function noHidden() { return request.resource.data.get('hidden', false) == false; }
+      allow read: if isDm() || (member() && resource.data.owner == myChar()) || (member() && resource.data.owner in ['faelles','ufordelt']);
+      allow create: if (isDm() && noHidden()) || (member() && (request.resource.data.owner == myChar() || request.resource.data.owner == 'faelles') && noHidden());
+      allow update: if isDm() && noHidden();
       allow delete: if isDm() || (member() && (resource.data.owner == myChar() || resource.data.owner == 'faelles'));
     }
     match /notes/{id} {
