@@ -15,7 +15,7 @@ Siden: https://lokkegaard.github.io/neverwinter-knights-kampagne/
 - Portrætter: læg et kvadratisk billede i `img/` og tilføj det i `PORTRAETTER` i `index.html`. Helte uden billede får forbogstavet i rammen. Indtil videre Dorrin (visir lukket, udseendet er ikke beskrevet) og Rosilys (beskåret fra hendes sheet-app).
 
 ## Menu (hold den enkel)
-- DM: Spilbord (Bordet, Kamp, Vis for spillerne), Eventyr (Historiekort, Scener), Historien, Gruppen (Overblik, Sheets, Spillere), Skatte, Noter, Beskeder.
+- DM: Spilbord (Bordet, Kamp; her kører scener, vises kort og handouts for spillerne, og advarsler står øverst), Eventyr (Historiekort, Bibliotek: import og valg af eventyr), Historien, Gruppen (Sheets med level up og sammenligning, Spillere med én adgangs-dropdown pr. konto), Skatte, Noter, Beskeder.
 - Spillere: Historien, Min helt, Skatte, Noter, Beskeder, Kamp.
 - Nye funktioner lægges ind i en eksisterende side, ikke i en ny fane. Formularer foldes bag en "+"-knap (`fold()`).
 - Noter: "Kun mig" gemmes i `diaries`, alt andet i `notes`. Flyttes en note fra "Kun mig" til delt, skal spilleren bekræfte.
@@ -57,7 +57,7 @@ Siden bruges under sessioner. Bygget og i drift: "Vis for spillerne" (kort/hando
 ### Eventyr: fra PDF til spilbart
 Henrik uploader et færdigt eventyr (PDF og kort, fx "The Road to Swordfall") til Claude, som gør det spilbart på siden:
 1. Henrik kører `/importer-eventyr <mappe>`. Claude læser PDF'en og kortene og skriver `eventyr/<slug>/eventyr.json` (dansk tekst, scener, oplæsning, checks, encounters med HP/AC, fund) og kopierer kortene dertil. Skemaet står i `.claude/commands/importer-eventyr.md`.
-2. Henrik vælger JSON og kortfilerne på én gang under Eventyr, Scener, Importér eventyr. Kortene komprimeres i browseren.
+2. Henrik vælger JSON og kortfilerne på én gang under Eventyr, Bibliotek, Importér eventyr. Kortene komprimeres i browseren.
 3. Under spil: oplæsning og kort kan vises for spillerne, encounters sendes til trackeren, fund gives til gruppen, og scener kan afkrydses.
 `eventyr/` ligger i `.gitignore`, fordi eventyr og kort er andres ophavsretsbeskyttede værker og repoet er offentligt. Læg dem aldrig i repoet.
 

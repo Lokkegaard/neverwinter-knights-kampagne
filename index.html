@@ -110,12 +110,6 @@
   .dl b{display:inline-block;min-width:44px;font-size:1.2rem;color:var(--mar-d)} .dl .crit b{color:var(--green)} .dl .fumble b{color:#a00}
   .snotes{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
   .snotes textarea{min-height:150px}
-  .advl{display:grid;grid-template-columns:230px 1fr;gap:16px;align-items:start}
-  @media (max-width:760px){.advl{grid-template-columns:1fr}}
-  .scl{background:#fffaf0;border:1px solid var(--bd);border-radius:4px;padding:8px}
-  .scl h4{margin:10px 0 4px;color:var(--mar-d);font-size:.8rem;text-transform:uppercase;border-bottom:1px solid var(--gold-l)} .scl h4:first-child{margin-top:0}
-  .scl button{display:block;width:100%;text-align:left;background:none;border:none;border-radius:3px;padding:4px 6px;cursor:pointer;font-size:.95rem;color:var(--ink)}
-  .scl button:hover{background:var(--parch-d)} .scl button.on{background:var(--gold-l);font-weight:bold} .scl button.dn{color:var(--soft);text-decoration:line-through}
   .readbox{background:#fffaf0;border-left:5px solid var(--mar);border-radius:3px;padding:10px 14px;margin:10px 0;font-style:italic;line-height:1.5;white-space:pre-wrap}
   #dmov{position:fixed;inset:0;background:rgba(20,12,6,.88);z-index:70;display:flex;align-items:center;justify-content:center;padding:14px;overflow:auto;cursor:zoom-out}
   #dmov img{max-width:100%;max-height:100%}
@@ -126,7 +120,7 @@
   ::selection{background:#d9b25f;color:#2b2016}
   html{scrollbar-color:#8a6434 #24170c}
   input,select,textarea{accent-color:var(--mar)}
-  .entry,.hc,.gc,.scl,details.ref,form.f,table,.box,.readbox{background:var(--card)}
+  .entry,.hc,.gc,details.ref,form.f,table,.box,.readbox{background:var(--card)}
   .entry,.gc,.hc,form.f{border:1px solid #a9854f;border-radius:3px;box-shadow:0 3px 8px rgba(70,40,12,.28),inset 0 0 34px rgba(150,100,40,.17)}
   form.f{outline:1px dashed rgba(122,86,40,.55);outline-offset:-6px}
   form.f{padding:18px}
@@ -383,10 +377,10 @@ function start(){
   }
   if(isDm() && !asChar) asChar="dorin";
   TABS=(isDm()?[
-    ["bord","Spilbord",[["bord","Bordet"],["encounter","Kamp"],["vis","Vis for spillerne"]]],
-    ["eventyr","Eventyr",[["kort","Historiekort"],["eventyr","Scener"]]],
+    ["bord","Spilbord",[["bord","Bordet"],["encounter","Kamp"]]],
+    ["eventyr","Eventyr",[["kort","Historiekort"],["eventyr","Bibliotek"]]],
     ["historie","Historien"],
-    ["gruppe","Gruppen",[["gruppe","Overblik"],["helt","Sheets"],["admin","Spillere"]]],
+    ["gruppe","Gruppen",[["helt","Sheets"],["admin","Spillere"]]],
     ["skatte","Skatte"],["noter","Noter"],["beskeder","Beskeder"]
   ]:[["historie","Historien"],["helt","Min helt"],["skatte","Skatte"],["noter","Noter"],["beskeder","Beskeder"],["kamp","Kamp"]])
     .map(([id,label,views])=>({id,label,views:views||[[id,label]]}));
@@ -578,13 +572,15 @@ VIEWS.helt=async()=>{
   const dmq=isDm()?`<details class="ref"><summary>Spørgsmål til spilleren${open?` (${open} ubesvaret)`:""}</summary><p class="subtle">Spilleren bliver spurgt ved næste login, indtil spørgsmålet er besvaret.</p><ul class="qlist">${qs.map((q,i)=>`<li><span>${esc(q.t)}<br><b>${q.a?esc(q.a):"(ubesvaret)"}</b></span><button class="b small red" data-qdel="${i}">Slet</button></li>`).join("")||"<li>Ingen spørgsmål</li>"}</ul><form class="f" id="qf"><input id="qt" placeholder="Nyt spørgsmål" required><div class="row"><button class="b" type="submit">Stil spørgsmål</button></div></form></details>`:"";
   if(!d) return head+`<div class="box" style="margin-bottom:12px">Intet character sheet endnu.<br><button class="b" id="sedit">Opret sheet</button></div>`+bio+dmq;
   const lv=sd.levelup?`<div class="lvlbox"><b>${isDm()?"Level up venter på spilleren":"Din DM har givet dig et level up!"}</b><button class="b" id="lvlgo">Stig i level</button></div>`:"";
-  return head+lv+sheetView(d)+`<div class="row" style="margin:10px 0"><button class="b" id="sedit">Ret sheet</button></div>`+bio+dmq;
+  const glv=isDm()?`<button class="b ${sd.levelup?"red":""}" id="glvl" data-on="${sd.levelup?"":"1"}">${sd.levelup?"Træk level up tilbage":"Giv level up"}</button>`:"";
+  return head+lv+sheetView(d)+`<div class="row" style="margin:10px 0"><button class="b" id="sedit">Ret sheet</button>${glv}</div>`+bio+dmq+(isDm()?await cmpHtml():"");
 };
 bind.helt=()=>{
   bindPicker();
   const ref=()=>doc(db,"characters",myChar());
   const load=async()=>(await getDoc(ref())).data().sd;
   const e=$("#sedit"); if(e) e.onclick=()=>{sheetEdit=true;render();};
+  const gl=$("#glvl"); if(gl) gl.onclick=async()=>{ await setDoc(ref(),{levelup:!!gl.dataset.on},{merge:true}); render(); };
   bindLvl();
   const bf=$("#bf"); if(bf) bf.onsubmit=async ev=>{ev.preventDefault(); await setDoc(ref(),{bio:$("#bt").value},{merge:true}); render();};
   const qs=async()=>{const s=await getDoc(ref()); return (s.exists()&&s.data().qs)||[];};
@@ -698,15 +694,18 @@ bind.noter=()=>{
 // ---------- Spillere (DM) ----------
 VIEWS.admin=async()=>{
   const us=await docs(collection(db,"users"));
-  const jr=(await docs(collection(db,"journal"))).length;
-  return `<h2>Spillere</h2><div class="tw"><table><tr><th>E-mail</th><th>Rolle</th><th>Karakter</th><th></th></tr>${us.map(u=>`<tr><td>${esc(u.email)}</td><td><select data-r="${u.id}">${["pending","player","dm"].map(r=>`<option ${r===u.role?"selected":""}>${r}</option>`).join("")}</select></td><td><select data-c="${u.id}"><option value="">-</option>${Object.keys(CHARS).map(k=>`<option value="${k}" ${k===u.character?"selected":""}>${CHARS[k]}</option>`).join("")}</select></td><td><button class="b small" data-usave="${u.id}">Gem</button></td></tr>`).join("")}</table></div>
-  <p class="subtle">Nye konti står som "pending", til du giver dem rolle "player" og en karakter.</p>
-  ${jr?"":`<h3>Startdata</h3><button class="b" id="seed">Importér journal, loot og tråde fra gammel logbog</button>`}`;
+  const cur=u=>u.role==="dm"?"dm":u.role==="player"?(CHARS[u.character]?u.character:"player"):"pending";
+  const opts=u=>{ const c=cur(u); return [["pending","Ingen adgang"],...Object.keys(CHARS).map(k=>[k,CHARS[k]]),["dm","DM"],...(c==="player"?[["player","Spiller uden helt"]]:[])]
+    .map(([v,l])=>`<option value="${v}" ${v===c?"selected":""}>${esc(l)}</option>`).join(""); };
+  return `<h2>Spillere</h2><div class="tw"><table><tr><th>E-mail</th><th>Adgang</th><th></th></tr>${us.map(u=>`<tr><td>${esc(u.email)}</td><td><select data-u="${u.id}" ${user&&u.id===user.uid?"disabled":""}>${opts(u)}</select></td><td class="subtle" data-ust="${u.id}">${user&&u.id===user.uid?"Dig":""}</td></tr>`).join("")}</table></div>
+  <p class="subtle">Nye konti står som "Ingen adgang", til du vælger en helt eller DM. Valget gemmes med det samme.</p>`;
 };
 bind.admin=()=>{
-  document.querySelectorAll("[data-usave]").forEach(b=>b.onclick=async()=>{const id=b.dataset.usave;
-    await updateDoc(doc(db,"users",id),{role:document.querySelector(`[data-r="${id}"]`).value,character:document.querySelector(`[data-c="${id}"]`).value});b.textContent="Gemt";});
-  const s=$("#seed"); if(s) s.onclick=async()=>{ s.disabled=true; await seed(); render(); };
+  document.querySelectorAll("[data-u]").forEach(sel=>sel.onchange=async()=>{
+    const v=sel.value, st=document.querySelector(`[data-ust="${sel.dataset.u}"]`);
+    try{ await updateDoc(doc(db,"users",sel.dataset.u),{role:v==="pending"?"pending":v==="dm"?"dm":"player",character:CHARS[v]?v:""}); st.textContent="Gemt"; }
+    catch(e){ st.textContent="Fejl: "+e.message; }
+  });
 };
 
 // ---------- Initiativtracker ----------
@@ -966,7 +965,7 @@ const notesHtml=notes=>`<details class="ref"><summary>Mine noter</summary><div c
 // adventures/{slug}: titel, scener (oplæsning, DM-tekst, checks, encounters, fund), kort (thumbnails), done, given. Kun DM.
 // adventureImgs/{slug}__{kortnøgle}: det store kort (JPEG data-URL under ca. 850 KB). Kun DM.
 // JSON-skemaet står i .claude/commands/importer-eventyr.md.
-let advOpen=null, advScene=null, A=null, advMsg="";
+let advScene=null, A=null, advMsg="";
 const advParas=t=>String(t||"").split(/\n\s*\n/).map(p=>p.trim()).filter(Boolean).map(p=>`<p>${esc(p)}</p>`).join("");
 function advSceneHtml(sc){
   const done=(A.done||{})[sc.id], given=A.given||{};
@@ -978,25 +977,10 @@ function advSceneHtml(sc){
   return `<div class="head"><h3>${esc(sc.title)}</h3><label class="subtle"><input type="checkbox" data-adone ${done?"checked":""}> Overstået</label></div><div class="subtle">${esc(sc.group||"")}</div>
   ${reads}${advParas(sc.dm)}${checks}${encs}${loot}${maps?`<h4>Kort</h4><div class="hcards">${maps}</div>`:""}`;
 }
-function advHtml(){
-  const sc=A.scenes||[]; if(!advScene||!sc.some(x=>x.id===advScene)) advScene=(sc[0]||{}).id;
-  const groups=[...new Set(sc.map(s=>s.group||""))];
-  const list=groups.map(g=>`<h4>${esc(g)}</h4>${sc.filter(s=>(s.group||"")===g).map(s=>`<button data-sc="${esc(s.id)}" class="${s.id===advScene?"on":""} ${(A.done||{})[s.id]?"dn":""}">${esc(s.title)}</button>`).join("")}`).join("");
-  const cur=sc.find(s=>s.id===advScene);
-  return `<div class="row" style="margin-bottom:8px"><button class="b small" data-aback>← Alle eventyr</button><button class="b small red" data-ahide>Skjul det, spillerne ser nu</button><span class="subtle">${esc(A.level||"")}</span></div>
-  <h2>${esc(A.title)}</h2>${A.summary?`<p class="subtle">${esc(A.summary)}</p>`:""}<div class="err" id="amsg">${esc(advMsg)}</div>
-  <div class="advl"><div class="scl">${list}</div><div id="advscene">${cur?advSceneHtml(cur):`<div class="box">Ingen scener.</div>`}</div></div>`;
-}
-const advDraw=()=>{ $("#advroot").innerHTML=advHtml(); };
 VIEWS.eventyr=async()=>{
-  if(advOpen){
-    const s=await getDoc(doc(db,"adventures",advOpen));
-    if(s.exists()){ A={id:s.id,...s.data()}; advMsg=""; return `<div id="advroot">${advHtml()}</div>`; }
-    advOpen=null;
-  }
   const l=(await docs(collection(db,"adventures"))).sort((a,b)=>(a.title||"").localeCompare(b.title||""));
-  return `<h2>Eventyr</h2><p class="subtle">Kør et færdigt eventyr: oplæsningstekster, kort, encounters og fund ét sted. Bed Claude om at gøre et PDF-eventyr klar (kommandoen /importer-eventyr), og importér så filerne her.</p>
-  <div class="err" id="amsg"></div><div id="advroot"><div class="hcards">${l.map(a=>{const n=(a.scenes||[]).length, d=Object.values(a.done||{}).filter(Boolean).length; return `<div class="hc"><h4>${esc(a.title)}</h4><span class="subtle">${esc(a.level||"")}<br>${n} scener, ${d} overstået</span><div class="row"><button class="b small" data-aopen="${esc(a.id)}">Åbn</button><button class="b small red" data-adel="${esc(a.id)}">Slet</button></div></div>`;}).join("")||`<div class="box">Ingen eventyr endnu.</div>`}</div>
+  return `<h2>Eventyr</h2><p class="subtle">Her importerer og vælger du eventyr. Selve spillet kører på Spilbordet. Bed Claude om at gøre et PDF-eventyr klar (kommandoen /importer-eventyr), og importér så filerne her.</p>
+  <div class="err" id="amsg">${esc(advMsg)}</div><div id="advroot"><div class="hcards">${l.map(a=>{const n=(a.scenes||[]).length, d=Object.values(a.done||{}).filter(Boolean).length; return `<div class="hc"><h4>${esc(a.title)}</h4><span class="subtle">${esc(a.level||"")}<br>${n} scener, ${d} overstået</span><div class="row"><button class="b small" data-arun="${esc(a.id)}">Kør på Spilbordet</button><button class="b small red" data-adel="${esc(a.id)}">Slet</button></div></div>`;}).join("")||`<div class="box">Ingen eventyr endnu.</div>`}</div>
   <details class="add"><summary>+ Importér eventyr</summary><form class="f" id="aimpf"><label>Vælg JSON-filen og alle kortfilerne på én gang</label><input type="file" id="aimp" multiple accept=".json,image/*" required><div class="row"><button class="b" type="submit">Importér</button></div></form></details></div>`;
 };
 async function advImport(files){
@@ -1049,15 +1033,12 @@ bind.eventyr=()=>{
   const root=$("#advroot");
   root.addEventListener("click",e=>{
     const t=e.target.closest("button,input"); if(!t) return; const d=t.dataset;
-    if(d.aopen!==undefined){ advOpen=d.aopen; advScene=null; return render(); }
-    if(d.aback!==undefined){ advOpen=null; return render(); }
+    if(d.arun!==undefined) return advRun(async()=>{ advMsg=""; await setDoc(doc(db,"dm","screen"),{adv:d.arun,sceneId:""},{merge:true}); view="bord"; render(); });
     if(d.adel!==undefined){ if(!confirm("Slette eventyret fra siden?")) return;
       return advRun(async()=>{ const s=await getDoc(doc(db,"adventures",d.adel)); for(const m of (s.data().maps||[])) await deleteDoc(doc(db,"adventureImgs",d.adel+"__"+m.key)); await deleteDoc(doc(db,"adventures",d.adel)); render(); }); }
-    if(d.sc!==undefined){ advScene=d.sc; return advDraw(); }
-    advAct(t,advDraw);
   });
   const f=$("#aimpf"); if(f) f.onsubmit=ev=>{ ev.preventDefault(); const b=f.querySelector("button"); b.disabled=true; advSay("Importerer og komprimerer kort ...");
-    advImport($("#aimp").files).then(slug=>{ advOpen=slug; advScene=null; render(); }).catch(e=>{ advSay("Fejl: "+e.message); b.disabled=false; }); };
+    advImport($("#aimp").files).then(()=>{ advMsg='Importeret. Tryk "Kør på Spilbordet" for at bruge det.'; render(); }).catch(e=>{ advSay("Fejl: "+e.message); b.disabled=false; }); };
 };
 
 // ---------- Hændelser under spil (dm/log, kun DM) ----------
@@ -1118,21 +1099,16 @@ function drawParty(){
 }
 function drawCombat(){
   const el=$("#bcombat"); if(!el||!T) return;
-  const amt=($("#bamt")||{}).value||"";
-  const o=trSort(T.cs), mons=T.cs.filter(c=>c.kind==="monster");
   const open=`<button class="b small red" data-btr="open">Åbn trackeren</button>`;
   if(!T.active){
-    if(!mons.length){ el.innerHTML=`<h3>Kamp</h3><p class="subtle">Ingen monstre klar. Brug "Send til kamp" i en scene.</p>${open}`; return; }
-    const miss=Object.keys(CHARS).filter(k=>party[k]&&!T.cs.some(c=>c.char===k));
-    el.innerHTML=`<h3>Kamp klar</h3><p class="subtle">${esc(T.name||"")}: ${mons.length} ${mons.length===1?"monster":"monstre"}</p>
-    ${o.filter(c=>c.kind==="pc").map(c=>`<div class="bpc">${portraet(c.char,"mini")}${esc(c.name)} <label class="subtle" style="float:right">Initiativ <input type="number" data-binit="${c.id}" value="${c.init==null?"":c.init}"></label></div>`).join("")}
-    <div class="row" style="margin-top:8px">${miss.length?`<button class="b small" data-btr="heroes">Tilføj heltene</button>`:""}<button class="b small" data-btr="start">Start kamp</button>${open}</div>`;
-    return;
+    const mons=T.cs.filter(c=>c.kind==="monster");
+    el.innerHTML=`<h3>Kamp</h3><p class="subtle">${mons.length?`Kamp klar: ${esc(T.name||"")}, ${mons.length} ${mons.length===1?"monster":"monstre"}.`:`Ingen kamp i gang. Brug "Send til kamp" i en scene.`}</p>${open}`; return;
   }
+  const live=trSort(T.cs).filter(c=>!trSkip(c)), i=live.findIndex(c=>c.id===T.turnId), cur=live[i], nxt=live.length>1?live[(i+1)%live.length]:null;
   el.innerHTML=`<h3>Runde ${T.round}: ${esc(T.name||"Kamp")}</h3>
-  <div class="row"><button class="b small" data-btr="prev">Forrige</button><button class="b small" data-btr="next">Næste tur</button><input type="number" id="bamt" placeholder="±" value="${esc(amt)}"></div>
-  ${o.map(c=>`<div class="bpc ${c.id===T.turnId?"cur":""} ${trSkip(c)?"dead":""}">${c.id===T.turnId?"▶ ":""}${c.kind==="pc"?portraet(c.char,"mini"):""}${esc(c.name)}${c.hidden?" (skjult)":""} <span style="float:right">${esc(c.hp)}/${esc(c.hpmax)} <button class="b small red" data-bhit="${c.id}">−</button> <button class="b small" data-bheal="${c.id}">+</button></span>${(c.cond||[]).length?`<div>${c.cond.map(k=>`<span class="chip">${esc(k)}</span>`).join("")}</div>`:""}</div>`).join("")}
-  <div class="row" style="margin-top:8px"><button class="b small red" data-btr="end">Afslut kamp</button>${open}</div>`;
+  <div class="bpc cur">${cur?`▶ ${cur.kind==="pc"?portraet(cur.char,"mini"):""}<b>${esc(cur.name)}</b>${cur.hidden?" (skjult)":""} <span style="float:right">${esc(cur.hp)}/${esc(cur.hpmax)} HP</span>`:`Ingen i tur`}</div>
+  ${nxt?`<div class="subtle">Næste: ${esc(nxt.name)}${nxt.hidden?" (skjult)":""}</div>`:""}
+  <div class="row" style="margin-top:8px"><button class="b small" data-btr="next">Næste tur</button>${open}</div>`;
 }
 function bordScene(){
   const el=$("#advroot"); if(!el) return;
@@ -1141,7 +1117,7 @@ function bordScene(){
   const sel=$("#bsc"); if(sel&&A){ sel.value=advScene; [...sel.options].forEach(o=>{const x=(A.scenes||[]).find(s=>s.id===o.value); if(x) o.textContent=((A.done||{})[x.id]?"✓ ":"")+x.title;}); }
 }
 VIEWS.bord=async()=>{
-  const [sn,pl,advs,hs]=await Promise.all([getDoc(doc(db,"dm","screen")),getDoc(doc(db,"dm","plan")),docs(collection(db,"adventures")),docs(collection(db,"handouts")),trLoad()]);
+  const [sn,pl,advs,hs,,al]=await Promise.all([getDoc(doc(db,"dm","screen")),getDoc(doc(db,"dm","plan")),docs(collection(db,"adventures")),docs(collection(db,"handouts")),trLoad(),dmAlerts().catch(()=>"")]);
   const pos=sn.exists()?sn.data():{}; bordPlan=pl.exists()?pl.data():null; advMsg="";
   A=advs.find(a=>a.id===pos.adv)||null;
   if(A){ const sc=A.scenes||[]; advScene=sc.some(x=>x.id===pos.sceneId)?pos.sceneId:(sc.find(x=>!(A.done||{})[x.id])||sc[0]||{}).id; } else advScene=null;
@@ -1149,7 +1125,7 @@ VIEWS.bord=async()=>{
   const plan=bordPlan?`<details class="ref"><summary>Sessionsplan: ${esc(bordPlan.title||"")} <span class="subtle">${bordPlan.updated?new Date(bordPlan.updated).toLocaleDateString("da-DK",{day:"numeric",month:"long"}):""}</span></summary>
     ${bordPlan.recap?`<div class="readbox">${esc(bordPlan.recap)}<div class="row" style="margin-top:6px"><button class="b small" data-brecap>Vis resumé for spillerne</button></div></div>`:""}${(bordPlan.sections||[]).map(x=>`<h4>${esc(x.h)}</h4>${advParas(x.t)}`).join("")}</details>`
     :`<div class="box" style="margin-bottom:8px">Ingen sessionsplan endnu. Skriv /forbered-session til Claude før næste spilaften.</div>`;
-  return `<h2>Spilbord</h2><div id="bshow"></div><div class="err" id="amsg"></div>
+  return `<h2>Spilbord</h2>${al}<div id="bshow"></div><div class="err" id="amsg"></div>
   <div class="bord"><div>${plan}${notesHtml(pos)}${refHtml()}
     <div class="row" style="margin-bottom:8px"><select id="badv" style="width:auto"><option value="">Vælg eventyr ...</option>${advs.map(a=>`<option value="${esc(a.id)}" ${A&&A.id===a.id?"selected":""}>${esc(a.title)}</option>`).join("")}</select><button class="b small red" data-bflow>Historiekort</button>
     ${A?`<select id="bsc" style="width:auto;max-width:100%">${groups.map(g=>`<optgroup label="${esc(g)}">${(A.scenes||[]).filter(s=>(s.group||"")===g).map(s=>`<option value="${esc(s.id)}" ${s.id===advScene?"selected":""}>${(A.done||{})[s.id]?"✓ ":""}${esc(s.title)}</option>`).join("")}</optgroup>`).join("")}</select>
@@ -1158,7 +1134,10 @@ VIEWS.bord=async()=>{
   <aside class="bside"><div class="gc" id="bparty"></div><div class="gc" id="bcombat"></div>
     <div class="gc"><h3>Terning</h3><div class="row" style="margin-bottom:8px">${[4,6,8,10,12,20,100].map(n=>`<button class="b small red" data-bq="${n}">d${n}</button>`).join("")}</div><div class="row"><input id="bdx" placeholder="d20" style="width:110px"><button class="b small" data-bd="n">Slå</button><button class="b small" data-bd="adv">Fordel</button><button class="b small" data-bd="dis">Ulempe</button></div><div class="dl" id="bdlog"></div></div>
     <div class="gc"><h3>Hændelser</h3><form id="blf" class="row"><input id="blt" required maxlength="600" placeholder="Hvad skete der?" style="flex:1;width:auto"><button class="b small" type="submit">Noter</button></form><ul class="loglist" id="bloglist"></ul></div>
-    ${hs.length?`<details class="ref"><summary>Kort og handouts</summary>${hs.sort((a,b)=>(b.created||0)-(a.created||0)).map(h=>`<div class="bpc">${esc(h.title)} <button class="b small" style="float:right" data-bhs="${h.id}">Vis</button></div>`).join("")}</details>`:""}
+    <details class="ref"><summary>Kort og handouts${hs.length?` (${hs.length})`:""}</summary>${hs.sort((a,b)=>(b.created||0)-(a.created||0)).map(h=>`<div class="bpc">${esc(h.title)} <span class="subtle">${esc(KINDS[h.kind]||"")}</span> <span style="float:right"><button class="b small" data-bhs="${h.id}">Vis</button> <button class="b small red" data-bhdel="${h.id}">Slet</button></span></div>`).join("")}
+    <details class="add"><summary>+ Nyt kort eller handout</summary><form class="f" id="hf"><label>Titel</label><input id="ht" required><label>Type</label><select id="hk"><option value="kort">Kort</option><option value="handout">Handout</option></select>
+    <label>Billede (komprimeres automatisk)</label><input type="file" id="hfile" accept="image/*"><label>Tekst (valgfri, fx indholdet af et brev)</label><textarea id="htx"></textarea>
+    <div class="row"><button class="b" type="submit">Gem i biblioteket</button></div></form></details></details>
   </aside></div>`;
 };
 bind.bord=()=>{
@@ -1170,6 +1149,12 @@ bind.bord=()=>{
     el.innerHTML=c?`<div class="box" style="margin-bottom:10px;padding:8px">Spillerne ser nu: <b>${esc(c.title)}</b> <button class="b small red" data-ahide>Skjul</button></div>`:""; },()=>{});
   $("#badv").onchange=e=>advRun(async()=>{ await setDoc(doc(db,"dm","screen"),{adv:e.target.value,sceneId:""},{merge:true}); render(); });
   const sel=$("#bsc"); if(sel) sel.onchange=()=>advRun(()=>goto(sel.value));
+  $("#hf").onsubmit=ev=>{ ev.preventDefault(); const f=$("#hfile").files[0], text=$("#htx").value.trim();
+    if(!f&&!text) return advSay("Vælg et billede eller skriv en tekst.");
+    $("#hf button").disabled=true;
+    advRun(async()=>{ const pk=f?await packImage(f):null;
+      const r=await addDoc(collection(db,"handouts"),{title:$("#ht").value.trim(),kind:$("#hk").value,th:pk?pk.th:"",text,hasImg:!!pk,created:Date.now()});
+      if(pk) await setDoc(doc(db,"handoutImgs",r.id),{img:pk.full}); render(); }).then(()=>{ const b=$("#hf button"); if(b) b.disabled=false; }); };
   $("#blf").onsubmit=ev=>{ ev.preventDefault(); const t=$("#blt").value.trim(); if(t) advRun(async()=>{ await logAdd(t); $("#blt").value=""; }); };
   $("#bdx").onkeydown=e=>{ if(e.key==="Enter") $('[data-bd="n"]').click(); };
   const root=$("#main");
@@ -1181,6 +1166,9 @@ bind.bord=()=>{
     if(d.bnext!==undefined) return advRun(async()=>{ await advDone(advScene,true); bordScene(); await step(1); });
     if(d.brecap!==undefined) return advRun(async()=>{ await advShow("Sidst i eventyret","handout",bordPlan.recap,""); });
     if(d.bhs!==undefined) return advRun(()=>showHandout(d.bhs));
+    if(d.bhdel!==undefined){ if(!confirm("Slette fra biblioteket?")) return;
+      return advRun(async()=>{ const id=d.bhdel, sh=await getDoc(doc(db,"live","show")); if(sh.exists()&&sh.data().hid===id) await hideShow();
+        await deleteDoc(doc(db,"handoutImgs",id)); await deleteDoc(doc(db,"handouts",id)); render(); }); }
     if(d.ldrop!==undefined) return advRun(()=>logChange(l=>l.filter(x=>String(x.created)!==d.ldrop)));
     if(d.bd!==undefined){ const x=$("#bdx").value.trim()||"d20", r=d.bd==="n"?rollExpr(x):rollAdv(x,d.bd); if(!r) return advSay("Skriv fx 2d6+3 eller d20."); DLOG.unshift({...r,label:x}); DLOG.length=Math.min(DLOG.length,15); return dice(); }
     if(d.bq!==undefined){ const x="d"+d.bq; DLOG.unshift({...rollExpr(x),label:x}); DLOG.length=Math.min(DLOG.length,15); return dice(); }
@@ -1188,24 +1176,15 @@ bind.bord=()=>{
       const k=d.phit!==undefined?d.phit:d.pheal, inp=$(`[data-pamt="${k}"]`), n=Math.abs(Number(inp.value)||0); if(!n) return;
       const p=party[k], mx=Number(p.hpmax)||Infinity, hp=Math.max(0,Math.min(mx,(Number(p.hpcur)||0)+(d.phit!==undefined?-n:n)));
       inp.value=""; await setDoc(doc(db,"characters",k),{sd:{hpcur:hp}},{merge:true}); });
-    if(d.bhit!==undefined||d.bheal!==undefined) return advRun(async()=>{
-      const c=T.cs.find(x=>x.id===(d.bhit!==undefined?d.bhit:d.bheal)), n=Math.abs(Number($("#bamt").value)||0); if(!c) return; if(!n) return advSay("Skriv først et tal i ±-feltet under Kamp.");
-      advSay(""); trHp(c,d.bhit!==undefined?-n:n); pcToSheet(c); $("#bamt").value=""; drawCombat(); await trSave(); });
     if(d.btr!==undefined) return advRun(async()=>{
       if(d.btr==="open"){ view="encounter"; return render(); }
-      if(d.btr==="heroes"){ for(const k of Object.keys(CHARS)) if(party[k]&&!T.cs.some(c=>c.char===k)) await trAddPc(k); }
-      else if(d.btr==="start") trStart(true);
-      else if(d.btr==="next") trStep(T,1);
-      else if(d.btr==="prev") trStep(T,-1);
-      else if(d.btr==="end") trEnd();
+      if(d.btr==="next") trStep(T,1);
       drawCombat(); await trSave(); });
     advAct(t,bordScene);
   };
   root.onchange=e=>{
     const t=e.target; if(view!=="bord") return;
     if(t.dataset.sn!==undefined) return advRun(async()=>{ await setDoc(doc(db,"dm","screen"),{[t.dataset.sn]:t.value},{merge:true}); $("#snst").textContent="Gemt."; });
-    if(t.dataset.binit===undefined) return;
-    const c=T.cs.find(x=>x.id===t.dataset.binit); if(c){ c.init=t.value===""?null:Number(t.value); advRun(trSave); }
   };
 };
 
@@ -1372,7 +1351,8 @@ bind.kort=()=>{
 const passive=(d,k,a)=>10+amod((d.ab||{})[a])+((d.sk||[]).includes(k)?Number(d.prof||2):0);
 const saveMod=(d,k)=>amod((d.ab||{})[k])+((d.sv||[]).includes(k)?Number(d.prof||2):0);
 const hpColor=p=>p>.5?"var(--green)":p>.25?"var(--gold)":"var(--mar)";
-VIEWS.gruppe=async()=>{
+// DM: advarsler øverst på Spilbordet og sammenligning nederst under Sheets
+async function dmAlerts(){
   const keys=Object.keys(CHARS);
   const [cs,us,loot]=await Promise.all([Promise.all(keys.map(k=>getDoc(doc(db,"characters",k)))),docs(collection(db,"users")),docs(collection(db,"loot"))]);
   const C={}; keys.forEach((k,i)=>C[k]=cs[i].exists()?cs[i].data():{});
@@ -1381,54 +1361,26 @@ VIEWS.gruppe=async()=>{
   const openQ=keys.map(k=>({k,n:(C[k].qs||[]).filter(q=>!q.a).length})).filter(x=>x.n);
   const noSheet=keys.filter(k=>!C[k].sd);
   const al=[];
-  if(pending.length) al.push(`${pending.length} ny${pending.length>1?"e":""} konto${pending.length>1?"er":""} venter på rolle: ${pending.map(u=>esc(u.email)).join(", ")}`);
+  if(pending.length) al.push(`${pending.length} ny${pending.length>1?"e":""} konto${pending.length>1?"er":""} venter på adgang under Gruppen, Spillere: ${pending.map(u=>esc(u.email)).join(", ")}`);
   openQ.forEach(x=>al.push(`${x.n} ubesvaret spørgsmål til ${esc(CHARS[x.k])}`));
   if(noSheet.length) al.push(`Intet character sheet endnu: ${noSheet.map(k=>esc(CHARS[k])).join(", ")}`);
   if(unass) al.push(`${unass} ufordelt${unass===1?" genstand":"e genstande"}`);
   if(out) al.push(`${out} ${out===1?"genstand er":"genstande er"} endnu ikke hentet`);
-  const cards=keys.map(k=>{
-    const d=C[k].sd, pl=us.filter(u=>u.character===k).map(u=>u.email), n=loot.filter(l=>l.owner===k).length;
-    if(!d) return `<div class="gc"><div class="ghead">${portraet(k,"mid")}<div><h3>${esc(CHARS[k])}</h3><div class="subtle">${pl.length?esc(pl.join(", ")):"Ingen spiller tildelt"}</div></div></div><div class="box" style="margin-top:8px">Intet sheet endnu.</div><div class="row" style="margin-top:8px"><button class="b small" data-gopen="${k}">Åbn sheet</button></div></div>`;
-    const hp=Number(d.hpcur)||0, mx=Number(d.hpmax)||0, pct=mx?Math.max(0,Math.min(1,hp/mx)):0;
-    const slots=lines(d.slots).map(l=>l.split("|").map(s=>s.trim())).filter(a=>Number(a[1])>0).map(a=>`Niv. ${esc(a[0])}: ${Math.max(0,(Number(a[1])||0)-(Number(a[2])||0))}/${esc(a[1])}`).join(" · ");
-    const q=(C[k].qs||[]).filter(x=>!x.a);
-    return `<div class="gc"><div class="ghead">${portraet(k,"mid")}<div><h3>${esc(d.name||CHARS[k])}</h3><div class="subtle">${[d.cls,d.race].filter(Boolean).map(esc).join(" · ")}</div><div class="subtle">${pl.length?esc(pl.join(", ")):"Ingen spiller tildelt"}</div></div></div>
-    <div class="nums"><div><b>${hp}${mx?" / "+mx:""}</b><span>HP</span></div><div><b>${esc(d.ac)}</b><span>AC</span></div><div><b>${passive(d,"perception","wis")}</b><span>Pass. Perc.</span></div><div><b>${esc(d.init)}</b><span>Initiativ</span></div></div>
-    <div class="hpbar"><i style="width:${pct*100}%;background:${hpColor(pct)}"></i></div>${Number(d.hptemp)?`<div class="subtle">+${esc(d.hptemp)} midlertidig HP</div>`:""}
-    <div class="row" style="margin:6px 0"><input type="number" data-gamt="${k}" placeholder="±" style="width:64px"><button class="b small red" data-ghit="${k}">Skade</button><button class="b small" data-gheal="${k}">Helbred</button></div>
-    ${slots?`<div class="subtle">Spell slots tilbage: ${slots}</div>`:""}
-    <div class="subtle">${n} ${n===1?"genstand":"genstande"}${q.length?` · ${q.length} ubesvaret spørgsmål`:""}</div>
-    <div class="row" style="margin-top:8px"><button class="b small" data-gopen="${k}">Åbn sheet</button>${C[k].levelup?`<button class="b small red" data-glvl="${k}" data-on="">Træk level up tilbage</button>`:`<button class="b small" data-glvl="${k}" data-on="1">Giv level up</button>`}</div></div>`;
-  }).join("");
-  const have=keys.filter(k=>C[k].sd);
-  const best=(f)=>{const v=have.map(k=>f(C[k].sd)); return Math.max(...v);};
-  const row=(label,f,fmt=String)=>{const mx=have.length?best(f):null; return `<tr><td>${label}</td>${keys.map(k=>{const d=C[k].sd; if(!d) return "<td>-</td>"; const v=f(d); return `<td class="${v===mx?"best":""}">${esc(fmt(v))}</td>`;}).join("")}</tr>`;};
-  const cmp=have.length?`<h3>Sammenligning</h3><p class="subtle">Den højeste værdi i hver række er fremhævet.</p><div class="trw"><table><tr><th></th>${keys.map(k=>`<th>${esc(CHARS[k])}</th>`).join("")}</tr>
+  return al.length?`<div class="alerts"><b>Til din opmærksomhed</b><ul>${al.map(a=>`<li>${a}</li>`).join("")}</ul></div>`:"";
+}
+async function cmpHtml(){
+  const keys=Object.keys(CHARS), cs=await Promise.all(keys.map(k=>getDoc(doc(db,"characters",k))));
+  const C={}; keys.forEach((k,i)=>C[k]=cs[i].exists()?cs[i].data():{});
+  const have=keys.filter(k=>C[k].sd); if(!have.length) return "";
+  const best=f=>Math.max(...have.map(k=>f(C[k].sd)));
+  const row=(label,f,fmt=String)=>{const mx=best(f); return `<tr><td>${label}</td>${keys.map(k=>{const d=C[k].sd; if(!d) return "<td>-</td>"; const v=f(d); return `<td class="${v===mx?"best":""}">${esc(fmt(v))}</td>`;}).join("")}</tr>`;};
+  return `<details class="ref"><summary>Sammenlign heltene</summary><p class="subtle">Den højeste værdi i hver række er fremhævet.</p><div class="trw"><table><tr><th></th>${keys.map(k=>`<th>${esc(CHARS[k])}</th>`).join("")}</tr>
     ${row("AC",d=>Number(d.ac)||0)}${row("HP max",d=>Number(d.hpmax)||0)}
     ${row("Passiv Perception",d=>passive(d,"perception","wis"))}${row("Passiv Insight",d=>passive(d,"insight","wis"))}${row("Passiv Investigation",d=>passive(d,"investigation","int"))}
-    ${row("Færdighedsbonus",d=>Number(d.prof||2),sg)}${ABS.map(([a,n])=>row("Save: "+n,d=>saveMod(d,a),sg)).join("")}</table></div>`:"";
-  return `<h2>Gruppen</h2><p class="subtle">Overblik over heltene lige nu. Kun du kan se denne side.</p>
-  ${al.length?`<div class="alerts"><b>Til din opmærksomhed</b><ul>${al.map(a=>`<li>${a}</li>`).join("")}</ul></div>`:""}
-  <div class="err" id="gerr"></div><div class="gcards">${cards}</div>${have.length?`<div class="row" style="margin-bottom:12px"><button class="b" id="glvlall">Giv alle level up</button></div>`:""}${cmp}`;
-};
-bind.gruppe=()=>{
-  document.querySelectorAll("[data-gopen]").forEach(b=>b.onclick=()=>{ asChar=b.dataset.gopen; sheetEdit=false; view="helt"; render(); });
-  const adj=async(k,sign)=>{
-    const n=Math.abs(Number(document.querySelector(`[data-gamt="${k}"]`).value)||0); if(!n) return;
-    try{
-      const ref=doc(db,"characters",k), d=(await getDoc(ref)).data().sd, mx=Number(d.hpmax)||Infinity;
-      d.hpcur=Math.max(0,Math.min(mx,(Number(d.hpcur)||0)+sign*n));
-      await setDoc(ref,{sd:d},{merge:true}); render();
-    }catch(e){ $("#gerr").textContent="Fejl: "+e.message; }
-  };
-  document.querySelectorAll("[data-ghit]").forEach(b=>b.onclick=()=>adj(b.dataset.ghit,-1));
-  document.querySelectorAll("[data-gheal]").forEach(b=>b.onclick=()=>adj(b.dataset.gheal,1));
-  const grant=async(keys,on)=>{ try{ for(const k of keys) await setDoc(doc(db,"characters",k),{levelup:on},{merge:true}); render(); }catch(e){ $("#gerr").textContent="Fejl: "+e.message; } };
-  document.querySelectorAll("[data-glvl]").forEach(b=>b.onclick=()=>grant([b.dataset.glvl],!!b.dataset.on));
-  const all=$("#glvlall"); if(all) all.onclick=()=>{ if(confirm("Give alle med et sheet et level up?")) grant([...document.querySelectorAll("[data-glvl]")].map(b=>b.dataset.glvl),true); };
-};
+    ${row("Færdighedsbonus",d=>Number(d.prof||2),sg)}${ABS.map(([a,n])=>row("Save: "+n,d=>saveMod(d,a),sg)).join("")}</table></div></details>`;
+}
 
-// ---------- Vis for spillerne (kort og handouts) ----------
+// ---------- Kort og handouts: vises for spillerne fra Spilbordet ----------
 // Billeder komprimeres i browseren til under ca. 850 KB og gemmes som data-URL (ingen Firebase Storage).
 // handouts/{id}: titel, type, thumbnail, tekst (DM). handoutImgs/{id}: det store billede (DM, hentes kun ved visning).
 // live/show: det spillerne ser lige nu.
@@ -1451,40 +1403,6 @@ async function showHandout(id){
 }
 const hideShow=()=>setDoc(doc(db,"live","show"),{active:false,hid:"",updated:Date.now()});
 const KINDS={kort:"Kort",handout:"Handout"};
-VIEWS.vis=async()=>{
-  const l=(await docs(collection(db,"handouts"))).sort((a,b)=>(b.created||0)-(a.created||0));
-  const s=await getDoc(doc(db,"live","show")), cur=s.exists()&&s.data().active?s.data():null;
-  const card=h=>`<div class="hc ${cur&&cur.hid===h.id?"on":""}"><div class="th">${h.th?`<img src="${esc(h.th)}" alt="">`:"📜"}</div><h4>${esc(h.title)}</h4><span class="subtle">${esc(KINDS[h.kind]||"")}${h.text&&h.hasImg?" med tekst":""}</span>
-    <div class="row">${cur&&cur.hid===h.id?`<button class="b small red" data-hhide>Skjul</button>`:`<button class="b small" data-hshow="${h.id}">Vis for spillerne</button>`}<button class="b small red" data-hdel="${h.id}">Slet</button></div></div>`;
-  return `<h2>Vis for spillerne</h2><p class="subtle">Det, du viser, dukker straks op på spillernes skærme, uanset hvilken fane de står på.</p>
-  <div class="err" id="herr"></div>
-  ${cur?`<div class="box" style="margin-bottom:12px">Spillerne ser nu: <b>${esc(cur.title)}</b> <button class="b small red" data-hhide>Skjul fra spillerne</button></div>`:""}
-  <div class="hcards">${l.map(card).join("")||`<div class="box">Intet i biblioteket endnu.</div>`}</div>
-  <details class="add"><summary>+ Nyt kort eller handout</summary>
-  <form class="f" id="hf"><label>Titel</label><input id="ht" required><label>Type</label><select id="hk"><option value="kort">Kort</option><option value="handout">Handout</option></select>
-  <label>Billede (komprimeres automatisk)</label><input type="file" id="hfile" accept="image/*">
-  <label>Tekst (valgfri, fx indholdet af et brev)</label><textarea id="htx"></textarea>
-  <div class="row"><button class="b" type="submit">Gem i biblioteket</button></div></form></details>`;
-};
-bind.vis=()=>{
-  const err=m=>{$("#herr").textContent=m||"";};
-  const run=async fn=>{ try{ await fn(); render(); }catch(e){ err("Fejl: "+e.message); const sb=$("#hf button"); if(sb) sb.disabled=false; } };
-  document.querySelectorAll("[data-hshow]").forEach(b=>b.onclick=()=>run(()=>showHandout(b.dataset.hshow)));
-  document.querySelectorAll("[data-hhide]").forEach(b=>b.onclick=()=>run(hideShow));
-  document.querySelectorAll("[data-hdel]").forEach(b=>b.onclick=()=>{ if(!confirm("Slette fra biblioteket?")) return;
-    run(async()=>{ const id=b.dataset.hdel; const s=await getDoc(doc(db,"live","show")); if(s.exists()&&s.data().hid===id) await hideShow();
-      await deleteDoc(doc(db,"handoutImgs",id)); await deleteDoc(doc(db,"handouts",id)); }); });
-  $("#hf").onsubmit=ev=>{ ev.preventDefault(); err("");
-    const f=$("#hfile").files[0], text=$("#htx").value.trim();
-    if(!f&&!text) return err("Vælg et billede eller skriv en tekst.");
-    $("#hf button").disabled=true;
-    run(async()=>{
-      const p=f?await packImage(f):null;
-      const r=await addDoc(collection(db,"handouts"),{title:$("#ht").value.trim(),kind:$("#hk").value,th:p?p.th:"",text,hasImg:!!p,created:Date.now()});
-      if(p) await setDoc(doc(db,"handoutImgs",r.id),{img:p.full});
-    }); };
-};
-
 // Spillernes side: overlay, så snart DM viser noget
 let showUnsub=null, shown=null, dismissed=0;
 function stopShow(){ if(showUnsub){showUnsub();showUnsub=null;} shown=null; drawShow(); }
@@ -1698,27 +1616,6 @@ function bindLvl(){
     }catch(e){ $("#lv_err").textContent="Fejl: "+e.message; } };
 }
 
-async function seed(){
-  const J=[
-   ["1. Feylight Festival","Afsluttet",["Partyets første prøvelse fandt sted under Feylight-festivalen i Feylands. En sea hag lå bag urolighederne bag festens glade facade.","Kampen kostede Ethan livet. Sea hag'en blev drevet på flugt, men overlevede, og Rosilys tvivler stadig på, om festivalens ånd og moral kom uskadt igennem natten."]],
-   ["2. Road to Swordfall","Afsluttet",["På vejen mod Swordfall stødte gruppen på en kult og besejrede den. Relmars +1 longsword ligger formentlig stadig i møddingen ved kultens tilholdssted.","Undervejs fandt partyet 200 GP, og 25 GP kom fra opgøret med Copperstones, hvis familie nu søger hævn mod fey."]],
-   ["3. Snowman Cometh (sidespor)","Afsluttet",["Et magisk sidespor førte partyet ind i julemanden Klaus' demi-plane. Dorin blev hårdt ramt under opholdet, og Snemanden svor hævn over gruppen, før de fandt vej tilbage."]],
-   ["4. Shipwreck of the Sea Mephit","I gang",["På vej mod Valhenge ombord på lastskibet Sea Mephit (kaptajn Phinneus Volus) blev skibet forlist af en \"water devil\"-storm. Gruppen strandede på en øde ø sammen med styrmand Bozek One-Hand.","Partyet har udforsket øen og vraget og samlet alle værdigenstande i området, blandt andet den kæmpe perle og den forbandede gyldne tentakel-idol. Den begravede skat ved Storetræ-øen er endnu ikke fundet. Gruppen bruger den ufærdige tømmerflåde til at fragte tunge forsyninger tilbage til lejren."]]
-  ];
-  for(let i=0;i<J.length;i++) await addDoc(collection(db,"journal"),{sort:i+1,title:J[i][0],status:J[i][1],body:J[i][2],published:true});
-  await addDoc(collection(db,"journal"),{sort:5,title:"5. The Price of Power",status:"Planlagt",body:["Gullport med Fader Ezekiel, \"The Voice From the Deep\" og sahuagin."],published:false});
-  const L=[
-   ["Vicious Dagger",1,"ufordelt","Feylight Festival",""],["Cap of Elvenkind",1,"ufordelt","Feylight Festival",""],
-   ["Potion of Healing",6,"faelles","Feylight Festival",""],["Boots of the Winterlands",1,"ufordelt","Snowman Cometh",""],
-   ["Magiske cookies",1,"faelles","Snowman Cometh","Fra Klaus' demi-plane"],["Killer Carrot (+1 short sword, kuldeskade)",1,"ufordelt","Snowman Cometh",""],
-   ["Guld","200 gp","faelles","Road to Swordfall",""],["Guld","25 gp","faelles","Road to Swordfall","Fra Copperstones"],
-   ["Kæmpe perle",1,"faelles","Sea Mephit","Fra vraglasten"],["Gylden tentakel-idol",1,"faelles","Sea Mephit","Forbandet: DC 20 Wisdom save, ellers halv healing fra long rest indtil Remove Curse"],
-   ["Relmars +1 Longsword",1,"ikke-hentet","Road to Swordfall","Ligger stadig i møddingen"],["Safe",1,"ikke-hentet","Road to Swordfall","Indhold ukendt (ca. 200 gp)"],
-   ["Candy Cane-bolte","?","ikke-hentet","Snowman Cometh",""],["Begravet skat",1,"ikke-hentet","Sea Mephit","Storetræ-øen, lokation 2"]];
-  for(const l of L) await addDoc(collection(db,"loot"),{item:l[0],qty:String(l[1]),owner:l[2],source:l[3],note:l[4],hidden:false});
-  for(const t of ["Saelos' sande ed: er den en blodspagt med en \"hviskende stemme\", eller noget andet?","Rosilys' profetiske syner: hvad varsler de?","Copperstones søger hævn mod fey efter opgøret ved Swordfall.","Snemanden svor hævn over partyet efter Klaus' demi-plane."])
-    await addDoc(collection(db,"threads"),{text:t,published:true});
-}
 </script>
 </body>
 </html>
