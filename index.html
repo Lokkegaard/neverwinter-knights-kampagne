@@ -244,8 +244,9 @@
   .skjold b{top:25%;font-size:3.3rem;line-height:1.1}
   .skjold span{top:60%;font-size:.95rem;letter-spacing:.14em}
   .liv{text-align:center}
-  .flaske{display:block;width:120px;margin:0 auto;filter:drop-shadow(0 6px 6px rgba(50,25,5,.4))}
-  .vaeske{transition:transform .7s cubic-bezier(.3,1.4,.5,1)}
+  .flaske{position:relative;display:block;width:112px;aspect-ratio:300/466;margin:0 auto;filter:drop-shadow(0 6px 6px rgba(50,25,5,.4))}
+  .flaske img{position:absolute;inset:0;width:100%;height:100%}
+  .flaske .tom{filter:grayscale(1) brightness(2.3) contrast(.55);transition:clip-path .7s cubic-bezier(.3,1.4,.5,1)}
   .hpfelt{display:flex;justify-content:center;align-items:center;gap:6px;margin-top:6px;font:1.15rem 'MedievalSharp',serif;color:var(--mar-d)}
   .cs .hpfelt input{width:68px;text-align:center;font:1.5rem 'MedievalSharp',serif;color:var(--mar-d);padding:2px}
   .hpmidl{display:flex;justify-content:center;align-items:center;gap:6px;margin-top:5px;font-size:.82rem;color:var(--soft)}
@@ -448,21 +449,11 @@ let sheetEdit=false;
 const amod=s=>Math.floor((Number(s||10)-10)/2);
 const sg=n=>(n>=0?"+":"")+n;
 const lines=t=>String(t||"").split("\n").map(s=>s.trim()).filter(Boolean);
-const HPMAAL={top:34,bund:152};
+const HPFLASKE={top:43,bund:96};
+function flaskeClip(p){ return `inset(${HPFLASKE.top}% 0 ${(100-HPFLASKE.top-(HPFLASKE.bund-HPFLASKE.top)*(1-p)).toFixed(1)}% 0)`; }
 function hpFlaske(cur,max){
   const p=Math.max(0,Math.min(1,Number(cur||0)/(Number(max)||1)));
-  const y=HPMAAL.bund-(HPMAAL.bund-HPMAAL.top-30)*p;
-  const form="M48 10h24v38c24 8 40 30 40 56 0 30-23 50-52 50S8 134 8 104c0-26 16-48 40-56z";
-  return `<svg class="flaske" viewBox="0 0 120 164" aria-hidden="true">
-    <defs><clipPath id="fk"><path d="${form}"/></clipPath>
-    <linearGradient id="blod" x1="0" x2="1"><stop offset="0" stop-color="#7c1712"/><stop offset=".4" stop-color="#c8352b"/><stop offset="1" stop-color="#5d0f0c"/></linearGradient></defs>
-    <path d="${form}" fill="rgba(210,225,220,.35)"/>
-    <g clip-path="url(#fk)"><g class="vaeske" style="transform:translateY(${p?y:170}px)"><path d="M-10 4q18-8 35 0t35 0 35 0 35 0V170H-10z" fill="url(#blod)"/><circle cx="42" cy="34" r="3" fill="#f08a7c" opacity=".6"/><circle cx="76" cy="55" r="2" fill="#f08a7c" opacity=".5"/><circle cx="58" cy="78" r="4" fill="#f08a7c" opacity=".4"/></g></g>
-    <path d="${form}" fill="none" stroke="#2b1c10" stroke-width="4"/>
-    <path d="M26 92c2-15 12-27 25-33" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".55"/>
-    <rect x="40" y="4" width="40" height="13" rx="4" fill="#8a5a2c" stroke="#2b1c10" stroke-width="3"/>
-    <path d="M44 48h32" stroke="#a8791f" stroke-width="6"/>
-  </svg>`;
+  return `<div class="flaske" aria-hidden="true"><img src="img/flaske.webp" alt=""><img class="tom" src="img/flaske.webp" alt="" style="clip-path:${flaskeClip(p)}"></div>`;
 }
 function sheetView(d){
   const ab=d.ab||{}, pb=Number(d.prof||2), sv=d.sv||[], sk=d.sk||[];
@@ -497,8 +488,8 @@ function sheetView(d){
 document.addEventListener("input",e=>{
   if(e.target.id!=="hpc") return;
   const p=Math.max(0,Math.min(1,Number(e.target.value||0)/(Number(e.target.dataset.max)||1)));
-  const v=document.querySelector(".flaske .vaeske");
-  if(v) v.style.transform=`translateY(${p?HPMAAL.bund-(HPMAAL.bund-HPMAAL.top-30)*p:170}px)`;
+  const v=document.querySelector(".flaske .tom");
+  if(v) v.style.clipPath=flaskeClip(p);
 });
 /* Iturevne kanter på pergamentet */
 function rivKanter(){
