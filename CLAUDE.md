@@ -11,6 +11,7 @@ Siden: https://lokkegaard.github.io/neverwinter-knights-kampagne/
 - Deploy af regler: `firebase deploy --only firestore:rules`. Siden: `git push`.
 
 - Billeder til designet ligger i `img/` (banner af kroen, pergament, læder, egetræ, segl, hjørneornament og portrætter, lavet med Gemini, under ca. 120 KB hver). `design/` er arbejdsmappe og ligger i `.gitignore`.
+- Grafik: så vidt muligt skal alle designelementer (rammer, ornamenter, ikoner, knapper, portrætter) være lavet af Gemini og ligge som billeder i `img/`. CSS/SVG bruges kun til layout og det, der skal animeres.
 - Portrætter: læg et kvadratisk billede i `img/` og tilføj det i `PORTRAETTER` i `index.html`. Helte uden billede får forbogstavet i rammen. Indtil videre Dorrin (visir lukket, udseendet er ikke beskrevet) og Rosilys (beskåret fra hendes sheet-app).
 
 ## Menu (hold den enkel)

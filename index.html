@@ -233,17 +233,18 @@
   }
   /* Character sheet */
   .cs .top{display:flex;align-items:center;gap:22px;margin:0 0 20px}
-  .portraet{display:inline-block;vertical-align:middle;flex:none;width:156px;aspect-ratio:4/5;border-radius:50%;padding:7px;background:linear-gradient(140deg,#f3d88e,#8d621d 40%,#e2bd66 62%,#6f4b12);box-shadow:0 8px 16px rgba(50,25,5,.5),0 0 0 2px #2b1c10}
-  .portraet img,.portraet .intet{box-sizing:border-box;display:block;width:100%;height:100%;border-radius:50%;object-fit:cover;object-position:50% 30%;border:3px solid #2b1c10}
+  .portraet{position:relative;display:inline-block;vertical-align:middle;flex:none;width:156px;aspect-ratio:4/5}
+  .portraet::after{content:"";position:absolute;inset:0;background:url(img/ramme.webp) center/100% 100% no-repeat;filter:drop-shadow(0 5px 6px rgba(30,15,3,.55));pointer-events:none}
+  .portraet img,.portraet .intet{box-sizing:border-box;position:absolute;inset:11% 13.5%;display:block;width:73%;height:78%;border-radius:50%;object-fit:cover;object-position:50% 30%;background:#2b1c10}
   .portraet .intet{display:flex;align-items:center;justify-content:center;background:url(img/laeder.jpg);color:#e9c675;font:3.4rem 'MedievalSharp',serif}
   .cs .top h3{margin:0;font-size:2.7rem;line-height:1;text-shadow:0 1px 0 #fff8e2}
   .titel{font-size:1.25rem;margin:6px 0 2px}
   .vitale{display:grid;grid-template-columns:140px 160px 1fr;gap:18px;align-items:center;margin-bottom:22px}
   .skjold{position:relative;text-align:center;filter:drop-shadow(0 6px 6px rgba(50,25,5,.45))}
-  .skjold svg{display:block;width:100%}
+  .skjold img{display:block;width:100%;height:auto}
   .skjold b,.skjold span{position:absolute;left:0;right:0;font-family:'MedievalSharp',serif;font-weight:normal;color:#ffeec4;text-shadow:0 2px 2px #1d0a02}
   .skjold b{top:25%;font-size:3.3rem;line-height:1.1}
-  .skjold span{top:65%;font-size:.95rem;letter-spacing:.14em}
+  .skjold span{top:60%;font-size:.95rem;letter-spacing:.14em}
   .liv{text-align:center}
   .flaske{display:block;width:120px;margin:0 auto;filter:drop-shadow(0 6px 6px rgba(50,25,5,.4))}
   .vaeske{transition:transform .7s cubic-bezier(.3,1.4,.5,1)}
@@ -252,16 +253,14 @@
   .hpmidl{display:flex;justify-content:center;align-items:center;gap:6px;margin-top:5px;font-size:.82rem;color:var(--soft)}
   .cs .hpmidl input{width:54px;text-align:center;padding:1px}
   .skilte{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
-  .skilt{flex:1 1 86px;max-width:132px;align-self:stretch;min-height:76px;display:flex;flex-direction:column;justify-content:center;text-align:center;padding:9px 5px;border-radius:4px;border:1px solid #2b1c10;
-    background:radial-gradient(circle at 7px 7px,#f7e3ab 0 2px,#533806 3px,transparent 4px),radial-gradient(circle at calc(100% - 7px) 7px,#f7e3ab 0 2px,#533806 3px,transparent 4px),linear-gradient(rgba(0,0,0,.05),rgba(0,0,0,.35)),url(img/laeder.jpg) 0 0/260px;
-    box-shadow:inset 0 0 0 3px rgba(201,154,61,.6),0 4px 8px rgba(50,25,5,.35);color:#f3e2b8}
-  .skilt b{font:1.65rem 'MedievalSharp',serif;color:#ffe3a1;text-shadow:0 2px 2px #000}
+  .skilt{flex:1 1 86px;max-width:132px;align-self:stretch;min-height:76px;display:flex;flex-direction:column;justify-content:center;text-align:center;box-sizing:border-box;padding:10px 4px;border:16px solid transparent;border-image:url(img/skilt.webp) 40 fill/16px stretch;color:var(--mar-d);filter:drop-shadow(0 3px 4px rgba(50,25,5,.4))}
+  .skilt b{font:1.65rem 'MedievalSharp',serif;color:var(--mar-d);text-shadow:0 1px 0 rgba(255,248,226,.7)}
   .skilt span{font-size:.68rem;text-transform:uppercase;letter-spacing:.02em}
   .medaljer{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;padding:14px 0 18px;margin-bottom:6px;border-top:3px double var(--gold-l);border-bottom:3px double var(--gold-l)}
   .medalje{display:flex;flex-direction:column;align-items:center;min-width:0}
   .medalje span{font:.95rem 'MedievalSharp',serif;color:var(--mar-d);margin-bottom:6px;max-width:100%;overflow-wrap:anywhere;text-align:center}
-  .ring{width:min(96px,100%);aspect-ratio:1;border-radius:50%;padding:7px;background:conic-gradient(from 20deg,#f3d88e,#8d621d,#e2bd66,#6f4b12,#f3d88e,#8d621d,#f3d88e);box-shadow:0 5px 9px rgba(50,25,5,.45),0 0 0 2px #2b1c10}
-  .ring b{display:flex;width:100%;height:100%;align-items:center;justify-content:center;border-radius:50%;background:radial-gradient(circle at 40% 30%,#fff7e0,#e8d3a4);box-shadow:inset 0 3px 8px rgba(80,45,10,.55);font:2.1rem 'MedievalSharp',serif;color:var(--mar-d)}
+  .ring{width:min(104px,100%);aspect-ratio:1;background:url(img/medaljon.webp) center/100% 100% no-repeat;filter:drop-shadow(0 5px 6px rgba(50,25,5,.5));display:flex;align-items:center;justify-content:center}
+  .ring b{font:1.9rem 'MedievalSharp',serif;color:#ffeec4;text-shadow:0 2px 2px #1d0a02}
   .medalje i{position:relative;margin-top:-13px;min-width:38px;text-align:center;font-style:normal;font-size:1rem;padding:1px 8px;border-radius:12px;background:var(--mar-d);color:#fbeecb;border:2px solid var(--gold-l)}
   .cs .cols{gap:26px}
   .cs .cols>div{min-width:0}
@@ -270,10 +269,9 @@
   .mk{display:inline-block;width:8px;height:8px;margin:0 8px 1px 1px;transform:rotate(45deg);border:1.5px solid #8a6434}
   .mk.on{background:var(--mar);border-color:var(--mar-d);box-shadow:0 0 0 1.5px var(--gold-l)}
   /* Små portrætter */
-  .portraet.mid{width:62px;padding:3px;box-shadow:0 4px 8px rgba(50,25,5,.4),0 0 0 1px #2b1c10}
-  .portraet.mini{width:30px;padding:2px;margin-right:7px;box-shadow:0 1px 3px rgba(50,25,5,.4),0 0 0 1px #2b1c10}
-  .portraet.mid img,.portraet.mid .intet{border-width:2px}
-  .portraet.mini img,.portraet.mini .intet{border-width:1px}
+  .portraet.mid{width:62px}
+  .portraet.mini{width:30px;margin-right:7px}
+  .portraet.mini::after{filter:drop-shadow(0 1px 2px rgba(30,15,3,.5))}
   .portraet.mid .intet{font-size:1.5rem} .portraet.mini .intet{font-size:.8rem}
   .ghead{display:flex;gap:12px;align-items:center;margin-bottom:4px}
   .ghead h3{margin:0}
@@ -484,10 +482,7 @@ function sheetView(d){
     <div class="navn"><h3>${esc(d.name)}</h3><div class="titel">${[d.cls,d.race].filter(Boolean).map(esc).join(" · ")}</div><div class="subtle">${[d.bg,d.align].filter(Boolean).map(esc).join(" · ")}</div></div>
   </div>
   <div class="vitale">
-    <div class="skjold"><svg viewBox="0 0 120 140" aria-hidden="true"><defs><linearGradient id="staal" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e9e6de"/><stop offset=".5" stop-color="#9d978b"/><stop offset="1" stop-color="#d5d0c4"/></linearGradient></defs>
-      <path d="M60 4c18 10 36 13 54 13v50c0 36-22 56-54 69C28 123 6 103 6 67V17c18 0 36-3 54-13z" fill="url(#staal)" stroke="#2b1c10" stroke-width="4"/>
-      <path d="M60 17c14 7 28 10 42 11v39c0 28-17 44-42 55-25-11-42-27-42-55V28c14-1 28-4 42-11z" fill="#6d2020" stroke="#c99a3d" stroke-width="3"/>
-      <g fill="#c99a3d" stroke="#2b1c10"><circle cx="14" cy="25" r="3.5"/><circle cx="106" cy="25" r="3.5"/><circle cx="60" cy="129" r="3.5"/></g></svg>
+    <div class="skjold"><img src="img/skjold.webp" alt="" aria-hidden="true">
       <b>${esc(d.ac)}</b><span>AC</span></div>
     <div class="liv">${hpFlaske(d.hpcur,d.hpmax)}
       <div class="hpfelt"><input type="number" id="hpc" value="${esc(d.hpcur)}" aria-label="HP nu" data-max="${esc(d.hpmax)}"> <span>/ ${esc(d.hpmax)} HP</span></div>
