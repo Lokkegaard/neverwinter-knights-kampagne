@@ -38,7 +38,7 @@
   .seal{display:block;width:120px;height:auto;margin:6px auto 0;filter:drop-shadow(0 3px 4px rgba(60,20,10,.35))}
   nav{display:flex;flex-wrap:wrap;gap:5px;padding:0 6px}
   nav button{flex:1 1 90px;min-width:90px;box-sizing:border-box;padding:3px 4px 4px;font-size:1rem;color:#ead7b0;text-shadow:0 1px 2px #000;cursor:pointer;position:relative;background:none;border:15px solid transparent;border-bottom-width:12px;border-image:url(img/fane.webp) 52 fill/15px 15px 12px stretch;border-radius:0;margin-bottom:-2px;filter:drop-shadow(0 -1px 2px rgba(0,0,0,.4))}
-  nav button .ik{display:inline-block;width:24px;height:24px;vertical-align:-7px;margin-right:6px;background:url(img/ikoner.webp) calc(var(--x)*-24px) calc(var(--y)*-24px)/72px 72px no-repeat;filter:drop-shadow(0 1px 1px rgba(0,0,0,.6))}
+  nav button .ik,#logpill .ik{display:inline-block;width:24px;height:24px;vertical-align:-7px;margin-right:6px;background:url(img/ikoner.webp) calc(var(--x)*-24px) calc(var(--y)*-24px)/72px 72px no-repeat;filter:drop-shadow(0 1px 1px rgba(0,0,0,.6))}
   nav button:hover{filter:brightness(1.2) drop-shadow(0 -1px 2px rgba(0,0,0,.4))}
   nav button.on{border-image:url(img/fane-aktiv.webp) 52 fill/15px 15px 12px stretch;color:var(--mar-d);text-shadow:none;filter:none;margin-bottom:-4px;padding-bottom:6px}
   main{background:radial-gradient(ellipse at 50% 50%,transparent 62%,rgba(139,90,32,.34) 100%),linear-gradient(90deg,rgba(120,72,22,.28),transparent 26px,transparent calc(100% - 26px),rgba(120,72,22,.28)),linear-gradient(rgba(120,72,22,.26),transparent 22px,transparent calc(100% - 22px),rgba(120,72,22,.26)),url(img/pergament.jpg) 0 0/760px;padding:30px 28px 40px}
@@ -1087,7 +1087,7 @@ async function drawLog(){
 function drawLogPill(){
   ["logpill","logov"].forEach(i=>{const e=document.getElementById(i); if(e) e.remove();});
   if(!isDm()) return;
-  const p=document.createElement("button"); p.id="logpill"; p.className="b"; p.textContent="✎ Noter hændelse";
+  const p=document.createElement("button"); p.id="logpill"; p.className="b"; p.innerHTML='<span class="ik" style="--x:2;--y:1" aria-hidden="true"></span>Noter hændelse';
   p.onclick=()=>{
     if($("#logov")) return;
     const o=document.createElement("div"); o.id="logov";
