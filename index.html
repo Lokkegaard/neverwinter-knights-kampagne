@@ -108,8 +108,7 @@
   details.ref td:first-child{white-space:nowrap;font-weight:bold;width:1%}
   .dl{margin-top:8px;max-height:220px;overflow:auto} .dl div{border-bottom:1px dotted var(--bd);padding:3px 0;font-size:.95rem}
   .dl b{display:inline-block;min-width:44px;font-size:1.2rem;color:var(--mar-d)} .dl .crit b{color:var(--green)} .dl .fumble b{color:#a00}
-  .snotes{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
-  .snotes textarea{min-height:150px}
+  textarea.snotes{width:100%;min-height:220px}
   .readbox{background:#fffaf0;border-left:5px solid var(--mar);border-radius:3px;padding:10px 14px;margin:10px 0;font-style:italic;line-height:1.5;white-space:pre-wrap}
   #dmov{position:fixed;inset:0;background:rgba(20,12,6,.88);z-index:70;display:flex;align-items:center;justify-content:center;padding:14px;overflow:auto;cursor:zoom-out}
   #dmov img{max-width:100%;max-height:100%}
@@ -958,8 +957,10 @@ const REF={
   ["Runde / bevægelse","En runde er 6 sekunder. Et felt er 1,5 m."]]
 };
 const DMKEYS=[["scene","Aktuel scene"],["npcs","NPC'er og navne"],["husk","Husk til næste gang"]];
+// Én fri tekst i dm/screen.notes. Gamle felter (scene, npcs, husk) samles første gang, og bliver liggende urørt.
+const dmNotesText=n=>n.notes!==undefined?n.notes:DMKEYS.filter(([k])=>n[k]).map(([k,l])=>l+"\n"+n[k]).join("\n\n");
 const refHtml=()=>`<details class="ref"><summary>Hurtigreference</summary>${Object.entries(REF).map(([t,rows])=>`<details class="ref"><summary>${t}</summary><table>${rows.map(r=>`<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td></tr>`).join("")}</table></details>`).join("")}</details>`;
-const notesHtml=notes=>`<details class="ref"><summary>Mine noter</summary><div class="snotes">${DMKEYS.map(([k,l])=>`<div><label class="subtle">${l}</label><textarea data-sn="${k}">${esc(notes[k]||"")}</textarea></div>`).join("")}</div><div class="subtle" id="snst">Gemmes automatisk, når du forlader et felt. Spillerne kan ikke se dem.</div></details>`;
+const notesHtml=notes=>`<details class="ref"><summary>Mine noter</summary><textarea data-sn="notes" class="snotes" placeholder="Aktuel scene, NPC'er og navne, husk til næste gang ...">${esc(dmNotesText(notes))}</textarea><div class="subtle" id="snst">Gemmes automatisk, når du forlader feltet. Spillerne kan ikke se det.</div></details>`;
 
 // ---------- Eventyr: importér og kør et færdigt eventyr ----------
 // adventures/{slug}: titel, scener (oplæsning, DM-tekst, checks, encounters, fund), kort (thumbnails), done, given. Kun DM.
