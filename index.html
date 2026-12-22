@@ -152,6 +152,8 @@
   .velkomst{position:fixed;inset:0;z-index:60;background:rgba(20,12,6,.78);display:flex;padding:14px;overflow:auto}
   .velkomst>div{margin:auto;max-width:460px;box-sizing:border-box;width:100%;padding:20px;text-align:center;background:url(img/pergament.jpg);border:3px double var(--gold);border-radius:6px}
   .velkomst img{width:72px;height:72px}
+  #aften:not(:empty){margin:10px 12px 0;padding:8px 12px;text-align:center;background:url(img/pergament.jpg);border:3px double var(--gold);border-radius:6px}
+  #aften p{margin:2px 0} #aften .hvem span{display:inline-block;margin:0 8px} #aften .row{justify-content:center}
   nav button .n{font-style:normal;display:inline-block;min-width:20px;margin-left:6px;padding:0 5px;border-radius:10px;background:radial-gradient(circle at 35% 28%,#e0665c,#8a2a26 70%);color:#fff;font-size:.8rem;line-height:20px;text-shadow:none;box-shadow:0 1px 3px #000}
   .cs h4,.lvl h4{font-family:'MedievalSharp',serif;font-weight:normal;letter-spacing:.06em;font-size:.95rem;border-bottom:3px double var(--gold-l)}
   .lvl h4{margin:10px 0 0;color:var(--mar-d);text-transform:uppercase}
@@ -315,6 +317,7 @@
     <div class="who" id="who"></div>
   </header>
   <nav id="nav" style="display:none"></nav>
+  <div id="aften"></div>
   <div id="sub"></div>
   <main id="main"><div class="box">Indlæser ...</div></main>
   <footer>Private noter kan kun du se på siden. Beskeder ses kun af dig og din DM. Resten kan din DM se.</footer>
@@ -905,7 +908,7 @@ VIEWS.admin=async()=>{
   <p class="subtle">Filen indeholder DM-viden og private beskeder. Del den ikke.</p>`;
 };
 // Samlinger i backup. diaries er bevidst ikke med (kun ejeren kan læse dem).
-const BACKUP=["users","characters","journal","threads","lore","loot","purse","notes","encounters","live","adventures","adventureImgs","handouts","handoutImgs","dm"];
+const BACKUP=["users","characters","journal","aften","threads","lore","loot","purse","notes","encounters","live","adventures","adventureImgs","handouts","handoutImgs","dm"];
 const hentBackup=async()=>{
   const data={}, hent=async p=>{ data[p]=await docs(collection(db,...p.split("/"))); };
   for(const p of [...BACKUP,...Object.keys(CHARS).map(k=>`chats/${k}/messages`)]) await hent(p);
@@ -1340,7 +1343,8 @@ function bordScene(){
   const sel=$("#bsc"); if(sel&&A){ sel.value=advScene; [...sel.options].forEach(o=>{const x=(A.scenes||[]).find(s=>s.id===o.value); if(x) o.textContent=((A.done||{})[x.id]?"✓ ":"")+x.title;}); }
 }
 VIEWS.bord=async()=>{
-  const [sn,pl,advs,hs,,al]=await Promise.all([getDoc(doc(db,"dm","screen")),getDoc(doc(db,"dm","plan")),docs(collection(db,"adventures")),docs(collection(db,"handouts")),trLoad(),dmAlerts().catch(()=>"")]);
+  const [sn,pl,advs,hs,,al,an]=await Promise.all([getDoc(doc(db,"dm","screen")),getDoc(doc(db,"dm","plan")),docs(collection(db,"adventures")),docs(collection(db,"handouts")),trLoad(),dmAlerts().catch(()=>""),getDoc(doc(db,"aften","next")).catch(()=>null)]);
+  if(an) aften=an.exists()?an.data():null;
   const pos=sn.exists()?sn.data():{}; bordPlan=pl.exists()?pl.data():null; advMsg="";
   A=advs.find(a=>a.id===pos.adv)||null;
   if(A){ const sc=A.scenes||[]; advScene=sc.some(x=>x.id===pos.sceneId)?pos.sceneId:(sc.find(x=>!(A.done||{})[x.id])||sc[0]||{}).id; } else advScene=null;
@@ -1348,7 +1352,7 @@ VIEWS.bord=async()=>{
   const plan=bordPlan?`<details class="ref"><summary>Sessionsplan: ${esc(bordPlan.title||"")} <span class="subtle">${bordPlan.updated?new Date(bordPlan.updated).toLocaleDateString("da-DK",{day:"numeric",month:"long"}):""}</span></summary>
     ${bordPlan.recap?`<div class="readbox">${esc(bordPlan.recap)}<div class="row" style="margin-top:6px"><button class="b small" data-brecap>Vis resumé for spillerne</button></div></div>`:""}${(bordPlan.sections||[]).map(x=>`<h4>${esc(x.h)}</h4>${advParas(x.t)}`).join("")}</details>`
     :`<div class="box" style="margin-bottom:8px">Ingen sessionsplan endnu. Skriv /forbered-session til Claude før næste spilaften.</div>`;
-  return `<h2>Spilbord</h2>${al}<div id="bshow"></div><div class="err" id="amsg"></div>
+  return `<h2>Spilbord</h2>${al}${aftenForm()}<div id="bshow"></div><div class="err" id="amsg"></div>
   <div class="bord"><div>${plan}${notesHtml(pos)}${refHtml()}
     <div class="row" style="margin-bottom:8px"><select id="badv" style="width:auto"><option value="">Vælg eventyr ...</option>${advs.map(a=>`<option value="${esc(a.id)}" ${A&&A.id===a.id?"selected":""}>${esc(a.title)}</option>`).join("")}</select><button class="b small red" data-bflow>Historiekort</button>
     ${A?`<select id="bsc" style="width:auto;max-width:100%">${groups.map(g=>`<optgroup label="${esc(g)}">${(A.scenes||[]).filter(s=>(s.group||"")===g).map(s=>`<option value="${esc(s.id)}" ${s.id===advScene?"selected":""}>${(A.done||{})[s.id]?"✓ ":""}${esc(s.title)}</option>`).join("")}</optgroup>`).join("")}</select>
@@ -1364,6 +1368,7 @@ VIEWS.bord=async()=>{
   </aside></div>`;
 };
 bind.bord=()=>{
+  bindAften();
   const dice=()=>{ $("#bdlog").innerHTML=DLOG.slice(0,5).map(r=>`<div class="${r.nat===20?"crit":r.nat===1?"fumble":""}"><b>${r.total}</b> ${esc(r.text)}</div>`).join(""); };
   const goto=id=>{ advScene=id; bordScene(); return setDoc(doc(db,"dm","screen"),{adv:A.id,sceneId:id},{merge:true}); };
   const step=n=>{ const sc=A.scenes||[], i=sc.findIndex(s=>s.id===advScene)+n; if(sc[i]) return goto(sc[i].id); };
@@ -1650,15 +1655,43 @@ function drawShow(){
   }
 }
 
+// ---------- Næste spilaften ----------
+// aften/next = {dato,tid,sted} (DM). aften/{helt} = {svar: ja|nej, dato}. Et svar gælder kun den dato, det blev givet til.
+let aften=null, svar={}, aftenFejl="";
+const idag=()=>new Date().toLocaleDateString("sv-SE");
+const aftenTekst=a=>[new Date(a.dato+"T12:00").toLocaleDateString("da-DK",{weekday:"long",day:"numeric",month:"long"}),a.tid?"kl. "+a.tid:"",a.sted].filter(Boolean).join(", ");
+function watchAften(){
+  badgeUnsubs.push(onSnapshot(doc(db,"aften","next"),s=>{ aften=s.exists()?s.data():null; drawAften(); },()=>{}));
+  Object.keys(CHARS).forEach(k=>badgeUnsubs.push(onSnapshot(doc(db,"aften",k),s=>{ svar[k]=s.exists()?s.data():null; drawAften(); },()=>{})));
+}
+function drawAften(){
+  const el=$("#aften"); if(!el) return;
+  if(!user || !aften || !aften.dato || aften.dato<idag()){ el.innerHTML=""; return; }
+  const af=k=>svar[k]&&svar[k].dato===aften.dato?svar[k].svar:"", mig=profile.role==="player"&&CHARS[profile.character]?profile.character:"";
+  el.innerHTML=`<p><b>Næste spilaften:</b> ${esc(aftenTekst(aften))}</p>
+    <p class="hvem">${Object.keys(CHARS).map(k=>`<span>${esc(CHARS[k].split(" ")[0])}: <b>${af(k)==="ja"?"kommer":af(k)==="nej"?"kommer ikke":"ikke svaret"}</b></span>`).join("")}</p>
+    ${mig?`<div class="row">${[["ja","Jeg kommer"],["nej","Jeg kan ikke"]].map(([v,l])=>`<button class="b small ${af(mig)===v?"":"red"}" type="button" data-svar="${v}" aria-pressed="${af(mig)===v}">${l}</button>`).join("")}</div>`:""}${aftenFejl?`<div class="err">${esc(aftenFejl)}</div>`:""}`;
+  el.querySelectorAll("[data-svar]").forEach(b=>b.onclick=async()=>{ aftenFejl="";
+    try{ await setDoc(doc(db,"aften",mig),{svar:b.dataset.svar,dato:aften.dato}); }catch(e){ aftenFejl="Kunne ikke gemme: "+e.message; drawAften(); } });
+}
+// DM's formular på Spilbordet
+const aftenForm=()=>fold(aften&&aften.dato>=idag()?"Ret næste spilaften":"+ Næste spilaften",`<form class="f" id="af"><div class="row"><div><label for="a_dato">Dato</label><input type="date" id="a_dato" required min="${idag()}" value="${esc(aften?.dato||"")}"></div><div><label for="a_tid">Klokken</label><input type="time" id="a_tid" value="${esc(aften?.tid||"")}"></div></div><label for="a_sted">Sted</label><input id="a_sted" value="${esc(aften?.sted||"")}"><div class="row"><button class="b" type="submit">Gem</button><button class="b red" type="button" id="a_slet">Fjern datoen</button></div><div class="err" id="a_err"></div></form>`);
+function bindAften(){
+  const f=$("#af"); if(!f) return;
+  const gem=async op=>{ try{ await op(); render(); }catch(e){ $("#a_err").textContent="Fejl: "+e.message; } };
+  f.onsubmit=e=>{ e.preventDefault(); gem(()=>setDoc(doc(db,"aften","next"),{dato:$("#a_dato").value,tid:$("#a_tid").value,sted:$("#a_sted").value.trim()})); };
+  $("#a_slet").onclick=()=>gem(()=>deleteDoc(doc(db,"aften","next")));
+}
+
 // ---------- Beskeder mellem DM og én spiller ----------
 // chats/{char}/messages: {from: dm|player, body, created, read}. Kun DM og den spiller, der har karakteren, kan læse.
 let chat={}, chatWith="dorin", badgeUnsubs=[], lvlPending=false, chatErr="";
 const chatKey=()=>isDm()?chatWith:profile.character;
 const mySide=()=>isDm()?"dm":"player";
 const unread=c=>(chat[c]||[]).filter(m=>!m.read && m.from!==mySide()).length;
-function stopBadges(){ badgeUnsubs.forEach(u=>u()); badgeUnsubs=[]; nuTekst={}; frisk.historie.clear(); frisk.skatte.clear(); chat={}; lvlPending=false; chatErr=""; }
+function stopBadges(){ badgeUnsubs.forEach(u=>u()); badgeUnsubs=[]; aften=null; svar={}; aftenFejl=""; drawAften(); nuTekst={}; frisk.historie.clear(); frisk.skatte.clear(); chat={}; lvlPending=false; chatErr=""; }
 function watchBadges(){
-  stopBadges();
+  stopBadges(); watchAften();
   const chars=isDm()?Object.keys(CHARS):(profile.character?[profile.character]:[]);
   chars.forEach(c=>badgeUnsubs.push(onSnapshot(collection(db,"chats",c,"messages"),
     s=>{ chat[c]=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.created-b.created); drawChat(); drawBadges(); },

@@ -30,6 +30,15 @@ service cloud.firestore {
       allow read: if isDm() || (member() && resource.data.published == true);
       allow write: if isDm();
     }
+    // Næste spilaften: DM sætter datoen, hver spiller svarer for sin egen helt, alle medlemmer kan se svarene
+    match /aften/{id} {
+      allow read: if member();
+      allow write: if isDm();
+      allow create, update: if member() && id == myChar() && id in ['dorin','rosilys','saelos']
+        && request.resource.data.keys().hasOnly(['svar','dato'])
+        && request.resource.data.svar in ['ja','nej']
+        && request.resource.data.dato is string && request.resource.data.dato.size() == 10;
+    }
     // Initiativtracker: DM's private tilstand og den filtrerede live-visning til spillerne
     match /encounters/{id} {
       allow read, write: if isDm();
