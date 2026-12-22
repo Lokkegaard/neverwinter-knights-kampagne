@@ -146,6 +146,8 @@
   nav button .segl{position:absolute;top:-12px;right:-8px;width:24px;height:24px;background:url(img/segl.png) center/contain no-repeat;filter:drop-shadow(0 1px 2px #000)}
   .ny h3::before,tr.ny td:first-child::before,.entry.ny>p:first-child::before{content:"";display:inline-block;width:18px;height:18px;margin-right:6px;vertical-align:-3px;background:url(img/segl.png) center/contain no-repeat}
   .entry.jr.ny>p::before{content:none}
+  .soeg{margin:0 0 10px} .soeg input{width:100%;box-sizing:border-box}
+  [data-nid][hidden],#main h4[hidden]{display:none !important}
   nav button .n{font-style:normal;display:inline-block;min-width:20px;margin-left:6px;padding:0 5px;border-radius:10px;background:radial-gradient(circle at 35% 28%,#e0665c,#8a2a26 70%);color:#fff;font-size:.8rem;line-height:20px;text-shadow:none;box-shadow:0 1px 3px #000}
   .cs h4,.lvl h4{font-family:'MedievalSharp',serif;font-weight:normal;letter-spacing:.06em;font-size:.95rem;border-bottom:3px double var(--gold-l)}
   .lvl h4{margin:10px 0 0;color:var(--mar-d);text-transform:uppercase}
@@ -624,7 +626,7 @@ VIEWS.historie=async()=>{
     ${isDm()?fold("+ Ny tråd",`<form class="f" id="tf"><label>Ny tråd</label><input id="tt" required><label><input type="checkbox" id="tp" checked> Synlig for spillere</label><div class="row"><button class="b" type="submit">Tilføj</button></div></form>`):""}</details>`;
   const entries=list.map(e=>`<div class="entry jr ${e.published?"":"draft"}" data-nid="j:${e.id}"><div class="head"><h3>${esc(e.title)}</h3><span class="badge ${e.published?(e.status==="I gang"?"ongoing":""):"draft"}">${e.published?esc(e.status):e.draft?"Udkast":"Skjult for spillere"}</span></div>${(e.body||[]).map(p=>`<p>${esc(p)}</p>`).join("")}${isDm()&&e.draft?`${e.target?`<p class="subtle">Tilføjes til "${esc((list.find(x=>x.id===e.target)||{}).title||"?")}", når du udgiver.</p>`:""}<button class="b small" data-pub="${e.id}">Udgiv</button> `:""}${isDm()?`<button class="b small" data-edit="${e.id}">Ret</button> <button class="b small red" data-del="${e.id}">Slet</button>`:""}</div>`).join("")||`<div class="box">Ingen indlæg endnu.</div>`;
   const form=isDm()?`<div id="jadd">${fold("+ Nyt indlæg",`<form class="f" id="jf"><input type="hidden" id="jid"><label>Titel</label><input id="jt" required><label>Sortering (tal)</label><input id="js" type="number" value="${list.length+1}"><label>Status</label><select id="jst"><option>Afsluttet</option><option>I gang</option><option>Planlagt</option></select><label>Tekst (tom linje = nyt afsnit)</label><textarea id="jb" style="min-height:220px"></textarea><label><input type="checkbox" id="jp" checked> Synlig for spillere (fjern flueben for planlagte eventyr)</label><div class="row"><button class="b" type="submit">Gem</button></div></form>`)}</div>`:"";
-  return `<h2>Historien</h2>${threads}${loreHtml(lore)}${entries}${form}`;
+  return `<h2>Historien</h2><div class="soeg"><input type="search" id="soeg" placeholder="Søg i historien, tråde, personer og steder" aria-label="Søg i Historien"><div class="subtle" id="soegst" role="status"></div></div>${threads}${loreHtml(lore)}${entries}${form}`;
 };
 // NPC'er og steder: lore/{id} = {type: npc|sted, name, text, published}. Skjult, til DM viser den.
 const LORETYPER=[["npc","Personer"],["sted","Steder"]];
@@ -645,8 +647,27 @@ function bindLore(){
     if(!d.name) return;
     id? await setDoc(ref(id),d,{merge:true}) : await addDoc(collection(db,"lore"),d); await igen(); };
 }
+// Søgning: alle ord skal stå i samme indlæg, tråd eller opslag
+function bindSoeg(){
+  const felt=$("#soeg"); if(!felt) return;
+  let foer=null;   // hvilke folder der var åbne, før man søgte
+  felt.oninput=()=>{
+    const ord=felt.value.toLocaleLowerCase("da").split(/\s+/).filter(Boolean);
+    const folder=[...document.querySelectorAll("#main details.ref")];
+    if(ord.length && !foer) foer=folder.map(d=>d.open);
+    let n=0;
+    document.querySelectorAll("#main [data-nid]").forEach(e=>{
+      const t=[...e.querySelectorAll("h3,p")].map(x=>x.textContent).join(" ").toLocaleLowerCase("da");
+      const med=ord.every(o=>t.includes(o)); e.hidden=!med; if(med) n++; });
+    folder.forEach((d,i)=>{ if(ord.length) d.open=!!d.querySelector("[data-nid]:not([hidden])");
+      else if(foer) d.open=foer[i];
+      d.querySelectorAll("h4").forEach(h=>{ let x=h.nextElementSibling, vis=false; while(x&&x.matches("[data-nid]")){ vis=vis||!x.hidden; x=x.nextElementSibling; } h.hidden=!vis; }); });
+    if(!ord.length) foer=null;
+    $("#soegst").textContent=ord.length?(n?`${n} fundet`:"Intet fundet"):"";
+  };
+}
 bind.historie=()=>{
-  bindLore();
+  bindLore(); bindSoeg();
   document.querySelectorAll("[data-pub]").forEach(b=>b.onclick=async()=>{
     if(!confirm("Udgive for spillerne?")) return;
     const ref=doc(db,"journal",b.dataset.pub), e=(await getDoc(ref)).data();
