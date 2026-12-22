@@ -456,6 +456,42 @@ function hpFlaske(cur,max){
   const p=Math.max(0,Math.min(1,Number(cur||0)/(Number(max)||1)));
   return `<div class="flaske" aria-hidden="true"><img src="img/flaske.webp" alt=""><img class="tom" src="img/flaske.webp" alt="" style="clip-path:${flaskeClip(p)}"></div>`;
 }
+// ---------- Hvile (D&D 5e 2014) ----------
+let hvil=null, hvilMsg="";   // hvil = den helt, hvis korte hvile er åben
+const hitDice=d=>{ const m=String(d.hd||"").match(/(\d+)\s*d\s*(\d+)/i); if(!m) return null;
+  const total=+m[1], brugt=Math.max(0,Math.min(total,Number(d.hdbrugt)||0)); return {total,die:+m[2],brugt,rest:total-brugt}; };
+const nulSlots=t=>lines(t).map(l=>{ const a=l.split("|").map(s=>s.trim()); if(a.length>1) a[2]="0"; return a.join(" | "); }).join("\n");
+const langHvile=d=>{ const h=hitDice(d), max=Number(d.hpmax)||0;
+  return {...d,hpcur:max||d.hpcur,hptemp:0,slots:nulSlots(d.slots),...(h?{hdbrugt:Math.max(0,h.brugt-Math.max(1,Math.floor(h.total/2)))}:{})}; };
+const brugHitDie=(d,slag)=>{ const h=hitDice(d), cur=Number(d.hpcur)||0, max=Number(d.hpmax)||0;
+  const hp=Math.min(Math.max(max,cur),cur+Math.max(0,slag+amod((d.ab||{}).con)));
+  return {sd:{...d,hpcur:hp,hdbrugt:h.brugt+1},fik:hp-cur}; };
+const erPagt=d=>{ const p=parseCls(d.cls); return !!p && CLASSES[p.cls].slots==="pact"; };
+function hvilHtml(d){
+  const h=hitDice(d), con=amod((d.ab||{}).con), aaben=hvil===myChar();
+  const panel=aaben?`<div class="box hvil">${h?`<p>Hit Dice tilbage: <b>${h.rest} af ${h.total}</b> (d${h.die}). Hver giver slaget ${sg(con)} i HP.</p>
+    ${h.rest?`<div class="row"><label for="hv_slag">Slag på d${h.die}</label><input type="number" id="hv_slag" min="1" max="${h.die}" style="width:80px"><button class="b small" type="button" id="hv_roll">Slå</button><button class="b small" type="button" id="hv_brug">Brug Hit Die</button></div>`:`<p class="subtle">Ingen Hit Dice tilbage før en lang hvile.</p>`}`:`<p class="subtle">Skriv Hit Dice på sheetet som fx 3d10, så kan de bruges her.</p>`}
+    <div class="row"><button class="b small" type="button" id="hv_done">Afslut kort hvile</button></div></div>`:"";
+  return `<div class="row" style="margin:6px 0"><button class="b" type="button" id="hv_kort">Kort hvile</button><button class="b" type="button" id="hv_lang">Lang hvile</button><span class="subtle" role="status">${esc(hvilMsg)}</span></div>${panel}`;
+}
+function bindHvil(load,save){
+  const k=$("#hv_kort"); if(!k) return;
+  k.onclick=()=>{ hvil=hvil===myChar()?null:myChar(); hvilMsg=""; render(); };
+  $("#hv_lang").onclick=async()=>{ if(!confirm("Tag en lang hvile? HP og spell slots fyldes op, og halvdelen af Hit Dice kommer igen.")) return;
+    await save(langHvile(await load())); hvil=null; hvilMsg="Udhvilet."; render(); };
+  const slag=$("#hv_slag");
+  if(slag){
+    $("#hv_roll").onclick=async()=>{ const h=hitDice(await load()); slag.value=1+Math.floor(Math.random()*h.die); };
+    $("#hv_brug").onclick=async e=>{ const b=e.currentTarget; b.disabled=true;
+      const d=await load(), h=hitDice(d), v=Number(slag.value);
+      if(!h||!h.rest) return render();
+      if(!Number.isInteger(v)||v<1||v>h.die){ hvilMsg=`Skriv et slag fra 1 til ${h.die}, eller tryk Slå.`; return render(); }
+      const r=brugHitDie(d,v); await save(r.sd); hvilMsg=`Du fik ${r.fik} HP.`; render(); };
+  }
+  const done=$("#hv_done"); if(done) done.onclick=async()=>{ const d=await load();
+    if(erPagt(d)){ await save({...d,slots:nulSlots(d.slots)}); hvilMsg="Dine pact slots er tilbage."; } else hvilMsg="";
+    hvil=null; render(); };
+}
 function sheetView(d){
   const ab=d.ab||{}, pb=Number(d.prof||2), sv=d.sv||[], sk=d.sk||[];
   const skilt=(l,v)=>`<div class="skilt"><b>${esc(v)}</b><span>${l}</span></div>`;
@@ -478,8 +514,9 @@ function sheetView(d){
     <div class="liv">${hpFlaske(d.hpcur,d.hpmax)}
       <div class="hpfelt"><input type="number" id="hpc" value="${esc(d.hpcur)}" aria-label="HP nu" data-max="${esc(d.hpmax)}"> <span>/ ${esc(d.hpmax)} HP</span></div>
       <div class="hpmidl"><span>Midlertidig</span><input type="number" id="hpt" value="${esc(d.hptemp||0)}" aria-label="Midlertidig HP"></div></div>
-    <div class="skilte">${skilt("Færdigheds&shy;bonus",sg(pb))}${skilt("Initiativ",d.init)}${skilt("Fart",d.speed)}${skilt("Passiv Perception",pp)}${skilt("Hit Dice",d.hd)}</div>
+    <div class="skilte">${skilt("Færdigheds&shy;bonus",sg(pb))}${skilt("Initiativ",d.init)}${skilt("Fart",d.speed)}${skilt("Passiv Perception",pp)}${skilt("Hit Dice",(h=>h?`${h.rest}/${h.total} d${h.die}`:d.hd)(hitDice(d)))}</div>
   </div>
+  ${hvilHtml(d)}
   <div class="medaljer">${abil}</div>
   <div class="cols"><div><h4>Saving throws</h4><ul>${saves}</ul><h4>Færdigheder</h4><ul>${skills}</ul></div>
   <div><h4>Angreb</h4>${atk?`<div class="tw"><table><tr><th>Navn</th><th>Bonus</th><th>Skade</th></tr>${atk}</table></div>`:"<div class=subtle>Ingen</div>"}<h4>Egenskaber</h4><div class="pre">${esc(d.feat)}</div><h4>Sprog og øvrige færdigheder</h4><div class="pre">${esc(d.langs)}</div></div>
@@ -589,6 +626,7 @@ bind.helt=()=>{
   const e=$("#sedit"); if(e) e.onclick=()=>{sheetEdit=true;render();};
   const gl=$("#glvl"); if(gl) gl.onclick=async()=>{ await setDoc(ref(),{levelup:!!gl.dataset.on},{merge:true}); render(); };
   bindLvl();
+  bindHvil(load,d=>setDoc(ref(),{sd:d},{merge:true}));
   const bf=$("#bf"); if(bf) bf.onsubmit=async ev=>{ev.preventDefault(); await setDoc(ref(),{bio:$("#bt").value},{merge:true}); render();};
   const qs=async()=>{const s=await getDoc(ref()); return (s.exists()&&s.data().qs)||[];};
   const qf=$("#qf"); if(qf) qf.onsubmit=async ev=>{ev.preventDefault(); const q=await qs(); q.push({t:$("#qt").value,a:""}); await setDoc(ref(),{qs:q},{merge:true}); render();};

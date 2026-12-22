@@ -35,7 +35,7 @@ Siden: https://lokkegaard.github.io/neverwinter-knights-kampagne/
 - `threads`: `{text, published}` (åbne tråde).
 - `loot`: `{owner: dorin|rosilys|saelos|faelles|ufordelt|ikke-hentet|solgt, item, qty, source, note}`. Skjulte genstande ligger hos `ikke-hentet` (vises som "Skjult / ikke hentet"). Det gamle felt `hidden` bruges ikke mere, og reglerne afviser `hidden:true`.
 - `notes`: `{author, about, body, visibility: private|shared|all, sharedWith[], created}`.
-- `characters/{char}`: `{bio, sd: {...sheet-data...}, qs: [{t, a}]}`. `sd` er det levende character sheet (stats, saves, skills, angreb, udstyr, spells, slots, HP). `qs` er spørgsmål fra DM, som spilleren får ved login. `levelup: true` sættes af DM i Gruppen og giver spilleren level up-guiden på sheetet (D&D 5e 2014, ikke multiclass).
+- `characters/{char}`: `{bio, sd: {...sheet-data...}, qs: [{t, a}]}`. `sd` er det levende character sheet (stats, saves, skills, angreb, udstyr, spells, slots, HP). `qs` er spørgsmål fra DM, som spilleren får ved login. `sd.hdbrugt` er brugte Hit Dice (Kort hvile og Lang hvile på sheetet). `levelup: true` sættes af DM i Gruppen og giver spilleren level up-guiden på sheetet (D&D 5e 2014, ikke multiclass).
 - `diaries/{uid}/entries/{id}` (kun ejeren, heller ikke DM): `{title, about, body, created}`, noter markeret "Kun mig" i fanen Noter.
 - `chats/{char}/messages/{id}` (DM og den spiller): `{from: dm|player, body, created, read}`, fanen Beskeder.
 - `encounters/current` (kun DM): initiativtrackerens fulde tilstand. `live/current`: den filtrerede version spillerne ser (ingen skjulte væsener, ingen monster-HP-tal).
