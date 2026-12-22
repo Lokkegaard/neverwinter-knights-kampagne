@@ -367,6 +367,9 @@
   @keyframes braek-v{0%{transform:scale(.6);opacity:0}25%,55%{transform:scale(1);opacity:1}100%{transform:translate(-90px,40px) rotate(-24deg);opacity:0}}
   @keyframes braek-h{0%{transform:scale(.6);opacity:0}25%,55%{transform:scale(1);opacity:1}100%{transform:translate(90px,40px) rotate(24deg);opacity:0}}
   #hov.forsegl .in{animation:frem .5s .7s ease both}
+  .fys{display:flex;justify-content:center;align-items:center;gap:6px;margin-top:4px;font-size:.95rem;width:100%}
+  #terningd{width:min(92vw,340px);box-sizing:border-box;background:url(img/pergament.jpg);border:3px double var(--gold);border-radius:8px;color:var(--ink);padding:16px}
+  #terningd::backdrop{background:rgba(20,10,5,.6)} #terningd form{margin:0;padding:0;border:0;outline:0;background:none;box-shadow:none} #terningd form::before,#terningd form::after{display:none} #terningd input{width:100%;box-sizing:border-box;font-size:1.4rem;text-align:center}
   #bord3d{position:fixed;inset:0;pointer-events:none;z-index:55;opacity:0;visibility:hidden;transition:opacity .4s,visibility .4s}
   #bord3d.vis{opacity:1;visibility:visible}
   @media (prefers-reduced-motion:reduce){ .gloed i,.segl,.gnist,#blink{display:none} .gloed::before,#main.skift>*,.flaske.skvulp,.flaske.lav,#slag li,#slag li.fumble,#hov.forsegl .in{animation:none} }
@@ -451,7 +454,8 @@ onAuthStateChanged(auth, async u=>{
 });
 
 function start(){
-  $("#who").innerHTML = `${esc(user.email)} ${isDm()?"(DM)":profile.character?"("+esc(CHARS[profile.character])+")":""}<button id="out">Log ud</button>`;
+  $("#who").innerHTML = `${esc(user.email)} ${isDm()?"(DM)":profile.character?"("+esc(CHARS[profile.character])+")":""}<button id="out">Log ud</button><label class="chk fys"><input type="checkbox" id="fys" ${fysisk()?"checked":""}> Jeg slår selv terningerne</label>`;
+  $("#fys").onchange=e=>{ try{ localStorage.setItem("fysisk",e.target.checked?"1":""); }catch{} };
   $("#out").onclick=()=>signOut(auth);
   if(profile.role==="pending"){
     $("#nav").style.display="none";
@@ -753,11 +757,36 @@ function watchKamp(){
 }
 // Ét d20-slag for en helt, hvor tilstande og udmattelse er regnet med. Deles med gruppen.
 async function heltSlag(char,label,bonus,type,d){
-  const e=tilstandEffekt(alleCond(char,d),type,slagMode); slagMode=""; const m=$("#smode"); if(m) m.value="";
-  const r=e.fejl.length?{total:0,nat:0,text:`fejler automatisk (${e.fejl.join(", ")})`}:d20Slag(bonus,e.mode,Number(d.udm)||0);
+  const e=tilstandEffekt(alleCond(char,d),type,slagMode);
+  const r=e.fejl.length?{total:0,nat:0,text:`fejler automatisk (${e.fejl.join(", ")})`}:await slaaD20(bonus,e.mode,Number(d.udm)||0,label);
+  if(!r) return null;   // annulleret: fordel/ulempe bliver stående
+  slagMode=""; const m=$("#smode"); if(m) m.value="";
   if(!e.fejl.length&&e.grund.length) r.text+=` · ${e.grund.join(", ")}`;
   if(char) await sendSlag(char,label,r);
   return r;
+}
+// ---------- Fysiske terninger ----------
+const fysisk=()=>{ try{ return localStorage.getItem("fysisk")==="1"; }catch{ return false; } };
+// Spørger om øjnene. felter = [{l,min,max}]. Giver tallene, eller null ved annullering.
+function spoergTerninger(titel,felter){
+  return new Promise(res=>{
+    const el=document.createElement("dialog"); el.id="terningd";
+    el.innerHTML=`<form method="dialog" class="f"><h3>${esc(titel)}</h3><p class="subtle">Tast det, terningerne viser, uden bonus.</p>${felter.map((x,i)=>`<label for="tf${i}">${esc(x.l)}</label><input id="tf${i}" type="number" inputmode="numeric" min="${x.min}" max="${x.max}" step="1" required>`).join("")}<div class="row"><button class="b" type="submit" value="ok">Brug slaget</button><button class="b red" type="submit" value="" formnovalidate>Annuller</button></div></form>`;
+    el.onclose=()=>{ const v=el.returnValue==="ok"?felter.map((x,i)=>Number(el.querySelector("#tf"+i).value)):null; el.remove(); res(v); };
+    document.body.appendChild(el); el.showModal();
+  });
+}
+async function slaaD20(bonus,mode,udm,titel){
+  if(!fysisk()) return d20Slag(bonus,mode,udm);
+  const f={min:1,max:20};
+  const v=await spoergTerninger(titel+(mode?` (${mode==="adv"?"fordel":"ulempe"})`:""),mode?[{l:"Første d20",...f},{l:"Anden d20",...f}]:[{l:"d20",...f}]); if(!v) return null;
+  let i=0; const r=d20Slag(bonus,mode,udm,()=>(v[i++]-.5)/20); r.text+=" · fysisk"; return r;
+}
+async function slaaUdtryk(udtryk,titel){
+  const t=(udtrykLed(udtryk)||[]).filter(x=>x.f);
+  if(!fysisk()||!t.length) return rollExpr(udtryk);
+  const v=await spoergTerninger(titel,t.map(x=>({l:`${x.n}d${x.f}${x.n>1?" (i alt)":""}`,min:x.n,max:x.n*x.f})));
+  return v&&manuelSlag(udtryk,v);
 }
 // ---------- Genstande og potions på sheetet ----------
 // Spillere må ikke rette i loot. En drukket potion noteres i brug/{id} = {loot, who, created}, og DM's side trækker den fra antallet.
@@ -784,7 +813,7 @@ function bindGods(load,save){
     const l=loot.find(x=>x.id===b.dataset.drik); if(!l||!confirm(`Drik ${l.item}? Det er en Bonus Action.`)) return;
     b.disabled=true;
     try{
-      const r=rollExpr(potionTerning(l.item));
+      const r=await slaaUdtryk(potionTerning(l.item),l.item); if(!r){ b.disabled=false; return; }
       await addDoc(collection(db,"brug"),{loot:l.id,who:char,created:Date.now()});
       const d=await load(), max=Number(d.hpmax)||0, hp=Math.min(max||Infinity,Math.max(0,Number(d.hpcur)||0)+r.total);
       await save({...d,hpcur:hp,ds:{s:0,f:0}});
@@ -846,7 +875,7 @@ async function visSpell(navn,load){
   el.onclick=async e=>{
     const b=e.target.closest("[data-mr],[data-mb],[data-spatk]"); if(!b) return;
     const navnet=$("#spx h3")?.textContent||"Spell";
-    const angreb=b.dataset.mr===undefined, label=`${navnet}: ${angreb?"spell attack":b.dataset.mr}`, r=angreb?await heltSlag(who,label,Number(b.dataset.spatk??b.dataset.mb),"angreb",d):rollExpr(b.dataset.mr);
+    const angreb=b.dataset.mr===undefined, label=`${navnet}: ${angreb?"spell attack":b.dataset.mr}`, r=angreb?await heltSlag(who,label,Number(b.dataset.spatk??b.dataset.mb),"angreb",d):await slaaUdtryk(b.dataset.mr,label);
     if(!r) return; $("#spres").innerHTML=`<p class="box">${esc(label)}: <b>${r.total}</b> <span class="subtle">${esc(r.text)}</span></p>`;
     if(who&&!angreb) await sendSlag(who,label,{total:r.total,text:r.text,nat:0});
   };
@@ -860,13 +889,14 @@ function bindArk(load,save){
   const m=$("#smode"); if(m) m.onchange=()=>slagMode=m.value;
   document.querySelectorAll("[data-slag]").forEach(b=>b.onclick=async()=>{ const d=await load(), navn=b.dataset.slag;
     const evne=ABS.find(([k,n])=>navn===n+" save"), type=b.dataset.angreb!==undefined?"angreb":evne?"save:"+evne[0]:navn==="Initiativ"?"init":"check";
-    const r=await heltSlag(myChar(),navn,Number(b.dataset.bonus),type,d); if(b.dataset.angreb!==undefined) kritKlar=r.nat===20?myChar()+b.dataset.angreb:""; });
-  document.querySelectorAll("[data-skade]").forEach(b=>b.onclick=async()=>{ const krit=kritKlar===myChar()+b.dataset.vaaben, r=rollExpr(skadeUdtryk(b.dataset.skade,krit)); if(!r) return;
+    const r=await heltSlag(myChar(),navn,Number(b.dataset.bonus),type,d); if(r&&b.dataset.angreb!==undefined) kritKlar=r.nat===20?myChar()+b.dataset.angreb:""; });
+  document.querySelectorAll("[data-skade]").forEach(b=>b.onclick=async()=>{ const krit=kritKlar===myChar()+b.dataset.vaaben, r=await slaaUdtryk(skadeUdtryk(b.dataset.skade,krit),`${b.dataset.vaaben}: skade${krit?" (kritisk)":""}`); if(!r) return;
     kritKlar=""; await sendSlag(myChar(),`${b.dataset.vaaben}: skade${krit?" (kritisk)":""}`,{total:Math.max(0,r.total),text:r.text,nat:0}); });
   document.querySelectorAll("[data-prep]").forEach(c=>c.onchange=async()=>{ const d=await load(), set=new Set(forberedte(d)); c.checked?set.add(c.dataset.prep):set.delete(c.dataset.prep); await save({...d,prep:[...set]}); render(); });
   document.querySelectorAll("[data-ds]").forEach(c=>c.onchange=async()=>{ const d=await load(), n=Number(c.dataset.n); dsMsg=""; await save({...d,ds:{...(d.ds||{s:0,f:0}),[c.dataset.ds]:c.checked?n:n-1}}); render(); });
-  const r=$("#dsroll"); if(r) r.onclick=async()=>{ r.disabled=true; const d=await load(), n=1+Math.floor(Math.random()*20), straf=2*(Number(d.udm)||0), x=doedsSlag(d.ds,n,straf);
-    await sendSlag(myChar(),"Dødssave",{total:n-straf,text:`d20 ${n}${straf?` - ${straf} udmattelse`:""}`,nat:n});
+  const r=$("#dsroll"); if(r) r.onclick=async()=>{ r.disabled=true; const d=await load(), n=fysisk()?(await spoergTerninger("Dødssave",[{l:"d20",min:1,max:20}]))?.[0]:1+Math.floor(Math.random()*20); if(!n){ r.disabled=false; return; }
+    const straf=2*(Number(d.udm)||0), x=doedsSlag(d.ds,n,straf);
+    await sendSlag(myChar(),"Dødssave",{total:n-straf,text:`d20 ${n}${straf?` - ${straf} udmattelse`:""}${fysisk()?" · fysisk":""}`,nat:n});
     dsMsg=`Du slog ${n}.${x.hp?" Du vågner med 1 HP.":""}`; await save({...d,ds:x.ds,...(x.hp?{hpcur:x.hp}:{})}); render(); };
 }
 function sheetView(d){
@@ -1469,8 +1499,9 @@ bind.encounter=()=>{
     if(a.noteok!==undefined){ trNote=""; return trDraw(); }
     if(a.konc){ const k=T.cs.find(x=>x.id===a.kid); if(!k) return; delete k.konc; if(a.konc==="mist") k.cond=(k.cond||[]).filter(x=>x!=="Koncentration"); return trCommit(); }
     if(c&&(a.mr!==undefined||a.mb!==undefined)){
-      if(a.mr!==undefined){ const r=rollExpr(a.mr); if(!r) return; c.sidst=`Skade: ${r.total} (${r.text})`; }
-      else { const r=d20Slag(Number(a.mb),"",0); c.sidst=`${a.mb}: ${r.total} (${r.text})${r.nat===20?" · naturlig 20":r.nat===1?" · naturlig 1":""}`; }
+      const skade=a.mr!==undefined, r=skade?await slaaUdtryk(a.mr,`${c.name}: skade`):await slaaD20(Number(a.mb),"",0,`${c.name}: angreb ${a.mb}`); if(!r) return;
+      const k=T.cs.find(x=>x.id===c.id); if(!k) return;   // trackeren kan være skiftet ud, mens der blev tastet
+      k.sidst=skade?`Skade: ${r.total} (${r.text})`:`${a.mb}: ${r.total} (${r.text})${r.nat===20?" · naturlig 20":r.nat===1?" · naturlig 1":""}`;
       return trCommit();
     }
     if(c){
@@ -1668,7 +1699,7 @@ bind.kamp=()=>{
   bindPicker();
   const ib=$("#slaginit"); if(ib) ib.onclick=async()=>{ ib.disabled=true;
     try{ const snap=await getDoc(doc(db,"characters",myChar())), d=(snap.exists()&&snap.data().sd)||{}, m=String(d.init??"").match(/[-+]?\d+/);
-      const r=await heltSlag(myChar(),"Initiativ",m?Number(m[0]):amod((d.ab||{}).dex),"init",d); $("#initsvar").textContent=`Du slog ${r.total}.`; }
+      const r=await heltSlag(myChar(),"Initiativ",m?Number(m[0]):amod((d.ab||{}).dex),"init",d); if(r) $("#initsvar").textContent=`Du slog ${r.total}.`; }
     catch(e){ $("#initsvar").textContent="Kunne ikke slå: "+e.message; }
     ib.disabled=false; };
   const kortStop=bindKort(false), liveStop=onSnapshot(doc(db,"live","current"),s=>{ const el=$("#live"); if(el) el.innerHTML=liveHtml(s.exists()?s.data():null); },
@@ -1700,9 +1731,26 @@ function rollAdv(s,mode,rnd=Math.random){
   const pick=(mode==="adv")===(a.total>=b.total)?a:b;
   return {total:pick.total,nat:pick.nat,text:`${mode==="adv"?"Fordel":"Ulempe"}: ${a.total} | ${b.total} (${pick.text})`};
 }
+// Slag med rigtige terninger: spilleren taster øjnene (ét tal pr. terningetype), siden lægger bonus til.
+function udtrykLed(s){
+  const t=String(s).replace(/\s+/g,"").toLowerCase();
+  if(!/^[+-]?(\d*d\d+|\d+)([+-](\d*d\d+|\d+))*$/.test(t)) return null;
+  return [...t.matchAll(/([+-]?)(\d*)d(\d+)|([+-]?)(\d+)/g)].map(m=>m[3]?{neg:m[1]==="-",n:Number(m[2]||1),f:Number(m[3])}:{neg:m[4]==="-",v:Number(m[5])});
+}
+function manuelSlag(s,summer){
+  const led=udtrykLed(s); if(!led) return null;
+  let i=0, total=0, nat=null, text="";
+  for(const l of led){
+    const v=l.f?summer[i++]:l.v; total+=l.neg?-v:v;
+    text+=(l.neg?" - ":text?" + ":"")+(l.f?`${l.n}d${l.f} = ${v}`:v);
+    if(l.f===20&&l.n===1&&led.filter(x=>x.f).length===1) nat=v;
+  }
+  return {total,nat,text:text.trim()+" · fysisk"};
+}
 // Terningerne i et slags tekst, som 3D-bordet forstår dem: "2d6+1d8@3,4,5". Tom, hvis der intet er at vise.
 function terningNotation(text){
-  const t=String(text||""), d20=t.match(/d20 (\d+)(?: \| (\d+))?(?![\d\]])/);
+  const t=String(text||""); if(t.includes("fysisk")) return "";   // rigtige terninger rulles ikke igen
+  const d20=t.match(/d20 (\d+)(?: \| (\d+))?(?![\d\]])/);
   if(d20&&!t.includes("[")) return d20[2]?`2d20@${d20[1]},${d20[2]}`:`1d20@${d20[1]}`;
   const led=[...t.matchAll(/(\d+)d(\d+) \[([\d, ]+)\]/g)], tal=led.flatMap(m=>m[3].split(",").map(Number));
   if(!led.length||tal.length>20||led.some(m=>![4,6,8,10,12,20].includes(Number(m[2])))) return "";

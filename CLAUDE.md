@@ -6,6 +6,7 @@ Siden: https://neverwinterknights.dk/ (domæne hos Simply.com, DNS peger på Git
 ## Stak
 - Én fil: `index.html` (HTML, CSS og JS i ét, ES-moduler). Ingen build. Datafilerne ved siden af er `data/monstre.json` (hentes under Kamp), `data/spells.json` og `data/regler.json` (magiske genstande og regelordbog; hentes, når der slås op), alle fra SRD 5.2.1, CC-BY-4.0; kreditteringen i encounter-byggeren og spell-opslaget skal blive stående. Kun SRD-indhold må ligge i repoet.
 - 3D-terninger: `lib/dice-box-threejs.js` (MIT, v0.0.12, licensen ligger ved siden af), hentes ved første slag. Siden slår selv; `terningNotation` får terningerne til at lande på tallene. Brug ikke bibliotekets returværdier (forkerte for d4). d100 vises ikke i 3D.
+- Fysiske terninger: fluebenet "Jeg slår selv terningerne" (øverst, pr. enhed, `localStorage.fysisk`). Nye slag skal gå gennem `slaaD20`/`slaaUdtryk`, så tallet kan tastes ind.
 - Hosting: GitHub Pages fra `main`, repo `Lokkegaard/neverwinter-knights-kampagne`. Push til `main` deployer.
 - Backend: Firebase-projekt `neverwinter-knights` (Spark-plan, gratis). Auth (e-mail/kodeord) og Cloud Firestore.
 - Firebase-webconfig står i `index.html`. Den er offentlig af design. Sikkerheden ligger i `firestore.rules`.

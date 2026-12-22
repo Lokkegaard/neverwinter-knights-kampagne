@@ -48,3 +48,10 @@ test("3D-terningerne får de samme tal som slaget",()=>{
   assert.equal(terningNotation("1d100 [55]"),"");
   assert.equal(terningNotation("fejler automatisk (Lammet)"),"");
 });
+test("Fysiske terninger: siden lægger bonus til og ruller dem ikke igen",()=>{
+  const {manuelSlag,terningNotation,d20Slag}=blok("dice","manuelSlag,udtrykLed,terningNotation,d20Slag");
+  assert.deepEqual(manuelSlag("2d6+3",[7]),{total:10,nat:null,text:"2d6 = 7 + 3 · fysisk"});
+  assert.equal(manuelSlag("1d20",[20]).nat,20);
+  for(let v=1;v<=20;v++) assert.equal(d20Slag(0,"",0,()=>(v-.5)/20).nat,v);
+  assert.equal(terningNotation("d20 17 + 5 · fysisk"),"");
+});
