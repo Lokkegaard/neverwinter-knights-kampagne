@@ -644,7 +644,7 @@ function spellsHtml(d){
   const p=parseCls(d.cls), max=p&&PREP[p.cls]?PREP[p.cls][p.level]:0, prep=forberedte(d), L=spellLinjer(d.spells), knap=n=>`<button type="button" class="linkbtn" data-spell="${esc(n)}">${esc(n)}</button>`;
   const valgt=L.filter(x=>x.niveau!=="0").flatMap(x=>x.navne).filter(n=>prep.includes(n)).length;
   const tal=max&&L.some(x=>x.niveau!=="0")?`<div class="subtle">Forberedt: <b>${valgt} af ${max}</b>${valgt>max?" (for mange)":""}. Sæt flueben ved dem, du har forberedt.</div>`:"";
-  return tal+L.map(x=>`<h4>${x.niveau==="0"?"Cantrips":x.niveau?"Niveau "+esc(x.niveau):""}</h4>${x.niveau==="0"||!x.niveau?`<div class="prep">${x.navne.map(knap).join("")}</div>`:`<div class="prep">${x.navne.map(n=>`<span class="sp"><input type="checkbox" data-prep="${esc(n)}" aria-label="Forberedt: ${esc(n)}" ${prep.includes(n)?"checked":""}> ${knap(n)}</span>`).join("")}</div>`}`).join("")+`<div class="row" style="margin-top:8px"><button type="button" class="b small" data-spell="">Slå en spell op</button></div>`;
+  return tal+L.map(x=>`<h4>${x.niveau==="0"?"Cantrips":x.niveau?"Niveau "+esc(x.niveau):""}</h4>${x.niveau==="0"||!x.niveau?`<div class="prep">${x.navne.map(knap).join("")}</div>`:`<div class="prep">${x.navne.map(n=>`<span class="sp"><input type="checkbox" data-prep="${esc(n)}" aria-label="Forberedt: ${esc(n)}" ${prep.includes(n)?"checked":""}> ${knap(n)}</span>`).join("")}</div>`}`).join("")+`<div class="row" style="margin-top:8px"><button type="button" class="b small" data-spell="">Slå op i reglerne</button></div>`;
 }
 function doedsHtml(d){
   if(d.hpcur===""||d.hpcur===undefined||Number(d.hpcur)>0) return "";
@@ -698,7 +698,7 @@ function bindGods(load,save){
   const char=myChar(); let loot=[], brug=[], msg="";
   const tegn=()=>{
     const mine=loot.filter(l=>l.owner===char&&restAntal(l,brug)!==0), faelles=loot.filter(l=>l.owner!==char&&potionTerning(l.item)&&restAntal(l,brug)>0);
-    const raekke=l=>{ const n=restAntal(l,brug), t=potionTerning(l.item); return `<li><span>${esc(l.item)}${(n??l.qty)!=1&&(n??l.qty)?` <b>× ${esc(n??l.qty)}</b>`:""}${l.note?`<small>${esc(l.note)}</small>`:""}</span>${t&&n>0?`<button type="button" class="b small" data-drik="${esc(l.id)}">Drik (${t})</button>`:""}</li>`; };
+    const raekke=l=>{ const n=restAntal(l,brug), t=potionTerning(l.item); return `<li><span><button type="button" class="linkbtn" data-opslag="${esc(l.item)}">${esc(l.item)}</button>${(n??l.qty)!=1&&(n??l.qty)?` <b>× ${esc(n??l.qty)}</b>`:""}${l.note?`<small>${esc(l.note)}</small>`:""}</span>${t&&n>0?`<button type="button" class="b small" data-drik="${esc(l.id)}">Drik (${t})</button>`:""}</li>`; };
     el.innerHTML=`<h4>Genstande</h4>${mine.length?`<ul class="godsl">${mine.map(raekke).join("")}</ul>`:`<p class="subtle">Ingen genstande på dit navn under Skatte.</p>`}${faelles.length?`<h4>Fælles potions</h4><ul class="godsl">${faelles.map(raekke).join("")}</ul>`:""}<div class="subtle" role="status">${esc(msg)}</div>`;
   };
   const fejl=e=>console.warn("Genstande:",e.message);
@@ -728,25 +728,40 @@ function watchBrug(){
     return l.exists()?`${CHARS[b.data().who]||"DM"} drak ${l.data().item}`:null;
   }).then(tekst=>{ if(tekst) logAuto(tekst); }).catch(e=>console.warn("Potion ikke trukket fra:",e.message))),()=>{}));
 }
-// ---------- Spells fra SRD 5.2.1 ----------
-let SPELLS=null;
-const findSpell=n=>(SPELLS||[]).find(x=>x.n.toLowerCase()===String(n).replace(/\(.*?\)/g,"").trim().toLowerCase());
+// ---------- Opslag fra SRD 5.2.1: spells, magiske genstande og regler ----------
+let SPELLS=null, REGLER=null;
+// <opslag-logic>
+const opslagNoegle=n=>String(n).toLowerCase().replace(/\(.*?\)|\[.*?\]/g,"").replace(/,? \+1, \+2, or \+3/,"").replace(/\s+/g," ").trim();
+function findOpslag(liste,navn){
+  let k=opslagNoegle(navn); if(!k) return undefined;
+  if(/potions? of (\w+ )?healing/.test(String(navn).toLowerCase().replace(/[()]/g,""))) k="potions of healing";
+  return liste.find(x=>x.n.toLowerCase()===String(navn).trim().toLowerCase())||liste.find(x=>opslagNoegle(x.n)===k);
+}
+// </opslag-logic>
+const opslagListe=()=>[...(SPELLS||[]),...(REGLER?.ting||[]),...(REGLER?.regler||[])];
+async function hentOpslag(){
+  const hent=async f=>{ try{ const r=await fetch(f); if(r.ok) return await r.json(); }catch(e){ console.warn("Kunne ikke hente "+f,e.message); } return null; };
+  [SPELLS,REGLER]=await Promise.all([SPELLS||hent("data/spells.json"),REGLER||hent("data/regler.json")]);
+}
 function spellTekst(x){
-  return `<h3>${esc(x.n)}</h3><p class="subtle">${esc(x.h)}</p><dl class="spm">${[["Casting Time",x.t],["Range",x.r],["Components",x.c],["Duration",x.d]].map(([k,v])=>`<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}</dl><div class="pre">${statKnapper(x.x)}</div>`;
+  const felter=x.t===undefined?"":`<dl class="spm">${[["Casting Time",x.t],["Range",x.r],["Components",x.c],["Duration",x.d]].map(([k,v])=>`<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}</dl>`;
+  return `<h3>${esc(x.n)}</h3>${x.h?`<p class="subtle">${esc(x.h)}</p>`:""}${felter}<div class="pre">${statKnapper(x.x)}</div>`;
 }
 async function visSpell(navn,load){
-  if(!SPELLS) try{ const r=await fetch("data/spells.json"); if(r.ok) SPELLS=await r.json(); }catch(e){ console.warn("Spells kunne ikke hentes",e.message); }
+  await hentOpslag();
+  const alle=opslagListe(), find=n=>findOpslag(alle,n);
   let el=$("#spelld"); if(!el){ el=document.createElement("dialog"); el.id="spelld"; document.body.appendChild(el); }
-  const d=await load(), who=myChar();
+  const d=load?await load():{}, who=load?myChar():"";
   el.innerHTML=`<form method="dialog"><button class="b small" aria-label="Luk">Luk</button></form>
-    <label for="spq">Spell (engelsk navn)</label><input id="spq" list="splist" autocomplete="off" value="${esc(findSpell(navn)?.n||"")}" placeholder="fx Bless">
-    <datalist id="splist">${(SPELLS||[]).map(x=>`<option value="${esc(x.n)}">`).join("")}</datalist>
+    <label for="spq">Spell, genstand eller regel (engelsk)</label><input id="spq" list="splist" autocomplete="off" value="${esc(find(navn)?.n||"")}" placeholder="fx Bless, Bag of Holding, Prone">
+    <datalist id="splist">${alle.map(x=>`<option value="${esc(x.n)}">`).join("")}</datalist>
     ${d.spatk||d.spdc?`<p><b>${d.spdc?"Spell save DC "+esc(d.spdc):""}</b> ${d.spatk?`<button type="button" class="b small" data-spatk="${parseInt(d.spatk,10)||0}">Spell attack ${esc(d.spatk)}</button>`:""}</p>`:""}
     <div id="spres" role="status"></div><div id="spx"></div>
     <p class="subtle"><small>This work includes material from the System Reference Document 5.2.1 ("SRD 5.2.1") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.</small></p>`;
-  const vis=n=>{ const x=findSpell(n); $("#spx").innerHTML=x?spellTekst(x):n?`<p>"${esc(n)}" findes ikke i de frie regler. Slå den op i din bog.</p>`:""; $("#spres").textContent=""; };
+  const vis=n=>{ const x=find(n); $("#spx").innerHTML=x?spellTekst(x):n?`<p>"${esc(n)}" findes ikke i de frie regler. Slå den op i din bog.</p>`:""; $("#spres").textContent=""; };
   vis(navn);
-  $("#spq").oninput=e=>{ if(findSpell(e.target.value)) vis(e.target.value); };
+  $("#spq").oninput=e=>{ if(alle.some(x=>x.n.toLowerCase()===e.target.value.trim().toLowerCase())) vis(e.target.value); };
+  $("#spq").onchange=e=>vis(e.target.value);
   el.onclick=async e=>{
     const b=e.target.closest("[data-mr],[data-mb],[data-spatk]"); if(!b) return;
     const navnet=$("#spx h3")?.textContent||"Spell";
@@ -756,6 +771,8 @@ async function visSpell(navn,load){
   };
   if(!el.open) el.showModal();
 }
+// data-opslag uden for sheetet (Skatte, Spilbord, genstandslisten)
+document.addEventListener("click",e=>{ const b=e.target.closest("[data-opslag]"); if(b) visSpell(b.dataset.opslag); });
 function bindArk(load,save){
   bindTilst(load,save); bindGods(load,save);
   document.querySelectorAll("[data-spell]").forEach(b=>b.onclick=()=>visSpell(b.dataset.spell,load));
@@ -1041,7 +1058,7 @@ VIEWS.skatte=async()=>{
   const chips=["alle",...order].map(o=>`<button class="b small ${o===lootFilter?"":"red"}" data-lf="${o}">${o==="alle"?"Alle":esc(name(o))} (${o==="alle"?all.length:of(o).length})</button>`).join("");
   const show=lootFilter==="alle"?order.filter(o=>of(o).length):[lootFilter];
   const owners=isDm()?LOOTORDER:[me,"faelles"].filter(Boolean), def=owners.includes(lootFilter)?lootFilter:"faelles";
-  return `<h2>Skatte</h2>${await pungHtml()}<div class="row" style="justify-content:center">${chips}</div>
+  return `<h2>Skatte</h2>${await pungHtml()}<div class="row" style="justify-content:center">${chips}</div><div class="row" style="justify-content:center;margin-top:6px"><button type="button" class="b small" data-opslag="">Slå op i reglerne</button></div>
     ${show.map(o=>`<h3>${esc(name(o))}</h3>${lootTable(of(o),isDm()||o===me||o==="faelles")}`).join("")||`<div class="box">Intet loot endnu.</div>`}
     ${fold("+ Tilføj genstand",`<form class="f" id="lf2"><label>Genstand</label><input id="li" required><div class="row"><div><label>Antal</label><input id="lq" value="1"></div><div><label>Fra</label><input id="ls"></div><div><label>Til</label><select id="lw">${owners.map(o=>`<option value="${o}" ${o===def?"selected":""}>${o===me?"Mig":esc(CHARS[o]||OWNERS[o])}</option>`).join("")}</select></div></div><label>Note</label><input id="ln"><div class="row"><button class="b" type="submit">Tilføj</button></div></form>`)}`;
 };
@@ -1715,7 +1732,7 @@ const REF={
 const DMKEYS=[["scene","Aktuel scene"],["npcs","NPC'er og navne"],["husk","Husk til næste gang"]];
 // Én fri tekst i dm/screen.notes. Gamle felter (scene, npcs, husk) samles første gang, og bliver liggende urørt.
 const dmNotesText=n=>n.notes!==undefined?n.notes:DMKEYS.filter(([k])=>n[k]).map(([k,l])=>l+"\n"+n[k]).join("\n\n");
-const refHtml=()=>`<details class="ref"><summary>Hurtigreference</summary>${Object.entries(REF).map(([t,rows])=>`<details class="ref"><summary>${t}</summary><table>${rows.map(r=>`<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td></tr>`).join("")}</table></details>`).join("")}</details>`;
+const refHtml=()=>`<div class="row" style="margin-bottom:6px"><button type="button" class="b small" data-opslag="">Slå op i reglerne</button></div><details class="ref"><summary>Hurtigreference</summary>${Object.entries(REF).map(([t,rows])=>`<details class="ref"><summary>${t}</summary><table>${rows.map(r=>`<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td></tr>`).join("")}</table></details>`).join("")}</details>`;
 const notesHtml=notes=>`<details class="ref"><summary>Mine noter</summary><textarea data-sn="notes" class="snotes" placeholder="Aktuel scene, NPC'er og navne, husk til næste gang ...">${esc(dmNotesText(notes))}</textarea><div class="subtle" id="snst">Gemmes automatisk, når du forlader feltet. Spillerne kan ikke se det.</div></details>`;
 
 // ---------- Eventyr: importér og kør et færdigt eventyr ----------
