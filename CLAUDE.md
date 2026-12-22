@@ -1,7 +1,7 @@
 # Neverwinter Knights: Fejder & Feylys, logbog
 
 Logbogshjemmeside til Henriks D&D-kampagne (Henrik er DM). Spillerne er Dorrin (Paladin 3), Rosilys Morningdew og Saelos.
-Siden: https://lokkegaard.github.io/neverwinter-knights-kampagne/
+Siden: https://neverwinterknights.dk/ (domæne hos Simply.com, DNS peger på GitHub Pages; `CNAME` i repoet)
 
 ## Stak
 - Én fil: `index.html` (HTML, CSS og JS i ét, ES-moduler). Ingen build. Datafilerne ved siden af er `data/monstre.json` (hentes under Kamp), `data/spells.json` og `data/regler.json` (magiske genstande og regelordbog; hentes, når der slås op), alle fra SRD 5.2.1, CC-BY-4.0; kreditteringen i encounter-byggeren og spell-opslaget skal blive stående. Kun SRD-indhold må ligge i repoet.

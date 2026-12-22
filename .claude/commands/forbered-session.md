@@ -6,7 +6,7 @@ argument-hint: [evt. ønsker til næste spilaften]
 Lav planen for næste spilaften i "Neverwinter Knights". Henriks ønsker: `$ARGUMENTS`
 
 ## 1. Hent data
-Åbn https://lokkegaard.github.io/neverwinter-knights-kampagne/ i browserpanelet. Er Henrik ikke logget ind som DM, så bed ham logge ind (tast aldrig adgangskoden selv). Læs med JavaScript på siden:
+Åbn https://neverwinterknights.dk/ i browserpanelet. Er Henrik ikke logget ind som DM, så bed ham logge ind (tast aldrig adgangskoden selv). Læs med JavaScript på siden:
 
 ```js
 const {getApp}=await import("https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js");
