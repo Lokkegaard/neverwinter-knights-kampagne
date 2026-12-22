@@ -172,6 +172,7 @@
   .brik{position:absolute;box-sizing:border-box;padding:0;margin:0;border:0;border-radius:50%;background:url(img/medaljon.webp) center/100% 100%;display:flex;align-items:center;justify-content:center;overflow:hidden;container-type:inline-size}
   .brik img{width:84%;height:84%;border-radius:50%;object-fit:cover} .brik b{font:52cqw 'MedievalSharp',serif;color:#ffeec4;text-shadow:0 1px 2px #1d0a02;line-height:1}
   .brik.egen{cursor:pointer} .brik.sel{outline:3px solid #fff3b0;z-index:3} .brik.tur{box-shadow:0 0 0 3px #e8b955,0 0 10px 4px #e8b955;z-index:2} .brik.dead{filter:grayscale(1);opacity:.5} .brik.hid{opacity:.55;outline:2px dashed #fff}
+  .box.session{margin-bottom:10px} .session .row{align-items:center} .strin{margin-bottom:8px} .session table{width:100%}
   .box.svaer{text-align:center} .xpbar{height:10px;border:1px solid var(--gold);border-radius:6px;overflow:hidden;margin:6px auto;max-width:420px} .xpbar i{display:block;height:100%;background:var(--gold)} .xpbar.over i{background:var(--mar-d)}
   details.stat .pre{white-space:pre-wrap}
   .box.konc{border-color:var(--mar-d);text-align:center} details.stat{text-align:left;white-space:normal;max-width:320px} details.stat .b{margin:1px}
@@ -670,7 +671,7 @@ function sheetView(d){
   return `<div class="cs">
   <div class="top">
     ${portraet(myChar())}
-    <div class="navn"><h3>${esc(d.name)}</h3><div class="titel">${[d.cls,d.race].filter(Boolean).map(esc).join(" · ")}</div><div class="subtle">${[d.bg,d.align].filter(Boolean).map(esc).join(" · ")}</div></div>
+    <div class="navn"><h3>${esc(d.name)}</h3><div class="titel">${[d.cls,d.race].filter(Boolean).map(esc).join(" · ")}</div>${d.xp?`<div class="subtle">${tal(d.xp)} XP${parseCls(d.cls)&&naesteXp(parseCls(d.cls).level)!==null?` · level ${parseCls(d.cls).level+1} ved ${tal(naesteXp(parseCls(d.cls).level))}`:""}</div>`:""}<div class="subtle">${[d.bg,d.align].filter(Boolean).map(esc).join(" · ")}</div></div>
   </div>
   <div class="vitale">
     <div class="skjold"><img src="img/skjold.webp" alt="" aria-hidden="true">
@@ -1176,6 +1177,7 @@ function trEnd(){
   if(!confirm("Afslutte kampen? Monstre fjernes, heltene beholdes.")) return;
   const m=T.cs.filter(x=>x.kind==="monster"), down=T.cs.filter(x=>x.kind==="pc"&&x.hpmax>0&&x.hp<=0).map(x=>x.name);
   if(T.active) logAuto(`Kamp afsluttet efter ${T.round} ${T.round===1?"runde":"runder"}: ${T.name||"uden navn"}. ${m.filter(trSkip).length} af ${m.length} monstre nedkæmpet.${down.length?" Nede: "+down.join(", ")+".":""}`);
+  if(T.active) sesXpFraKamp(m.filter(trSkip)).catch(e=>console.warn("XP ikke talt med:",e.message));
   T.cs=T.cs.filter(x=>x.kind==="pc"); T.cs.forEach(x=>x.init=null); T.active=false; T.round=1; T.turnId=null; T.name="";
 }
 function trSkadet(c,foer,n){
@@ -1705,9 +1707,77 @@ function bordScene(){
   el.innerHTML=sc?advSceneHtml(sc):`<div class="box">Vælg et eventyr ovenfor.</div>`;
   const sel=$("#bsc"); if(sel&&A){ sel.value=advScene; [...sel.options].forEach(o=>{const x=(A.scenes||[]).find(s=>s.id===o.value); if(x) o.textContent=((A.done||{})[x.id]?"✓ ":"")+x.title;}); }
 }
+// ---------- Spilaften: opsamling, spil og afslutning. dm/session = {aktiv, start, trin, xp, givet} ----------
+// <session-logic>
+// XP der skal til for level 2, 3, ... 20 (SRD 5.2)
+const XPT=[0,300,900,2700,6500,14000,23000,34000,48000,64000,85000,100000,120000,140000,165000,195000,225000,265000,305000,355000];
+const naesteXp=level=>level>=20?null:XPT[level];
+const delXp=(xp,antal)=>antal>0?Math.floor(Math.max(0,xp)/antal):0;
+// </session-logic>
+const tal=n=>Number(n).toLocaleString("da-DK");
+let SES={};
+const sesRef=()=>doc(db,"dm","session");
+const sesGem=async aendret=>{ SES={...SES,...aendret}; await setDoc(sesRef(),aendret,{merge:true}); };
+async function sesXpFraKamp(faldne){
+  const x=trSvaerhed(faldne,[1],MONSTRE); const snap=await getDoc(sesRef()), d=snap.exists()?snap.data():{};
+  if(!d.aktiv) return;
+  if(x.xp) await setDoc(sesRef(),{xp:(d.xp||0)+x.xp,givet:false},{merge:true});
+  if(x.ukendt.length) logAuto(`XP ukendt for: ${x.ukendt.join(", ")}. Læg selv til ved afslutningen.`);
+}
+async function sesHtml(){
+  if(!SES.aktiv) return `<div class="row"><b>Ingen spilaften i gang.</b> <button class="b" data-ses="start">Start spilaften</button></div>`;
+  const trin=SES.trin||1;
+  const hoved=`<div class="row strin">${["Opsamling","Spil","Afslutning"].map((n,i)=>`<button class="b small ${trin===i+1?"":"red"}" data-ses="trin" data-n="${i+1}" ${trin===i+1?'aria-current="step"':""}>${i+1}. ${n}</button>`).join("")}</div>`;
+  if(trin===1) return hoved+(bordPlan?.recap?`<div class="readbox">${esc(bordPlan.recap)}</div><div class="row"><button class="b small" data-brecap>Vis resumé for spillerne</button>`:`<p class="subtle">Intet resumé. Skriv /forbered-session til Claude før spilaftenen.</p><div class="row">`)+`<button class="b" data-ses="trin" data-n="2">Videre til spil</button></div>`;
+  if(trin===2) return hoved+`<p>XP fra kampe i aften: <b>${tal(SES.xp||0)}</b></p><p class="subtle">Kør scenerne herunder. XP tælles op, hver gang du afslutter en kamp.</p><div class="row"><button class="b small" data-ses="kamp">Åbn trackeren</button><button class="b" data-ses="trin" data-n="3">Afslut aftenen</button></div>`;
+  const [ark,log,svar]=await Promise.all([Promise.all(Object.keys(CHARS).map(k=>getDoc(doc(db,"characters",k)))),getDoc(doc(db,"dm","log")),Promise.all(Object.keys(CHARS).map(k=>getDoc(doc(db,"aften",k))))]);
+  const helte=Object.keys(CHARS).map((k,i)=>({k,d:ark[i].exists()?ark[i].data():null,med:!(svar[i].exists()&&svar[i].data().svar==="nej"&&svar[i].data().dato===aften?.dato)})).filter(h=>h.d?.sd);
+  const raekker=helte.map(({k,d,med})=>{ const lv=parseCls(d.sd.cls)?.level||0, xp=Number(d.sd.xp)||0, maal=lv?naesteXp(lv):null, klar=maal!==null&&xp>=maal;
+    return `<tr><td><label class="chk"><input type="checkbox" data-med="${k}" ${med?"checked":""}> ${esc(CHARS[k])}</label></td><td>level ${lv||"?"}</td><td>${tal(xp)}${maal!==null?" / "+tal(maal):""} XP</td><td>${d.levelup?"Level up givet":klar?"<b>Klar til level up</b>":""}</td></tr>`; }).join("");
+  const siden=((log.exists()&&log.data().entries)||[]).filter(e=>e.created>=SES.start);
+  return hoved+`<h4>Deltog i aften</h4>${raekker?`<div class="trw"><table>${raekker}</table></div>`:`<p class="subtle">Ingen heltesheets endnu.</p>`}
+  <div class="row"><label for="sxp">XP til deling</label><input type="number" id="sxp" min="0" value="${SES.givet?0:SES.xp||0}" style="width:110px"><button class="b small" data-ses="xp">Del XP ud</button><button class="b small" data-ses="milepael">Giv level up (milepæl)</button></div>
+  <div class="subtle" id="sesmsg" role="status">${esc(SES.besked||"")}</div>
+  <details class="ref"><summary>Aftenens hændelser (${siden.length})</summary><ul class="loglist">${siden.map(e=>`<li>${esc(e.t)}</li>`).join("")}</ul></details>
+  <p class="subtle">Skriv /efter-session til Claude, så laves der et journaludkast. Sæt næste dato herunder.</p>
+  <div class="row"><button class="b red" data-ses="luk">Luk spilaftenen</button></div>`;
+}
+async function drawSession(){ const el=$("#session"); if(!el) return; const h=await sesHtml(); if($("#session")===el) el.innerHTML=h; }
+function bindSession(){
+  const el=$("#session"); if(!el) return;
+  drawSession().catch(e=>advSay("Fejl: "+e.message));
+  el.addEventListener("click",async e=>{
+    const b=e.target.closest("[data-ses]"); if(!b) return;
+    const hvad=b.dataset.ses, med=[...el.querySelectorAll("[data-med]:checked")].map(x=>x.dataset.med);
+    try{
+      b.disabled=true;
+      if(hvad==="kamp"){ view="encounter"; return render(); }
+      if(hvad==="start"){ await sesGem({aktiv:true,start:Date.now(),trin:1,xp:0,givet:false,besked:""}); logAuto("Spilaften startet"); }
+      if(hvad==="trin") await sesGem({trin:Number(b.dataset.n),besked:""});
+      if(hvad==="xp"){
+        const andel=delXp(Number($("#sxp").value)||0,med.length); if(!andel){ $("#sesmsg").textContent="Vælg mindst én helt og et XP-tal over 0."; b.disabled=false; return; }
+        for(const k of med){ const sd=(await getDoc(doc(db,"characters",k))).data().sd; await setDoc(doc(db,"characters",k),{sd:{xp:(Number(sd.xp)||0)+andel}},{merge:true}); }
+        await sesGem({givet:true,besked:`${tal(andel)} XP til hver.`}); logAuto(`${tal(andel)} XP til ${med.map(k=>CHARS[k]).join(", ")}`);
+      }
+      if(hvad==="milepael"){
+        if(!med.length||!confirm("Give level up til "+med.map(k=>CHARS[k]).join(", ")+"?")){ b.disabled=false; return; }
+        for(const k of med) await setDoc(doc(db,"characters",k),{levelup:true},{merge:true});
+        await sesGem({besked:"Level up givet."}); logAuto(`Level up (milepæl): ${med.map(k=>CHARS[k]).join(", ")}`);
+      }
+      if(hvad==="luk"){
+        if(!confirm(SES.xp&&!SES.givet?`Der er ${tal(SES.xp)} XP, som ikke er delt ud. Luk alligevel?`:"Lukke spilaftenen? Kort og handouts skjules for spillerne.")){ b.disabled=false; return; }
+        await hideShow(); const m=await getDoc(doc(db,"dm","map")); if(m.exists()&&m.data().on) await kortVis(false);
+        logAuto("Spilaften afsluttet"); await sesGem({aktiv:false,besked:""});
+      }
+      await drawSession();
+    }catch(err){ advSay("Kunne ikke gemme: "+err.message); b.disabled=false; }
+  });
+}
+
 VIEWS.bord=async()=>{
   const [sn,pl,advs,hs,,al,an]=await Promise.all([getDoc(doc(db,"dm","screen")),getDoc(doc(db,"dm","plan")),docs(collection(db,"adventures")),docs(collection(db,"handouts")),trLoad(),dmAlerts().catch(()=>""),getDoc(doc(db,"aften","next")).catch(()=>null)]);
   if(an) aften=an.exists()?an.data():null;
+  const ses=await getDoc(sesRef()); SES=ses.exists()?ses.data():{};
   const pos=sn.exists()?sn.data():{}; bordPlan=pl.exists()?pl.data():null; advMsg="";
   A=advs.find(a=>a.id===pos.adv)||null;
   if(A){ const sc=A.scenes||[]; advScene=sc.some(x=>x.id===pos.sceneId)?pos.sceneId:(sc.find(x=>!(A.done||{})[x.id])||sc[0]||{}).id; } else advScene=null;
@@ -1715,7 +1785,7 @@ VIEWS.bord=async()=>{
   const plan=bordPlan?`<details class="ref"><summary>Sessionsplan: ${esc(bordPlan.title||"")} <span class="subtle">${bordPlan.updated?new Date(bordPlan.updated).toLocaleDateString("da-DK",{day:"numeric",month:"long"}):""}</span></summary>
     ${bordPlan.recap?`<div class="readbox">${esc(bordPlan.recap)}<div class="row" style="margin-top:6px"><button class="b small" data-brecap>Vis resumé for spillerne</button></div></div>`:""}${(bordPlan.sections||[]).map(x=>`<h4>${esc(x.h)}</h4>${advParas(x.t)}`).join("")}</details>`
     :`<div class="box" style="margin-bottom:8px">Ingen sessionsplan endnu. Skriv /forbered-session til Claude før næste spilaften.</div>`;
-  return `<h2>Spilbord</h2>${al}${aftenForm()}<div id="bshow"></div><div class="err" id="amsg"></div>
+  return `<h2>Spilbord</h2>${al}<div class="box session" id="session"></div>${aftenForm()}<div id="bshow"></div><div class="err" id="amsg"></div>
   <div class="bord"><div>${plan}${notesHtml(pos)}${refHtml()}
     <div class="row" style="margin-bottom:8px"><select id="badv" style="width:auto"><option value="">Vælg eventyr ...</option>${advs.map(a=>`<option value="${esc(a.id)}" ${A&&A.id===a.id?"selected":""}>${esc(a.title)}</option>`).join("")}</select><button class="b small red" data-bflow>Historiekort</button>
     ${A?`<select id="bsc" style="width:auto;max-width:100%">${groups.map(g=>`<optgroup label="${esc(g)}">${(A.scenes||[]).filter(s=>(s.group||"")===g).map(s=>`<option value="${esc(s.id)}" ${s.id===advScene?"selected":""}>${(A.done||{})[s.id]?"✓ ":""}${esc(s.title)}</option>`).join("")}</optgroup>`).join("")}</select>
@@ -1731,7 +1801,7 @@ VIEWS.bord=async()=>{
   </aside></div>`;
 };
 bind.bord=()=>{
-  bindAften();
+  bindAften(); bindSession();
   const dice=()=>{ $("#bdlog").innerHTML=DLOG.slice(0,5).map(r=>`<div class="${r.nat===20?"crit":r.nat===1?"fumble":""}"><b>${r.total}</b> ${esc(r.text)}</div>`).join(""); };
   const goto=id=>{ advScene=id; bordScene(); return setDoc(doc(db,"dm","screen"),{adv:A.id,sceneId:id},{merge:true}); };
   const step=n=>{ const sc=A.scenes||[], i=sc.findIndex(s=>s.id===advScene)+n; if(sc[i]) return goto(sc[i].id); };
