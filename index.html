@@ -143,6 +143,9 @@
   button:focus-visible,summary:focus-visible{outline:2px solid #e8b955;outline-offset:2px}
   button.b:disabled{filter:grayscale(.6);cursor:default}
   button.linkbtn{background:none;border:0;padding:4px 0;font:inherit;color:var(--mar-d);text-decoration:underline;cursor:pointer}
+  nav button .segl{position:absolute;top:-12px;right:-8px;width:24px;height:24px;background:url(img/segl.png) center/contain no-repeat;filter:drop-shadow(0 1px 2px #000)}
+  .ny h3::before,tr.ny td:first-child::before,.entry.ny>p::before{content:"";display:inline-block;width:18px;height:18px;margin-right:6px;vertical-align:-3px;background:url(img/segl.png) center/contain no-repeat}
+  .entry.jr.ny>p::before{content:none}
   nav button .n{font-style:normal;display:inline-block;min-width:20px;margin-left:6px;padding:0 5px;border-radius:10px;background:radial-gradient(circle at 35% 28%,#e0665c,#8a2a26 70%);color:#fff;font-size:.8rem;line-height:20px;text-shadow:none;box-shadow:0 1px 3px #000}
   .cs h4,.lvl h4{font-family:'MedievalSharp',serif;font-weight:normal;letter-spacing:.06em;font-size:.95rem;border-bottom:3px double var(--gold-l)}
   .lvl h4{margin:10px 0 0;color:var(--mar-d);text-transform:uppercase}
@@ -423,6 +426,43 @@ async function askQuestions(){
 }
 
 let unsub=null, TABS=[];
+// ---------- Markering af nyt: segl på Historien og Skatte (kun spillere) ----------
+// Det sete gemmes i browseren pr. konto. Første gang på en enhed regnes alt som set.
+let nuTekst={}, frisk={historie:new Set(),skatte:new Set()};
+const setKey=v=>`nk-set:${user.uid}:${v}`;
+const hentSet=v=>{ try{ return JSON.parse(localStorage.getItem(setKey(v))); }catch(e){ return null; } };
+const gemSet=(v,m)=>{ try{ localStorage.setItem(setKey(v),JSON.stringify(m)); }catch(e){} };
+const nyeIds=(nu,set)=>Object.keys(nu).filter(id=>nu[id]!==set[id]);
+// aabnet = siden vises lige nu med de nye ting på, så de tæller som set
+function tjekNyt(v,aabnet){
+  const nu=nuTekst[v]; if(!nu) return;
+  let set=hentSet(v); if(!set){ gemSet(v,set=nu); }
+  let nye=nyeIds(nu,set);
+  if(aabnet && document.visibilityState==="visible"){ nye.forEach(id=>frisk[v].add(id)); gemSet(v,nu); nye=[]; }
+  if(view===v) document.querySelectorAll("[data-nid]").forEach(e=>e.classList.toggle("ny",frisk[v].has(e.dataset.nid)));
+  const b=document.querySelector(`#nav button[data-t="${v}"]`); if(!b) return;
+  let m=b.querySelector(".segl");
+  if(!nye.length){ if(m) m.remove(); return; }
+  if(!m){ m=document.createElement("span"); m.className="segl"; m.title="Nyt"; m.setAttribute("role","img"); m.setAttribute("aria-label","nyt"); b.appendChild(m); }
+}
+function holdOejeMedNyt(){
+  const me=profile.character, felter=a=>a.map(x=>x??"").join("|");
+  const dele={historie:[[query(collection(db,"journal"),where("published","==",true)),"j",d=>felter([d.title,...(d.body||[])])],
+      [query(collection(db,"threads"),where("published","==",true)),"t",d=>felter([d.text])]],
+    skatte:[...(me?[query(collection(db,"loot"),where("owner","==",me))]:[]),query(collection(db,"loot"),where("owner","in",SHARED))]
+      .map((q,i)=>[q,"l"+i,d=>felter([d.owner,d.item,d.qty,d.note])])};
+  Object.entries(dele).forEach(([v,kilder])=>{
+    const fik=kilder.map(()=>null);
+    kilder.forEach(([q,pre,tekst],i)=>badgeUnsubs.push(onSnapshot(q,s=>{
+      // loot-id'er er uden præfiks, så en genstand ikke bliver "ny" af at skifte liste
+      fik[i]=Object.fromEntries(s.docs.map(d=>[(v==="skatte"?"l:":pre+":")+d.id,tekst(d.data())]));
+      if(fik.includes(null)) return;
+      const foerst=!nuTekst[v]; nuTekst[v]=Object.assign({},...fik);
+      tjekNyt(v,foerst&&view===v);
+    },()=>{})));
+  });
+}
+document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") Object.keys(nuTekst).forEach(v=>tjekNyt(v,false)); });
 const fold=(label,html,open)=>`<details class="add" ${open?"open":""}><summary>${label}</summary>${html}</details>`;
 // Lukkes en foldet formular, glemmes det, man var ved at rette
 const bindFolds=()=>document.querySelectorAll("details.add").forEach(d=>d.addEventListener("toggle",()=>{
@@ -439,6 +479,7 @@ async function render(){
   $("#main").innerHTML=`<div class="box">Indlæser ...</div>`;
   try{ $("#main").innerHTML = await VIEWS[view](); bind[view]&&bind[view](); bindFolds(); }
   catch(e){ $("#main").innerHTML=`<div class="box">Kunne ikke hente data: ${esc(e.message)}</div>`; }
+  Object.keys(frisk).forEach(v=>{ if(v!==view) frisk[v].clear(); else tjekNyt(v,true); });
 }
 const dmPicker = () => isDm() ? `<p class="subtle" style="text-align:center">Helt: <select id="asc" style="width:auto">${Object.keys(CHARS).map(k=>`<option value="${k}" ${k===asChar?"selected":""}>${CHARS[k]}</option>`).join("")}</select></p>` : "";
 const bindPicker = () => { const s=$("#asc"); if(s) s.onchange=()=>{asChar=s.value;sheetEdit=false;lvlOpen=false;render();}; };
@@ -577,9 +618,9 @@ VIEWS.historie=async()=>{
   const [jl,th]=await Promise.all([docs(q("journal")),docs(q("threads"))]);
   const list=jl.sort((a,b)=>a.sort-b.sort), drafts=th.filter(t=>t.draft).length;
   const threads=`<details class="ref" ${isDm()&&drafts?"open":""}><summary>Åbne tråde (${th.length})${isDm()&&drafts?` <span class="subtle">${drafts} udkast</span>`:""}</summary>
-    ${th.map(t=>`<div class="entry ${t.published?"":"draft"}"><p>${esc(t.text)}</p>${isDm()&&t.draft?`<button class="b small" data-tpub="${t.id}">Udgiv</button> `:""}${isDm()?`<button class="b small red" data-tdel="${t.id}">Slet</button>`:""}</div>`).join("")||`<p class="subtle">Ingen åbne tråde.</p>`}
+    ${th.map(t=>`<div class="entry ${t.published?"":"draft"}" data-nid="t:${t.id}"><p>${esc(t.text)}</p>${isDm()&&t.draft?`<button class="b small" data-tpub="${t.id}">Udgiv</button> `:""}${isDm()?`<button class="b small red" data-tdel="${t.id}">Slet</button>`:""}</div>`).join("")||`<p class="subtle">Ingen åbne tråde.</p>`}
     ${isDm()?fold("+ Ny tråd",`<form class="f" id="tf"><label>Ny tråd</label><input id="tt" required><label><input type="checkbox" id="tp" checked> Synlig for spillere</label><div class="row"><button class="b" type="submit">Tilføj</button></div></form>`):""}</details>`;
-  const entries=list.map(e=>`<div class="entry jr ${e.published?"":"draft"}"><div class="head"><h3>${esc(e.title)}</h3><span class="badge ${e.published?(e.status==="I gang"?"ongoing":""):"draft"}">${e.published?esc(e.status):e.draft?"Udkast":"Skjult for spillere"}</span></div>${(e.body||[]).map(p=>`<p>${esc(p)}</p>`).join("")}${isDm()&&e.draft?`${e.target?`<p class="subtle">Tilføjes til "${esc((list.find(x=>x.id===e.target)||{}).title||"?")}", når du udgiver.</p>`:""}<button class="b small" data-pub="${e.id}">Udgiv</button> `:""}${isDm()?`<button class="b small" data-edit="${e.id}">Ret</button> <button class="b small red" data-del="${e.id}">Slet</button>`:""}</div>`).join("")||`<div class="box">Ingen indlæg endnu.</div>`;
+  const entries=list.map(e=>`<div class="entry jr ${e.published?"":"draft"}" data-nid="j:${e.id}"><div class="head"><h3>${esc(e.title)}</h3><span class="badge ${e.published?(e.status==="I gang"?"ongoing":""):"draft"}">${e.published?esc(e.status):e.draft?"Udkast":"Skjult for spillere"}</span></div>${(e.body||[]).map(p=>`<p>${esc(p)}</p>`).join("")}${isDm()&&e.draft?`${e.target?`<p class="subtle">Tilføjes til "${esc((list.find(x=>x.id===e.target)||{}).title||"?")}", når du udgiver.</p>`:""}<button class="b small" data-pub="${e.id}">Udgiv</button> `:""}${isDm()?`<button class="b small" data-edit="${e.id}">Ret</button> <button class="b small red" data-del="${e.id}">Slet</button>`:""}</div>`).join("")||`<div class="box">Ingen indlæg endnu.</div>`;
   const form=isDm()?`<div id="jadd">${fold("+ Nyt indlæg",`<form class="f" id="jf"><input type="hidden" id="jid"><label>Titel</label><input id="jt" required><label>Sortering (tal)</label><input id="js" type="number" value="${list.length+1}"><label>Status</label><select id="jst"><option>Afsluttet</option><option>I gang</option><option>Planlagt</option></select><label>Tekst (tom linje = nyt afsnit)</label><textarea id="jb" style="min-height:220px"></textarea><label><input type="checkbox" id="jp" checked> Synlig for spillere (fjern flueben for planlagte eventyr)</label><div class="row"><button class="b" type="submit">Gem</button></div></form>`)}</div>`:"";
   return `<h2>Historien</h2>${threads}${entries}${form}`;
 };
@@ -644,7 +685,7 @@ const LOOTORDER=["dorin","rosilys","saelos","faelles","ufordelt","ikke-hentet","
 let lootFilter="alle";
 function lootTable(rows,canDel){
   if(!rows.length) return `<div class="box">Intet her endnu.</div>`;
-  return `<div class="tw"><table><tr><th>Genstand</th><th>Antal</th><th>Fra</th><th>Note</th>${isDm()?"<th>Ejer</th>":""}<th></th></tr>${rows.map(r=>`<tr class="${r.owner==="ikke-hentet"?"out":""}"><td>${esc(r.item)}</td><td>${esc(r.qty)}</td><td>${esc(r.source)}</td><td>${esc(r.note)}</td>${isDm()?`<td><select data-lo="${r.id}" style="width:auto">${LOOTORDER.map(o=>`<option value="${o}" ${o===r.owner?"selected":""}>${CHARS[o]||OWNERS[o]}</option>`).join("")}</select></td>`:""}<td>${canDel?`<button class="b small red" data-ldel="${r.id}">Slet</button>`:""}</td></tr>`).join("")}</table></div>`;
+  return `<div class="tw"><table><tr><th>Genstand</th><th>Antal</th><th>Fra</th><th>Note</th>${isDm()?"<th>Ejer</th>":""}<th></th></tr>${rows.map(r=>`<tr class="${r.owner==="ikke-hentet"?"out":""}" data-nid="l:${r.id}"><td>${esc(r.item)}</td><td>${esc(r.qty)}</td><td>${esc(r.source)}</td><td>${esc(r.note)}</td>${isDm()?`<td><select data-lo="${r.id}" style="width:auto">${LOOTORDER.map(o=>`<option value="${o}" ${o===r.owner?"selected":""}>${CHARS[o]||OWNERS[o]}</option>`).join("")}</select></td>`:""}<td>${canDel?`<button class="b small red" data-ldel="${r.id}">Slet</button>`:""}</td></tr>`).join("")}</table></div>`;
 }
 // Gruppens pung: purse/{faelles|helt} = {gp,sp,cp}. Spillere ser fælles og egen, DM ser alle.
 // <purse-logic>
@@ -1550,7 +1591,7 @@ let chat={}, chatWith="dorin", badgeUnsubs=[], lvlPending=false, chatErr="";
 const chatKey=()=>isDm()?chatWith:profile.character;
 const mySide=()=>isDm()?"dm":"player";
 const unread=c=>(chat[c]||[]).filter(m=>!m.read && m.from!==mySide()).length;
-function stopBadges(){ badgeUnsubs.forEach(u=>u()); badgeUnsubs=[]; chat={}; lvlPending=false; chatErr=""; }
+function stopBadges(){ badgeUnsubs.forEach(u=>u()); badgeUnsubs=[]; nuTekst={}; frisk.historie.clear(); frisk.skatte.clear(); chat={}; lvlPending=false; chatErr=""; }
 function watchBadges(){
   stopBadges();
   const chars=isDm()?Object.keys(CHARS):(profile.character?[profile.character]:[]);
@@ -1560,6 +1601,7 @@ function watchBadges(){
   if(isDm()) Object.keys(CHARS).forEach(k=>badgeUnsubs.push(onSnapshot(doc(db,"characters",k),x=>partyChanged(k,x.exists()?x.data().sd||null:null),()=>{})));
   if(!isDm() && profile.character) badgeUnsubs.push(onSnapshot(doc(db,"characters",profile.character),
     s=>{ lvlPending=!!(s.exists()&&s.data().levelup); drawBadges(); },()=>{}));
+  if(profile.role==="player") holdOejeMedNyt();
 }
 function drawBadges(){
   const set=(v,t)=>{ const b=document.querySelector(`#nav button[data-t="${v}"]`); if(!b) return; let i=b.querySelector("i"); if(!t){ if(i) i.remove(); return; } if(!i){ i=document.createElement("i"); i.className="n"; b.appendChild(i); } i.textContent=t; };
