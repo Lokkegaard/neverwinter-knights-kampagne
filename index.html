@@ -1596,7 +1596,7 @@ async function advMapImg(key){ return (await getDoc(doc(db,"adventureImgs",A.id+
 async function advSend(en){
   await trLoad(); const made=[];
   for(const m of en.monsters||[]){ const n=Math.max(1,Number(m.count)||1);
-    for(let i=1;i<=n;i++){ trAdd(T,{name:n>1?`${m.name} ${i}`:m.name,kind:"monster",bonus:Number(m.bonus)||0,hp:Number(m.hp)||0,hpmax:Number(m.hp)||0,ac:m.ac===undefined||m.ac===""?"":Number(m.ac),stat:String(m.stat||"")}); made.push(T.cs[T.cs.length-1]); } }
+    for(let i=1;i<=n;i++){ trAdd(T,{name:n>1?`${m.name} ${i}`:m.name,kind:"monster",bonus:Number(m.bonus)||0,hp:Number(m.hp)||0,hpmax:Number(m.hp)||0,ac:m.ac===undefined||m.ac===""?"":Number(m.ac),stat:String(m.stat||""),...(m.xp?{xp:Number(m.xp)}:{})}); made.push(T.cs[T.cs.length-1]); } }
   trRoll(made,true); if(!T.name) T.name=en.name; await trSave(); return made.length;
 }
 const advSay=m=>{ advMsg=m; const e=$("#amsg"); if(e) e.textContent=m; };

@@ -19,7 +19,7 @@ Mappen er `$ARGUMENTS`. Gør eventyret klar, så Henrik kan importere det under 
 - Oversæt, så det er let at bruge ved bordet: korte afsnit, det vigtigste først. Opfind ikke noget, som ikke står i eventyret. Skriv `(tjek bogen)`, hvis noget er uklart.
 - Oplæsningstekster ("boxed text") kommer i `reads`, så DM kan vise dem for spillerne. DM-viden (hemmeligheder, taktik, fælder, DC'er) kommer i `dm` og `checks`, aldrig i `reads`.
 - Én scene pr. dag, lokation eller nummereret område. Gruppér med `group` (fx "Dag 1", "Kroen", "Afslutning"). Start med en scene om baggrund og hooks, og slut med efterspil.
-- Monstre: tag HP, AC og angreb fra eventyret. Står kun navnet, så brug SRD 5.1-værdierne (gennemsnits-HP). `bonus` er Dexterity-modifier til initiativ. `stat` er en kort linje med angreb og særtræk.
+- Monstre: tag HP, AC og angreb fra eventyret. Står kun navnet, så brug SRD 5.1-værdierne (gennemsnits-HP). `bonus` er Dexterity-modifier til initiativ. `stat` er en kort linje med angreb og særtræk. `xp` er væsenets XP (SRD 5.2), så sværheden kan beregnes under Kamp.
 - Kort, hvor numrene er tegnet på (som "Numbered"), får `"dm": true`, så de ikke kan vises for spillerne. Versionen uden numre er til spillerne.
 - Fund står i `loot` i den scene, hvor de findes, med betingelsen i `note` (fx "Investigation DC 18").
 - Billeder komprimeres automatisk ved import (under ca. 850 KB). Eventyret skal være under ca. 900 KB som tekst.
