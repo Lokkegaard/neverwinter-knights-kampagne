@@ -524,33 +524,41 @@ function hpFlaske(cur,max){
   const p=Math.max(0,Math.min(1,Number(cur||0)/(Number(max)||1)));
   return `<div class="flaske" aria-hidden="true"><img src="img/flaske.webp" alt=""><img class="tom" src="img/flaske.webp" alt="" style="clip-path:${flaskeClip(p)}"></div>`;
 }
-// ---------- Hvile (D&D 5e 2014) ----------
+// ---------- Hvile (D&D 5.5E) ----------
 let hvil=null, hvilMsg="";   // hvil = den helt, hvis korte hvile er åben
 const hitDice=d=>{ const m=String(d.hd||"").match(/(\d+)\s*d\s*(\d+)/i); if(!m) return null;
   const total=+m[1], brugt=Math.max(0,Math.min(total,Number(d.hdbrugt)||0)); return {total,die:+m[2],brugt,rest:total-brugt}; };
 const nulSlots=t=>lines(t).map(l=>{ const a=l.split("|").map(s=>s.trim()); if(a.length>1) a[2]="0"; return a.join(" | "); }).join("\n");
 // Klasseressourcer i sd.res, én pr. linje: navn | total | brugt | kort/lang (hvilken hvile fylder op)
-const resRaekker=t=>lines(t).map(l=>{ const a=l.split("|").map(x=>x.trim()); return {navn:a[0],total:Number(a[1])||0,brugt:Number(a[2])||0,hvile:/^kort/i.test(a[3]||"")?"kort":"lang"}; });
+const resRaekker=t=>lines(t).map(l=>{ const a=l.split("|").map(x=>x.trim()); const h=(a[3]||"").toLowerCase();
+  return {navn:a[0],total:Number(a[1])||0,brugt:Number(a[2])||0,hvile:!h.startsWith("kort")?"lang":h.includes("1")?"kort1":"kort"}; });
 const resTekst=r=>r.map(x=>`${x.navn} | ${x.total} | ${x.brugt} | ${x.hvile}`).join("\n");
-const nulRes=(t,kunKort)=>resTekst(resRaekker(t).map(x=>!kunKort||x.hvile==="kort"?{...x,brugt:0}:x));
+// Lang hvile: alt tilbage. Kort hvile: "kort" giver alt tilbage, "kort1" ét brug.
+const nulRes=(t,kunKort)=>resTekst(resRaekker(t).map(x=>!kunKort||x.hvile==="kort"?{...x,brugt:0}:x.hvile==="kort1"?{...x,brugt:Math.max(0,x.brugt-1)}:x));
+const HVILENAVN={kort:"kort hvile",lang:"lang hvile",kort1:"lang hvile, 1 ved kort"};
 const klasseRes=(cls,n,cha)=>{ const r=[], add=(navn,total,hvile)=>r.push({navn,total,brugt:0,hvile});
-  if(cls==="barbarian") add("Rage",n>=17?6:n>=12?5:n>=6?4:n>=3?3:2,"lang");
+  const trin=(...t)=>t.reduce((v,[fra,antal])=>n>=fra?antal:v,0);   // værdien ved det højeste nåede level
+  if(cls==="barbarian") add("Rage",trin([1,2],[3,3],[6,4],[12,5],[17,6]),"kort1");
   if(cls==="bard") add("Bardic Inspiration",Math.max(1,cha),n>=5?"kort":"lang");
-  if(cls==="cleric"&&n>=2) add("Channel Divinity",n>=18?3:n>=6?2:1,"kort");
-  if(cls==="druid"&&n>=2&&n<20) add("Wild Shape",2,"kort");
-  if(cls==="fighter"){ add("Second Wind",1,"kort"); if(n>=2) add("Action Surge",n>=17?2:1,"kort"); }
-  if(cls==="monk"&&n>=2) add("Ki",n,"kort");
-  if(cls==="paladin"){ add("Divine Sense",Math.max(0,1+cha),"lang"); add("Lay on Hands (HP)",5*n,"lang"); if(n>=3) add("Channel Divinity",1,"kort"); }
-  if(cls==="sorcerer"&&n>=2) add("Sorcery Points",n,"lang");
+  if(cls==="cleric"&&n>=2) add("Channel Divinity",trin([2,2],[6,3],[18,4]),"kort1");
+  if(cls==="druid"&&n>=2) add("Wild Shape",trin([2,2],[6,3],[17,4]),"kort1");
+  if(cls==="fighter"){ add("Second Wind",trin([1,2],[4,3],[10,4]),"kort1"); if(n>=2) add("Action Surge",n>=17?2:1,"kort"); }
+  if(cls==="monk"&&n>=2) add("Focus Points",n,"kort");
+  if(cls==="paladin"){ add("Lay on Hands (HP)",5*n,"lang"); if(n>=2) add("Paladin's Smite (gratis)",1,"lang"); if(n>=3) add("Channel Divinity",n>=11?3:2,"kort1"); }
+  if(cls==="ranger") add("Favored Enemy (gratis Hunter's Mark)",trin([1,2],[5,3],[9,4],[13,5],[17,6]),"lang");
+  if(cls==="sorcerer"){ add("Innate Sorcery",2,"lang"); if(n>=2) add("Sorcery Points",n,"lang"); }
+  if(cls==="wizard") add("Arcane Recovery",1,"lang");
   return r; };
 // Lægger klassens ressourcer ind: retter total og hvile, beholder forbrug og egne linjer. null = intet at ændre.
 const manglerRes=d=>{ const p=parseCls(d.cls); if(!p) return null;
-  const har=resRaekker(d.res); let aendret=false;
+  let har=resRaekker(d.res), aendret=false;
+  // Divine Sense er i 5.5E en del af Channel Divinity
+  if(p.cls==="paladin" && har.some(x=>x.navn==="Divine Sense")){ har=har.filter(x=>x.navn!=="Divine Sense"); aendret=true; }
   klasseRes(p.cls,p.level,amod((d.ab||{}).cha)).forEach(k=>{ const x=har.find(y=>y.navn.toLowerCase()===k.navn.toLowerCase());
     if(!x){ har.push(k); aendret=true; } else if(x.total!==k.total||x.hvile!==k.hvile){ x.total=k.total; x.hvile=k.hvile; x.brugt=Math.min(x.brugt,k.total); aendret=true; } });
   return aendret?resTekst(har):null; };
 const langHvile=d=>{ const h=hitDice(d), max=Number(d.hpmax)||0;
-  return {...d,hpcur:max||d.hpcur,hptemp:0,slots:nulSlots(d.slots),...(d.res?{res:nulRes(d.res)}:{}),...(h?{hdbrugt:Math.max(0,h.brugt-Math.max(1,Math.floor(h.total/2)))}:{})}; };
+  return {...d,hpcur:max||d.hpcur,hptemp:0,slots:nulSlots(d.slots),...(d.res?{res:nulRes(d.res)}:{}),...(h?{hdbrugt:0}:{}),udm:Math.max(0,(Number(d.udm)||0)-1)}; };
 const brugHitDie=(d,slag)=>{ const h=hitDice(d), cur=Number(d.hpcur)||0, max=Number(d.hpmax)||0;
   const hp=Math.min(Math.max(max,cur),cur+Math.max(0,slag+amod((d.ab||{}).con)));
   return {sd:{...d,hpcur:hp,hdbrugt:h.brugt+1},fik:hp-cur}; };
@@ -565,7 +573,7 @@ function hvilHtml(d){
 function bindHvil(load,save){
   const k=$("#hv_kort"); if(!k) return;
   k.onclick=()=>{ hvil=hvil===myChar()?null:myChar(); hvilMsg=""; render(); };
-  $("#hv_lang").onclick=async()=>{ if(!confirm("Tag en lang hvile? HP og spell slots fyldes op, og halvdelen af Hit Dice kommer igen.")) return;
+  $("#hv_lang").onclick=async()=>{ if(!confirm("Tag en lang hvile? HP, spell slots og Hit Dice fyldes op, og ét trin Udmattelse forsvinder.")) return;
     await save(langHvile(await load())); hvil=null; hvilMsg="Udhvilet."; render(); };
   const slag=$("#hv_slag");
   if(slag){
@@ -576,10 +584,17 @@ function bindHvil(load,save){
       if(!Number.isInteger(v)||v<1||v>h.die){ hvilMsg=`Skriv et slag fra 1 til ${h.die}, eller tryk Slå.`; return render(); }
       const r=brugHitDie(d,v); await save(r.sd); hvilMsg=`Du fik ${r.fik} HP.`; render(); };
   }
-  const done=$("#hv_done"); if(done) done.onclick=async()=>{ const d=await load(), pagt=erPagt(d), kort=resRaekker(d.res).filter(x=>x.hvile==="kort");
+  const done=$("#hv_done"); if(done) done.onclick=async()=>{ const d=await load(), pagt=erPagt(d), kort=resRaekker(d.res).filter(x=>x.hvile==="kort"||(x.hvile==="kort1"&&x.brugt>0));
     if(pagt||kort.length) await save({...d,...(pagt?{slots:nulSlots(d.slots)}:{}),...(d.res?{res:nulRes(d.res,true)}:{})});
-    hvilMsg=[pagt?"Dine pact slots er tilbage.":"",kort.length?kort.map(x=>x.navn).join(", ")+" er klar igen.":""].filter(Boolean).join(" ");
+    hvilMsg=[pagt?"Dine pact slots er tilbage.":"",kort.length?"Fyldt op: "+kort.map(x=>x.navn).join(", ")+".":""].filter(Boolean).join(" ");
     hvil=null; render(); };
+}
+// Udmattelse (-2 på d20 og -1,5 m fart pr. trin) og Heroic Inspiration
+function tilstandHtml(d){
+  const u=Number(d.udm)||0;
+  return `<div class="row" style="margin:6px 0"><label class="chk"><input type="checkbox" id="insp" ${d.insp?"checked":""}> Heroic Inspiration</label>
+    <label for="udm">Udmattelse</label><select id="udm" style="width:auto">${[0,1,2,3,4,5,6].map(n=>`<option ${n===u?"selected":""}>${n}</option>`).join("")}</select>
+    <span class="subtle">${u>=6?"Død.":u?`-${2*u} på alle d20-slag, fart -${String(1.5*u).replace(".",",")} m.`:""}</span></div>`;
 }
 function sheetView(d){
   const ab=d.ab||{}, pb=Number(d.prof||2), sv=d.sv||[], sk=d.sk||[];
@@ -591,7 +606,7 @@ function sheetView(d){
   const pp=10+amod(ab.wis)+(sk.includes("perception")?pb:0);
   const atk=lines(d.atk).map(l=>l.split("|").map(s=>s.trim())).map(a=>`<tr><td>${esc(a[0])}</td><td>${esc(a[1]||"")}</td><td>${esc(a[2]||"")}</td></tr>`).join("");
   const slots=lines(d.slots).map(l=>l.split("|").map(s=>s.trim())).map((a,i)=>`<li><span>Niveau ${esc(a[0])}</span><span><input type="number" class="slotu" data-i="${i}" value="${esc(a[2]||0)}" style="width:60px;display:inline-block"> brugt af ${esc(a[1])}</span></li>`).join("");
-  const res=resRaekker(d.res).map((x,i)=>`<li><span>${esc(x.navn)} <small>(${x.hvile} hvile)</small></span><span><input type="number" class="resu" data-i="${i}" min="0" max="${x.total}" value="${x.brugt}" style="width:60px;display:inline-block" aria-label="${esc(x.navn)} brugt"> brugt af ${x.total}</span></li>`).join("");
+  const res=resRaekker(d.res).map((x,i)=>`<li><span>${esc(x.navn)} <small>(${HVILENAVN[x.hvile]})</small></span><span><input type="number" class="resu" data-i="${i}" min="0" max="${x.total}" value="${x.brugt}" style="width:60px;display:inline-block" aria-label="${esc(x.navn)} brugt"> brugt af ${x.total}</span></li>`).join("");
   const spells=lines(d.spells).map(l=>{const i=l.indexOf(":");return `<h4>${i<0?"":(l.slice(0,i).trim()==="0"?"Cantrips":"Niveau "+esc(l.slice(0,i).trim()))}</h4><div class="pre">${esc(i<0?l:l.slice(i+1).trim())}</div>`}).join("");
   return `<div class="cs">
   <div class="top">
@@ -607,6 +622,7 @@ function sheetView(d){
     <div class="skilte">${skilt("Færdigheds&shy;bonus",sg(pb))}${skilt("Initiativ",d.init)}${skilt("Fart",d.speed)}${skilt("Passiv Perception",pp)}${skilt("Hit Dice",(h=>h?`${h.rest}/${h.total} d${h.die}`:d.hd)(hitDice(d)))}</div>
   </div>
   ${hvilHtml(d)}
+  ${tilstandHtml(d)}
   <div class="medaljer">${abil}</div>
   <div class="cols"><div><h4>Saving throws</h4><ul>${saves}</ul><h4>Færdigheder</h4><ul>${skills}</ul></div>
   <div>${res?`<h4>Ressourcer</h4><ul>${res}</ul>`:""}${manglerRes(d)!==null?`<div class="row" style="margin-bottom:8px"><button class="b small" type="button" id="hentres">${res?"Opdatér klassens ressourcer":"Tilføj klassens ressourcer"}</button></div>`:""}<h4>Angreb</h4>${atk?`<div class="tw"><table><tr><th>Navn</th><th>Bonus</th><th>Skade</th></tr>${atk}</table></div>`:"<div class=subtle>Ingen</div>"}<h4>Egenskaber</h4><div class="pre">${esc(d.feat)}</div><h4>Sprog og øvrige færdigheder</h4><div class="pre">${esc(d.langs)}</div></div>
@@ -644,7 +660,7 @@ function sheetForm(d){
   <label>Færdigheder (kryds = færdighed)</label><div class="ed">${SKILLS.map(([k,n])=>`<label class="chk"><input type="checkbox" id="sk_${k}" ${sk.includes(k)?"checked":""}> ${n}</label>`).join("")}</div>
   ${ta("atk","Angreb",d.atk,"én pr. linje: Navn | bonus | skade")}${ta("feat","Egenskaber",d.feat)}${ta("langs","Sprog og øvrige færdigheder",d.langs)}${ta("equip","Udstyr",d.equip)}
   <div class="ed">${f("spab","Spellcasting-evne",d.spab)}${f("spdc","Spell save DC",d.spdc)}${f("spatk","Spell attack",d.spatk)}</div>
-  ${ta("res","Ressourcer",d.res,"én pr. linje: navn | total | brugt | kort eller lang")}${ta("slots","Spell slots",d.slots,"én pr. linje: niveau | total | brugt")}${ta("spells","Besværgelser",d.spells,"én pr. linje: 0: cantrip1, cantrip2")}
+  ${ta("res","Ressourcer",d.res,"én pr. linje: navn | total | brugt | lang, kort eller kort1")}${ta("slots","Spell slots",d.slots,"én pr. linje: niveau | total | brugt")}${ta("spells","Besværgelser",d.spells,"én pr. linje: 0: cantrip1, cantrip2")}
   <div class="row"><button class="b" type="submit">Gem sheet</button><button class="b red" type="button" id="scancel">Annuller</button></div><div class="err" id="ser"></div></form>`;
 }
 function sheetCollect(){
@@ -765,6 +781,9 @@ bind.helt=()=>{
     try{ await setDoc(ref(),{sd:sheetCollect()},{merge:true}); sheetEdit=false; render(); }catch(x){ $("#ser").textContent="Fejl: "+x.message; } };
   const hp=$("#hpc"); if(hp) hp.onchange=async()=>{ const d=await load(); d.hpcur=Number(hp.value); await setDoc(ref(),{sd:d},{merge:true}); };
   const ht=$("#hpt"); if(ht) ht.onchange=async()=>{ const d=await load(); d.hptemp=Number(ht.value); await setDoc(ref(),{sd:d},{merge:true}); };
+  const felt=async(k,v)=>{ const d=await load(); await setDoc(ref(),{sd:{...d,[k]:v}},{merge:true}); render(); };
+  const insp=$("#insp"); if(insp) insp.onchange=()=>felt("insp",insp.checked);
+  const udm=$("#udm"); if(udm) udm.onchange=()=>felt("udm",Number(udm.value));
   const hr=$("#hentres"); if(hr) hr.onclick=async()=>{ const d=await load(), t=manglerRes(d); if(t!==null) await setDoc(ref(),{sd:{...d,res:t}},{merge:true}); render(); };
   document.querySelectorAll(".resu").forEach(i=>i.onchange=async()=>{ const d=await load(), r=resRaekker(d.res), x=r[Number(i.dataset.i)]; x.brugt=Math.max(0,Math.min(x.total,Math.round(Number(i.value)||0))); i.value=x.brugt; await setDoc(ref(),{sd:{...d,res:resTekst(r)}},{merge:true}); });
   document.querySelectorAll(".slotu").forEach(i=>i.onchange=async()=>{ const d=await load(); const L=lines(d.slots).map(l=>l.split("|").map(s=>s.trim())); L[Number(i.dataset.i)][2]=i.value; d.slots=L.map(a=>a.join(" | ")).join("\n"); await setDoc(ref(),{sd:d},{merge:true}); });
@@ -958,7 +977,7 @@ bind.admin=()=>{
 
 // ---------- Initiativtracker ----------
 // <tracker-logic>
-const CONDS=["Blind","Charmeret","Døv","Bange","Grebet","Uarbejdsdygtig","Usynlig","Lammet","Forstenet","Forgiftet","Liggende","Fastholdt","Bedøvet","Bevidstløs","Koncentration"];
+const CONDS=["Blind","Charmeret","Døv","Bange","Grebet","Uarbejdsdygtig","Usynlig","Lammet","Forstenet","Forgiftet","Liggende","Fastholdt","Bedøvet","Bevidstløs","Koncentration","Udmattet"];
 const trId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const d20=()=>1+Math.floor(Math.random()*20);
 const newT=()=>({name:"",active:false,round:1,turnId:null,seq:0,cs:[]});
@@ -1159,50 +1178,63 @@ function rollAdv(s,mode,rnd=Math.random){
 }
 // </dice-logic>
 const DLOG=[];
+// D&D 5.5E (2024-reglerne)
 const REF={
  "Tilstande":[
   ["Blind","Kan ikke se og fejler checks, der kræver syn. Angreb mod den har fordel, dens egne angreb har ulempe."],
   ["Charmeret","Kan ikke angribe charmøren eller ramme den med skadelige effekter. Charmøren har fordel på sociale checks mod den."],
   ["Døv","Kan ikke høre og fejler checks, der kræver hørelse."],
   ["Bange","Ulempe på ability checks og angreb, mens kilden til frygten er i sigte. Kan ikke frivilligt bevæge sig tættere på den."],
-  ["Grebet","Fart 0. Slutter, hvis griberen bliver uarbejdsdygtig, eller en effekt flytter målet ud af rækkevidde."],
-  ["Uarbejdsdygtig","Kan hverken tage handlinger eller reaktioner."],
-  ["Usynlig","Kan ikke ses uden magi eller særlig sans. Angreb mod den har ulempe, dens egne angreb har fordel."],
-  ["Lammet","Uarbejdsdygtig, kan ikke bevæge sig eller tale. Fejler Str- og Dex-saves. Angreb mod den har fordel, og træffere fra 1,5 m er kritiske."],
-  ["Forstenet","Forvandlet til sten: uarbejdsdygtig, kan ikke bevæge sig eller tale. Fejler Str- og Dex-saves. Angreb mod den har fordel. Modstand mod al skade, immun mod gift og sygdom."],
+  ["Grebet","Fart 0. Ulempe på angreb mod andre end griberen. Griberen kan trække den med sig. Slip fri: handling, Athletics eller Acrobatics mod griberens DC."],
+  ["Uarbejdsdygtig","Ingen handlinger, bonushandlinger eller reaktioner. Koncentration brydes, kan ikke tale, og ulempe på initiativ."],
+  ["Usynlig","Fordel på initiativ. Angreb mod den har ulempe, dens egne angreb har fordel. Rammes ikke af effekter, der kræver syn."],
+  ["Lammet","Uarbejdsdygtig og fart 0. Fejler Str- og Dex-saves. Angreb mod den har fordel, og træffere fra 1,5 m er kritiske."],
+  ["Forstenet","Forvandlet til sten: uarbejdsdygtig og fart 0. Fejler Str- og Dex-saves. Angreb mod den har fordel. Modstand mod al skade, immun mod gift."],
   ["Forgiftet","Ulempe på angreb og ability checks."],
   ["Liggende","Kan kun kravle, eller bruge halvdelen af farten på at rejse sig. Ulempe på egne angreb. Angreb mod den har fordel fra 1,5 m, ellers ulempe."],
   ["Fastholdt","Fart 0. Angreb mod den har fordel, dens egne har ulempe. Ulempe på Dex-saves."],
-  ["Bedøvet","Uarbejdsdygtig, kan ikke bevæge sig og kun tale usikkert. Fejler Str- og Dex-saves. Angreb mod den har fordel."],
-  ["Bevidstløs","Uarbejdsdygtig, kan ikke bevæge sig eller tale og er uvidende om omgivelserne. Taber, hvad den holder, og falder liggende. Fejler Str- og Dex-saves. Angreb har fordel, og træffere fra 1,5 m er kritiske."],
-  ["Udmattelse","1: ulempe på checks. 2: fart halveret. 3: ulempe på angreb og saves. 4: HP max halveret. 5: fart 0. 6: død. Et trin forsvinder ved en lang hvile med mad og drikke."]],
+  ["Bedøvet","Uarbejdsdygtig. Fejler Str- og Dex-saves. Angreb mod den har fordel."],
+  ["Bevidstløs","Uarbejdsdygtig og liggende, fart 0, uvidende om omgivelserne og taber, hvad den holder. Fejler Str- og Dex-saves. Angreb har fordel, og træffere fra 1,5 m er kritiske."],
+  ["Udmattelse","Hvert trin giver -2 på alle d20-slag og -1,5 m fart. 6 trin: død. En lang hvile fjerner ét trin."]],
  "Handlinger i kamp":[
-  ["Angreb","Ét angreb (flere med Extra Attack)."],["Cast a Spell","Magi med casting time 1 handling."],
+  ["Attack (angrib)","Ét angreb (flere med Extra Attack). Kan erstattes af et unarmed strike: skade, grab eller skub."],
+  ["Magic","Kast magi med casting time 1 handling, eller brug en magisk genstand eller evne."],
   ["Dash (spurt)","Ekstra bevægelse svarende til din fart."],["Disengage (frigør)","Ingen opportunity attacks resten af turen."],
   ["Dodge (undvig)","Angreb mod dig har ulempe, og du har fordel på Dex-saves, indtil din næste tur."],
-  ["Help (hjælp)","En allieret får fordel på næste check eller angreb mod et mål, du truer."],
-  ["Hide (skjul)","Dex (Stealth) mod modstandernes passive Perception eller Perception-check."],
-  ["Ready (forbered)","Vælg en udløser og en reaktion. Magi kræver koncentration."],["Search (søg)","Perception eller Investigation."],
-  ["Use an Object","Interagér med en genstand ud over den gratis interaktion."],
+  ["Help (hjælp)","Giv en allieret fordel på et check, du selv er proficient i, eller på næste angreb mod en fjende inden for 1,5 m."],
+  ["Hide (skjul)","DC 15 Dex (Stealth), mens du er skjult bag noget. Lykkes det, er du usynlig; dit resultat er DC for at finde dig."],
+  ["Influence (påvirk)","Charisma- eller Animal Handling-check for at få en skabning til noget. DC 15 eller dens Intelligence, hvis den er højere."],
+  ["Ready (forbered)","Vælg en udløser og en reaktion. Magi kræver koncentration."],
+  ["Search (søg)","Insight, Medicine, Perception eller Survival."],["Study (undersøg)","Arcana, History, Investigation, Nature eller Religion."],
+  ["Utilize (brug)","Brug en genstand, der kræver en handling."],
+  ["Bonushandling","Kun når en egenskab, magi eller regel giver den. Én pr. tur. At drikke en potion er en bonushandling."],
   ["Reaktion","Én pr. runde, fx opportunity attack, når en fjende forlader din rækkevidde."],
-  ["Bonushandling","Kun når en egenskab eller magi giver den. Én pr. tur."]],
+  ["Grab og skub","Målet klarer Str- eller Dex-save mod 8 + Str-modifier + færdighedsbonus, ellers grebet, skubbet 1,5 m eller væltet."]],
+ "Weapon Mastery":[
+  ["Cleave","Træffer du, så angrib en anden fjende ved siden af. Én gang pr. tur."],["Graze","Misser du, gør du stadig din ability modifier i skade."],
+  ["Nick","Det ekstra Light-angreb sker som del af Attack i stedet for en bonushandling."],["Push","Skub målet op til 3 m væk (højst Large)."],
+  ["Sap","Målet har ulempe på sit næste angreb."],["Slow","Målets fart falder 3 m til din næste tur."],
+  ["Topple","Målet klarer Con-save eller vælter."],["Vex","Du har fordel på dit næste angreb mod målet."]],
  "Dækning og dødssaves":[
   ["Halv dækning","+2 AC og Dex-saves."],["Trefjerdedels dækning","+5 AC og Dex-saves."],["Fuld dækning","Kan ikke målrettes direkte."],
   ["0 HP","Bevidstløs. Dødssave hver tur: 10 eller højere er succes. 3 succeser = stabil, 3 fejl = død."],
   ["Naturlig 20 / 1","20: du kommer til 1 HP. 1: to fejl."],
-  ["Skade ved 0 HP","Én fejl (to ved kritisk). Massiv skade: hvis resterende skade er lig med eller over HP max, dør du på stedet."]],
- "DC og skade":[
+  ["Skade ved 0 HP","Én fejl (to ved kritisk). Er den resterende skade lig med eller over HP max, dør du på stedet."],
+  ["Koncentration","Ved skade: Con-save mod 10 eller halvdelen af skaden (højst 30)."],
+  ["Heroic Inspiration","Slå en terning om. Man kan kun have én."],
+  ["Overraskelse","En overrasket skabning har ulempe på initiativ."]],
+ "DC og fare":[
   ["DC 5","Meget let"],["DC 10","Let"],["DC 15","Middel"],["DC 20","Svær"],["DC 25","Meget svær"],["DC 30","Næsten umulig"],
-  ["Improviseret skade","Niveau 1-4: 1d10 / 2d10 / 4d10. Niveau 5-10: 2d10 / 4d10 / 10d10. Niveau 11-16: 4d10 / 10d10 / 18d10. Niveau 17-20: 10d10 / 18d10 / 24d10. (Ubehagelig / farlig / dødelig)"],
+  ["Improviseret skade","Niveau 1-4: 5 (1d10) / 11 (2d10) / 22 (4d10). Niveau 5-10: 2d10 / 4d10 / 10d10. Niveau 11-16: 4d10 / 10d10 / 18d10. Niveau 17-20: 10d10 / 18d10 / 24d10."],
   ["Fald","1d6 stumpe skade pr. 3 m, højst 20d6. Man lander liggende."],
-  ["Kvælning","Kan holde vejret 1 + Con-modifier minutter (mindst 30 sekunder). Derefter 0 HP næste runde, hvis ikke man kan trække vejret."]],
+  ["Kvælning","Kan holde vejret 1 + Con-modifier minutter (mindst 30 sekunder). Derefter ét trin Udmattelse ved slutningen af hver tur."]],
  "Lys, rejse og hvile":[
   ["Lys","Normalt syn. Svagt lys: let skjult, ulempe på Perception, der kræver syn. Mørke: kraftigt skjult, som blind."],
   ["Mørkesyn","Svagt lys ses som lys, og mørke som svagt lys (kun gråtoner), inden for rækkevidden."],
-  ["Langsom rejse","ca. 3 km i timen, 29 km om dagen. Kan snige sig."],["Normal rejse","ca. 5 km i timen, 38 km om dagen."],
-  ["Hurtig rejse","ca. 6 km i timen, 48 km om dagen. -5 på passiv Perception."],
+  ["Langsom rejse","ca. 3 km i timen, 29 km om dagen. Fordel på Perception og Survival."],["Normal rejse","ca. 5 km i timen, 38 km om dagen. Ulempe på Stealth."],
+  ["Hurtig rejse","ca. 6 km i timen, 48 km om dagen. Ulempe på Perception, Survival og Stealth."],
   ["Kort hvile","Mindst 1 time. Brug Hit Dice til at hele."],
-  ["Lang hvile","Mindst 8 timer, højst én pr. 24 timer. Alle HP og halvdelen af Hit Dice (mindst 1) tilbage. Afbrydes af mindst 1 times hård aktivitet."],
+  ["Lang hvile","Mindst 8 timer. Alle HP og alle Hit Dice tilbage, ét trin Udmattelse væk. Ny lang hvile tidligst 16 timer efter."],
   ["Runde / bevægelse","En runde er 6 sekunder. Et felt er 1,5 m."]]
 };
 const DMKEYS=[["scene","Aktuel scene"],["npcs","NPC'er og navne"],["husk","Husk til næste gang"]];

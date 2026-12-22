@@ -14,6 +14,9 @@ Siden: https://lokkegaard.github.io/neverwinter-knights-kampagne/
 - Grafik: så vidt muligt skal alle designelementer (rammer, ornamenter, ikoner, knapper, portrætter) være lavet af Gemini og ligge som billeder i `img/`. CSS/SVG bruges kun til layout og det, der skal animeres.
 - Portrætter: læg et kvadratisk billede i `img/` og tilføj det i `PORTRAETTER` i `index.html`. Helte uden billede får forbogstavet i rammen. Indtil videre Dorrin (visir lukket, udseendet er ikke beskrevet) og Rosilys (beskåret fra hendes sheet-app).
 
+## Regelsæt
+Siden går efter D&D 5.5E (2024-reglerne). Hvile, ressourcer og hurtigreference er omlagt. Level up-guiden er endnu 2014 og skal omlægges.
+
 ## Menu (hold den enkel)
 - DM: Spilbord (Bordet, Kamp; her kører scener, vises kort og handouts for spillerne, og advarsler står øverst), Eventyr (Historiekort, Bibliotek: import og valg af eventyr), Historien, Gruppen (Sheets med level up og sammenligning, Spillere med én adgangs-dropdown pr. konto), Skatte, Noter, Beskeder.
 - Spillere: Historien, Min helt, Skatte, Noter, Beskeder, Kamp.
@@ -38,7 +41,7 @@ Siden: https://lokkegaard.github.io/neverwinter-knights-kampagne/
 - `loot`: `{owner: dorin|rosilys|saelos|faelles|ufordelt|ikke-hentet|solgt, item, qty, source, note}`. Skjulte genstande ligger hos `ikke-hentet` (vises som "Skjult / ikke hentet"). Det gamle felt `hidden` bruges ikke mere, og reglerne afviser `hidden:true`.
 - `purse/{faelles|dorin|rosilys|saelos}`: `{gp, sp, cp}`, pungen øverst under Skatte. Spillere ser og ændrer fælleskassen og egen pung; kun DM kan dele fælleskassen ud.
 - `notes`: `{author, about, body, visibility: private|shared|all, sharedWith[], created}`.
-- `characters/{char}`: `{bio, sd: {...sheet-data...}, qs: [{t, a}]}`. `sd` er det levende character sheet (stats, saves, skills, angreb, udstyr, spells, slots, HP). `qs` er spørgsmål fra DM, som spilleren får ved login. `sd.hdbrugt` er brugte Hit Dice (Kort hvile og Lang hvile på sheetet). `sd.res` er klasseressourcer som tekst, én pr. linje: `navn | total | brugt | kort/lang`. `levelup: true` sættes af DM i Gruppen og giver spilleren level up-guiden på sheetet (D&D 5e 2014, ikke multiclass).
+- `characters/{char}`: `{bio, sd: {...sheet-data...}, qs: [{t, a}]}`. `sd` er det levende character sheet (stats, saves, skills, angreb, udstyr, spells, slots, HP). `qs` er spørgsmål fra DM, som spilleren får ved login. `sd.hdbrugt` er brugte Hit Dice (Kort hvile og Lang hvile på sheetet). `sd.res` er klasseressourcer som tekst, én pr. linje: `navn | total | brugt | lang|kort|kort1` (kort1: ét brug igen ved kort hvile). `sd.udm` (0-6) og `sd.insp` er Udmattelse og Heroic Inspiration. `levelup: true` sættes af DM i Gruppen og giver spilleren level up-guiden på sheetet (D&D 5e 2014, ikke multiclass).
 - `diaries/{uid}/entries/{id}` (kun ejeren, heller ikke DM): `{title, about, body, created}`, noter markeret "Kun mig" i fanen Noter.
 - `chats/{char}/messages/{id}` (DM og den spiller): `{from: dm|player, body, created, read}`, fanen Beskeder.
 - `encounters/current` (kun DM): initiativtrackerens fulde tilstand. `live/current`: den filtrerede version spillerne ser (ingen skjulte væsener, ingen monster-HP-tal).
