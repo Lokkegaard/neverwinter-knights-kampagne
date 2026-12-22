@@ -750,13 +750,22 @@ function nyRunde(d){
   const tid=(d.tid||[]).filter(x=>x.r>0).map(x=>({...x,r:x.r-1}));
   return {sd:{...d,tid,condr:condr.filter(x=>x.r>0),cond:(d.cond||[]).filter(x=>!slut.includes(x))},udlobet:[...slut,...tid.filter(x=>x.r===0).map(x=>x.n)]};
 }
+// Følger DM's tracker: sd.runde er den runde, sheetet sidst har talt. Null betyder, at intet skal gemmes.
+function foelgKamp(d,live){
+  if(!live) return null;
+  const r=live.active?Number(live.round)||1:1, sidst=d.runde||1;
+  if(r===sidst||(r<sidst&&r>1)) return null; // DM bladrer en tur tilbage: tæl ikke den samme runde to gange
+  let sd=d; const udlobet=[];
+  for(let i=sidst;i<r;i++){ const x=nyRunde(sd); sd=x.sd; udlobet.push(...x.udlobet); }
+  return {sd:{...sd,runde:r},udlobet};
+}
 // </tid-logic>
 let tidMsg="";
 const rensFelt=t=>String(t||"").replace(/[|\n]/g," ").trim();
 function tidHtml(d){
   const L=d.tid||[], harCondr=(d.condr||[]).length;
   const raekker=L.map((x,i)=>`<li><span>${esc(x.n)}${x.r?"":" <b>(udløbet)</b>"}</span><span><input type="number" class="tidr" data-i="${i}" min="0" value="${x.r}" style="width:60px;display:inline-block" aria-label="Runder tilbage af ${esc(x.n)}"> runder <button type="button" class="b small red" data-tidx="${i}" aria-label="Fjern ${esc(x.n)}">×</button></span></li>`).join("");
-  return `<h4>Runder tilbage</h4>${raekker?`<ul>${raekker}</ul>`:""}${raekker||harCondr?`<div class="row"><button type="button" class="b small" id="nyrunde">Næste runde</button></div>`:""}<div role="status" class="subtle">${esc(tidMsg)}</div>
+  return `<h4>Runder tilbage</h4>${raekker?`<ul>${raekker}</ul>`:""}${KAMP?.active&&profile.role==="player"?`<p class="subtle">Tæller selv ned med kampen (runde ${esc(KAMP.round)}).</p>`:raekker||harCondr?`<div class="row"><button type="button" class="b small" id="nyrunde">Næste runde</button></div>`:""}<div role="status" class="subtle">${esc(tidMsg)}</div>
   <details class="add"><summary>+ Magi eller evne med varighed</summary><form class="f" id="tidf"><input id="tidn" placeholder="fx Bless" required aria-label="Navn"><input id="tidt" type="number" min="1" placeholder="Runder (1 minut = 10)" required aria-label="Runder"><button class="b small" type="submit">Tilføj</button></form></details>`;
 }
 function resHtml(d){
@@ -764,7 +773,16 @@ function resHtml(d){
   return `<h4>Ressourcer og tællere</h4>${raekker?`<ul>${raekker}</ul>`:""}
   <details class="add"><summary>+ Egen tæller eller note</summary><form class="f" id="taelf"><input id="taeln" placeholder="fx Portent, pile, rationer" required aria-label="Navn"><input id="taelt" type="number" min="0" placeholder="Antal (tomt = kun en note)" aria-label="Antal"><select id="taelh" aria-label="Fyldes op ved">${[["lang","Fyldes op ved lang hvile"],["kort","Fyldes op ved kort hvile"],["selv","Sætter jeg selv tilbage"]].map(([v,l])=>`<option value="${v}">${l}</option>`).join("")}</select><button class="b small" type="submit">Tilføj</button></form></details>`;
 }
+let kampFoelg=null, kampKoe=Promise.resolve();
 function bindTid(load,save){
+  // Kun spillerens eget sheet følger kampen, så DM's visning ikke tæller med.
+  kampFoelg=profile.role!=="player"?null:()=>{ kampKoe=kampKoe.then(async()=>{
+    if(!$("#tilst")) return;
+    const d=await load(), x=foelgKamp(d,KAMP); if(!x) return;
+    await save(x.sd);
+    if((d.tid||[]).length||(d.condr||[]).length){ if(x.udlobet.length) tidMsg="Udløbet: "+x.udlobet.join(", ")+"."; render(); }
+  }).catch(e=>console.warn("Runder:",e.message)); };
+  kampFoelg();
   const gem=async f=>{ const d=await load(); await save(f(d)); render(); };
   const res=f=>gem(d=>{ const r=resRaekker(d.res); f(r); return {...d,res:resTekst(r)}; });
   const nr=$("#nyrunde"); if(nr) nr.onclick=()=>gem(d=>{ const x=nyRunde(d); tidMsg=x.udlobet.length?"Udløbet: "+x.udlobet.join(", ")+".":"En runde er gået."; return x.sd; });
@@ -799,7 +817,7 @@ function bindTilst(load,save){
   el.onclick=async e=>{ const v=e.target.dataset.fjern; if(!v) return; const d=await load(); await save({...d,cond:(d.cond||[]).filter(x=>x!==v),condr:(d.condr||[]).filter(x=>x.n!==v)}); render(); };
 }
 function watchKamp(){
-  badgeUnsubs.push(onSnapshot(doc(db,"live","current"),s=>{ KAMP=s.exists()?s.data():null; tegnTilst(); },()=>{}));
+  badgeUnsubs.push(onSnapshot(doc(db,"live","current"),s=>{ const foer=KAMP?.active; KAMP=s.exists()?s.data():null; tegnTilst(); kampFoelg?.(); if(!!foer!==!!KAMP?.active&&$("#tidf")) render(); },()=>{}));
 }
 // Ét d20-slag for en helt, hvor tilstande og udmattelse er regnet med. Deles med gruppen.
 async function heltSlag(char,label,bonus,type,d){

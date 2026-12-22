@@ -94,3 +94,12 @@ test("runder tæller ned, og tilstande udløber",()=>{
   assert.deepEqual(a.sd.cond,["Liggende"]); assert.deepEqual(a.sd.tid,[{n:"Bless",r:1}]); assert.deepEqual(a.udlobet,["Forgiftet"]);
   const b=nyRunde(a.sd); assert.deepEqual(b.udlobet,["Bless"]); assert.deepEqual(nyRunde(b.sd).sd.tid,[]);
 });
+
+test("runder følger trackeren uden at tælle dobbelt",()=>{
+  const {foelgKamp}=blok("tid","foelgKamp");
+  const d={tid:[{n:"Bless",r:10}]}, kamp=round=>({active:true,round});
+  assert.equal(foelgKamp(d,null),null); assert.equal(foelgKamp(d,kamp(1)),null);
+  const a=foelgKamp(d,kamp(3)).sd; assert.equal(a.tid[0].r,8); assert.equal(a.runde,3);
+  assert.equal(foelgKamp(a,kamp(3)),null); assert.equal(foelgKamp(a,kamp(2)),null);
+  const slut=foelgKamp(a,{active:false}).sd; assert.equal(slut.runde,1); assert.equal(slut.tid[0].r,8);
+});
