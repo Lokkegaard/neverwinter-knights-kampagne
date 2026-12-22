@@ -4,7 +4,7 @@ Logbogshjemmeside til Henriks D&D-kampagne (Henrik er DM). Spillerne er Dorrin (
 Siden: https://lokkegaard.github.io/neverwinter-knights-kampagne/
 
 ## Stak
-- Én fil: `index.html` (HTML, CSS og JS i ét, ES-moduler). Ingen build.
+- Én fil: `index.html` (HTML, CSS og JS i ét, ES-moduler). Ingen build. Eneste datafil ved siden af er `data/monstre.json` (monstre fra SRD 5.2.1, CC-BY-4.0, hentes først under Kamp; kreditteringen i encounter-byggeren skal blive stående). Kun SRD-indhold må ligge i repoet.
 - Hosting: GitHub Pages fra `main`, repo `Lokkegaard/neverwinter-knights-kampagne`. Push til `main` deployer.
 - Backend: Firebase-projekt `neverwinter-knights` (Spark-plan, gratis). Auth (e-mail/kodeord) og Cloud Firestore.
 - Firebase-webconfig står i `index.html`. Den er offentlig af design. Sikkerheden ligger i `firestore.rules`.

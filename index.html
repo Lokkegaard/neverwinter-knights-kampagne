@@ -167,6 +167,8 @@
   .slaglist li>b,#slag li>b{font-size:1.4rem;min-width:2ch;text-align:right} .slaglist small,#slag small{display:block;opacity:.75}
   li.crit>b{color:#2f6b2f} li.fumble>b{color:#8a2a26}
   #slag{position:fixed;left:50%;transform:translateX(-50%);top:12px;z-index:58;width:min(360px,92vw);box-sizing:border-box;padding:6px 14px;background:url(img/pergament.jpg);border:3px double var(--gold);border-radius:6px;box-shadow:0 4px 14px rgba(0,0,0,.5)}
+  .box.svaer{text-align:center} .xpbar{height:10px;border:1px solid var(--gold);border-radius:6px;overflow:hidden;margin:6px auto;max-width:420px} .xpbar i{display:block;height:100%;background:var(--gold)} .xpbar.over i{background:var(--mar-d)}
+  details.stat .pre{white-space:pre-wrap}
   .box.konc{border-color:var(--mar-d);text-align:center} details.stat{text-align:left;white-space:normal;max-width:320px} details.stat .b{margin:1px}
   nav button .n{font-style:normal;display:inline-block;min-width:20px;margin-left:6px;padding:0 5px;border-radius:10px;background:radial-gradient(circle at 35% 28%,#e0665c,#8a2a26 70%);color:#fff;font-size:.8rem;line-height:20px;text-shadow:none;box-shadow:0 1px 3px #000}
   .cs h4,.lvl h4{font-family:'MedievalSharp',serif;font-weight:normal;letter-spacing:.06em;font-size:.95rem;border-bottom:3px double var(--gold-l)}
@@ -1078,6 +1080,17 @@ function trEfterSkade(c,foer,n){
 // Gør terninger og angrebsbonusser i en statblok til knapper
 const statKnapper=t=>esc(t).replace(/(\d*d\d+(?:\s*[+-]\s*\d+)?)|(^|[^\w])([+-]\d+)(?!\w)/g,(x,terning,foran,bonus)=>terning
   ?`<button type="button" class="b small red" data-mr="${terning}">${terning}</button>`:`${foran}<button type="button" class="b small" data-mb="${bonus}">${bonus}</button>`);
+// XP-budget pr. karakter (5.5E, SRD 5.2): [Lav, Moderat, Høj] for level 1-20
+const XPB=[null,[50,75,100],[100,150,200],[150,225,400],[250,375,500],[500,750,1100],[600,1000,1400],[750,1300,1700],[1000,1700,2100],[1300,2000,2600],[1600,2300,3100],[1900,2900,4100],[2200,3700,4700],[2600,4200,5400],[2900,4900,6200],[3300,5400,7800],[3800,6100,9800],[4500,7200,11700],[5000,8700,14200],[5500,10700,17200],[6400,13200,22000]];
+function trSvaerhed(cs,levels,bib){
+  const b=[0,1,2].map(i=>levels.reduce((a,l)=>a+XPB[Math.max(1,Math.min(20,l))][i],0));
+  let xp=0; const ukendt=[];
+  for(const c of cs.filter(x=>x.kind==="monster")){
+    const navn=String(c.name).replace(/\s\d+$/,""), x=c.xp??(bib||[]).find(m=>m.n.toLowerCase()===navn.toLowerCase())?.xp;
+    if(x===undefined) ukendt.push(c.name); else xp+=x;
+  }
+  return {xp,ukendt,budget:b,ord:!xp?"":xp<=b[0]?"Lav":xp<=b[1]?"Moderat":xp<=b[2]?"Høj":"Over budget"};
+}
 // </tracker-logic>
 
 let T=null;
@@ -1107,13 +1120,26 @@ function trHtml(){
   const pcs=Object.keys(CHARS).map(k=>`<button class="b small" data-addpc="${k}" ${T.cs.some(c=>c.char===k)?"disabled":""}>+ ${CHARS[k]}</button>`).join(" ");
   return `<div class="row" style="margin-bottom:10px">${ctrl}</div>
   ${koncHtml()}<div class="trw">${o.length?`<table><tr><th></th><th>Init</th><th>Navn</th><th>HP / max</th><th>Skade / helbred</th><th>AC</th><th>Tilstande</th><th>Skjult</th><th></th></tr>${rows}</table>`:`<div class="box">Ingen deltagere endnu. Tilføj helte og monstre nedenfor.</div>`}</div>
-  <h3>Tilføj</h3><div class="row" style="margin-bottom:8px">${pcs}</div>
+  ${svaerhedHtml()}<h3>Tilføj</h3><div class="row" style="margin-bottom:8px">${pcs}</div>
+  ${bibHtml()}
   <details class="add" id="tradd" ${trAddOpen?"open":""}><summary>+ Monster</summary><form class="f" id="trmf"><div class="row"><div><label>Monster</label><input id="trn" required placeholder="fx Goblin"></div><div><label>Antal</label><input id="trc" type="number" min="1" value="1" style="width:70px"></div><div><label>HP</label><input id="trh" type="number" min="1" style="width:80px" required></div><div><label>AC</label><input id="tra" type="number" style="width:70px"></div><div><label>Init-bonus</label><input id="trb" type="number" value="0" style="width:80px"></div></div>
   <label>Statblok (valgfri: angreb, saves og særtræk)</label><textarea id="trs" rows="2" placeholder="Scimitar +4 (1d6+2). Nimble Escape."></textarea>
   <label><input type="checkbox" id="trg" checked> Gruppen slår initiativ samlet</label><div class="row"><button class="b" type="submit">Tilføj monstre</button></div></form></details>
   <div class="row"><button class="b" data-tr="rollm">Slå initiativ om for monstre</button><button class="b" data-tr="rolla">Slå initiativ for alle</button><button class="b red" data-tr="reset">Nulstil alt</button></div>
   <div class="row" style="margin-top:10px"><label>Kampens navn (vises for spillerne)</label><input id="trname" value="${esc(T.name)}" style="max-width:320px"></div>`;
 }
+let MONSTRE=null, trBibOpen=false;
+async function hentMonstre(){ if(!MONSTRE) try{ const r=await fetch("data/monstre.json"); if(r.ok) MONSTRE=await r.json(); }catch(e){ console.warn("Monstre kunne ikke hentes",e.message); } }
+const heltLevels=()=>{ const ids=T.active?T.cs.filter(c=>c.kind==="pc").map(c=>c.char):[], k=ids.length?ids:Object.keys(CHARS), l=k.map(x=>parseCls(party[x]?.cls)?.level), top=Math.max(1,...l.filter(Boolean)); return l.map(x=>x||top); };
+function svaerhedHtml(){
+  if(!T.cs.some(c=>c.kind==="monster")) return "";
+  const l=heltLevels(), x=trSvaerhed(T.cs,l,MONSTRE), [lav,mid,hoj]=x.budget, pct=Math.min(100,x.xp/hoj*100);
+  return `<div class="box svaer" role="status"><b>Sværhed: ${x.ord||"ukendt"}</b> · ${x.xp} XP mod ${l.length} ${l.length===1?"helt":"helte"} (level ${l.join(", ")})<div class="xpbar ${x.xp>hoj?"over":""}"><i style="width:${pct}%"></i></div><div class="subtle">Lav ${lav} · Moderat ${mid} · Høj ${hoj}</div>${x.ukendt.length?`<div class="subtle">Ikke talt med (ukendt XP): ${esc(x.ukendt.join(", "))}</div>`:""}</div>`;
+}
+const bibHtml=()=>!MONSTRE?"":`<details class="add" id="trbibd" ${trBibOpen?"open":""}><summary>+ Monster fra reglerne</summary><form class="f" id="trbf"><div class="row"><div><label for="trbn">Søg (engelsk navn)</label><input id="trbn" list="trbibl" required placeholder="fx Goblin Warrior" autocomplete="off"></div><div><label for="trbc">Antal</label><input id="trbc" type="number" min="1" max="30" value="1" style="width:70px"></div></div>
+  <datalist id="trbibl">${MONSTRE.map(m=>`<option value="${esc(m.n)}">CR ${m.cr} · ${m.xp} XP</option>`).join("")}</datalist><div class="subtle" id="trbinfo" role="status"></div><div class="row"><button class="b" type="submit">Læg i kampen</button></div>
+  <p class="subtle"><small>This work includes material from the System Reference Document 5.2.1 ("SRD 5.2.1") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.</small></p></form></details>`;
+const findMonster=v=>(MONSTRE||[]).find(m=>m.n.toLowerCase()===String(v).trim().toLowerCase());
 let trAddOpen=false; const trStat=new Set();
 let trNote="";
 const dsTekst=k=>{ const ds=party[k]?.ds||{s:0,f:0}, p=n=>"●".repeat(n)+"○".repeat(3-n); return `Dødssaves: succes ${p(Math.min(3,ds.s||0))} fejl ${p(Math.min(3,ds.f||0))}${ds.f>=3?" · død":ds.s>=3?" · stabil":""}`; };
@@ -1159,15 +1185,15 @@ function pcToSheet(c){
   setDoc(doc(db,"characters",c.char),{sd:{hpcur:hp,...(hp>0?{ds:{s:0,f:0}}:{})}},{merge:true}).catch(e=>alert("Kunne ikke gemme HP på sheetet: "+e.message));
 }
 VIEWS.encounter=async()=>{
-  await trLoad();
+  await Promise.all([trLoad(),hentMonstre()]);
   return `<h2>Kamp</h2><p class="subtle" style="text-align:center">Spillerne ser kun rækkefølgen: ingen skjulte væsener og ingen HP-tal på monstre.</p><div class="err" id="trerr"></div><div id="tr">${trHtml()}</div>
   <details class="ref" style="margin-top:14px"><summary>Sådan ser spillerne det</summary><div id="trprev">${trPreview()}</div></details>`;
 };
 bind.encounter=()=>{
   const el=$("#tr"), row=e=>{const r=e.target.closest("tr[data-id]"); return r&&T.cs.find(c=>c.id===r.dataset.id);};
-  el.addEventListener("toggle",e=>{ if(e.target.id==="tradd") trAddOpen=e.target.open; const k=e.target.dataset?.stat; if(k) e.target.open?trStat.add(k):trStat.delete(k); },true);
+  el.addEventListener("toggle",e=>{ if(e.target.id==="tradd") trAddOpen=e.target.open; if(e.target.id==="trbibd") trBibOpen=e.target.open; const k=e.target.dataset?.stat; if(k) e.target.open?trStat.add(k):trStat.delete(k); },true);
   // heltenes sheets: HP og dødssaves følger med, mens trackeren er åben
-  const foelg=Object.keys(CHARS).map(k=>onSnapshot(doc(db,"characters",k),s=>{ const foer=JSON.stringify(party[k]?.ds||null); partyChanged(k,(s.exists()&&s.data().sd)||null); if(JSON.stringify(party[k]?.ds||null)!==foer&&$("#tr")) trDraw(); },()=>{}));
+  const foelg=Object.keys(CHARS).map(k=>onSnapshot(doc(db,"characters",k),s=>{ const vis=()=>JSON.stringify([party[k]?.ds||null,party[k]?.cls||""]), foer=vis(); partyChanged(k,(s.exists()&&s.data().sd)||null); if(vis()!==foer&&$("#tr")) trDraw(); },()=>{}));
   unsub=()=>foelg.forEach(f=>f());
   el.addEventListener("change",e=>{
     const t=e.target, c=row(e);
@@ -1216,8 +1242,15 @@ bind.encounter=()=>{
       case "reset": if(!confirm("Nulstille hele trackeren?")) return; T=newT(); return trCommit();
     }
   });
+  el.addEventListener("input",e=>{ if(e.target.id!=="trbn") return; const m=findMonster(e.target.value); $("#trbinfo").textContent=m?`CR ${m.cr} · ${m.xp} XP · HP ${m.hp} · AC ${m.ac}`:""; });
   el.addEventListener("submit",e=>{
     e.preventDefault();
+    if(e.target.id==="trbf"){
+      const m=findMonster($("#trbn").value); if(!m){ $("#trbinfo").textContent="Vælg et navn fra listen."; return; }
+      const cnt=Math.max(1,Math.min(30,Number($("#trbc").value)||1)), findes=T.cs.filter(c=>String(c.name).replace(/\s\d+$/,"")===m.n).length, made=[];
+      for(let i=1;i<=cnt;i++){ trAdd(T,{name:cnt>1||findes?`${m.n} ${findes+i}`:m.n,kind:"monster",bonus:m.init,hp:m.hp,hpmax:m.hp,ac:m.ac,xp:m.xp,stat:m.stat}); made.push(T.cs[T.cs.length-1]); }
+      trRoll(made,true); return trCommit();
+    }
     const n=$("#trn").value.trim(), cnt=Math.max(1,Math.min(30,Number($("#trc").value)||1)), hp=Number($("#trh").value)||1, ac=$("#tra").value, b=Number($("#trb").value)||0;
     const made=[]; for(let i=1;i<=cnt;i++){ trAdd(T,{name:cnt>1?`${n} ${i}`:n,kind:"monster",bonus:b,hp,hpmax:hp,ac:ac===""?"":Number(ac),stat:$("#trs").value.trim()}); made.push(T.cs[T.cs.length-1]); }
     trRoll(made,$("#trg").checked); trCommit();
