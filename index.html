@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="apple-touch-icon" href="img/segl.png">
 <title>Neverwinter Knights: Fejder &amp; Feylys - Logbog</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -148,6 +149,9 @@
   .entry.jr.ny>p::before{content:none}
   .soeg{margin:0 0 10px} .soeg input{width:100%;box-sizing:border-box}
   [data-nid][hidden],#main h4[hidden]{display:none !important}
+  .velkomst{position:fixed;inset:0;z-index:60;background:rgba(20,12,6,.78);display:flex;padding:14px;overflow:auto}
+  .velkomst>div{margin:auto;max-width:460px;box-sizing:border-box;width:100%;padding:20px;text-align:center;background:url(img/pergament.jpg);border:3px double var(--gold);border-radius:6px}
+  .velkomst img{width:72px;height:72px}
   nav button .n{font-style:normal;display:inline-block;min-width:20px;margin-left:6px;padding:0 5px;border-radius:10px;background:radial-gradient(circle at 35% 28%,#e0665c,#8a2a26 70%);color:#fff;font-size:.8rem;line-height:20px;text-shadow:none;box-shadow:0 1px 3px #000}
   .cs h4,.lvl h4{font-family:'MedievalSharp',serif;font-weight:normal;letter-spacing:.06em;font-size:.95rem;border-bottom:3px double var(--gold-l)}
   .lvl h4{margin:10px 0 0;color:var(--mar-d);text-transform:uppercase}
@@ -371,7 +375,7 @@ function renderLogin(msg){
 
 onAuthStateChanged(auth, async u=>{
   user=u; document.body.classList.toggle("in",!!u);
-  if(!u){ profile=null; view="historie"; asChar=null; lvlOpen=false; stopShow(); stopBadges(); T=null; trP=null; party={}; drawLogPill(); return renderLogin(); }
+  if(!u){ profile=null; view="historie"; asChar=null; lvlOpen=false; stopShow(); stopBadges(); document.querySelectorAll(".velkomst").forEach(e=>e.remove()); T=null; trP=null; party={}; drawLogPill(); return renderLogin(); }
   try{
     const ref=doc(db,"users",u.uid); let s=await getDoc(ref);
     if(!s.exists()){ await setDoc(ref,{role:"pending",character:"",email:u.email}); s=await getDoc(ref); }
@@ -404,10 +408,26 @@ function start(){
   $("#nav").onclick=e=>{const b=e.target.closest("button[data-t]"); if(b) go(TABS.find(t=>t.id===b.dataset.t).views[0][0]);};
   $("#sub").onclick=e=>{const b=e.target.closest("button[data-v]"); if(b) go(b.dataset.v);};
   render();
-  if(!isDm() && profile.character) askQuestions();
+  const spoerg=()=>{ if(!isDm() && profile.character) askQuestions(); };
+  if(profile.role==="player" && !velkomstSet()) velkomst(spoerg); else spoerg();
   if(profile.role==="player") watchShow();
   watchBadges();
   drawLogPill();
+}
+
+// Velkomst: vises første gang en spiller logger ind på en enhed
+const velkomstSet=()=>{ try{ return !!localStorage.getItem(`nk-velkomst:${user.uid}`); }catch(e){ return true; } };
+function velkomst(bagefter){
+  const ov=document.createElement("div"); ov.className="velkomst";
+  ov.innerHTML=`<div role="dialog" aria-modal="true" aria-labelledby="vt"><img src="img/segl.png" alt=""><h2 id="vt">Velkommen til logbogen</h2>
+    <p><b>Min helt:</b> dit character sheet med HP, hvile og baggrundshistorie.</p>
+    <p><b>Historien:</b> hvad der er sket, og hvem og hvor I har mødt.</p>
+    <p><b>Beskeder:</b> skriv privat til din DM.</p>
+    <p class="subtle">Læg siden på hjemmeskærmen: på iPhone tryk Del og "Føj til hjemmeskærm", på Android tryk ⋮ og "Føj til startskærm".</p>
+    <button class="b" type="button">Så er jeg klar</button></div>`;
+  const forrige=document.activeElement, luk=()=>{ ov.remove(); try{ localStorage.setItem(`nk-velkomst:${user.uid}`,"1"); }catch(e){} forrige?.focus(); bagefter&&bagefter(); };
+  ov.querySelector("button").onclick=luk; ov.onkeydown=e=>{ if(e.key==="Escape") luk(); if(e.key==="Tab") e.preventDefault(); };
+  document.body.appendChild(ov); ov.querySelector("button").focus();
 }
 
 // Spørgsmål fra DM vises ved login, indtil de er besvaret
@@ -879,6 +899,7 @@ VIEWS.admin=async()=>{
     .map(([v,l])=>`<option value="${v}" ${v===c?"selected":""}>${esc(l)}</option>`).join(""); };
   return `<h2>Spillere</h2><div class="tw"><table><tr><th>E-mail</th><th>Adgang</th><th></th></tr>${us.map(u=>`<tr><td>${esc(u.email)}</td><td><select data-u="${u.id}" ${user&&u.id===user.uid?"disabled":""}>${opts(u)}</select></td><td class="subtle" data-ust="${u.id}">${user&&u.id===user.uid?"Dig":""}</td></tr>`).join("")}</table></div>
   <p class="subtle">Nye konti står som "Ingen adgang", til du vælger en helt eller DM. Valget gemmes med det samme.</p>
+  <h3>Velkomst</h3><p>Spillerne ser den ved første login.</p><div class="row"><button class="b small" type="button" id="vkig">Se velkomsten</button></div>
   <h3>Backup</h3><p>Henter hele kampagnen som én fil på din computer. Spillernes "Kun mig"-noter er ikke med.</p>
   <div class="row"><button class="b" type="button" id="bkup">Hent backup</button><span class="subtle" id="bkst" role="status"></span></div>
   <p class="subtle">Filen indeholder DM-viden og private beskeder. Del den ikke.</p>`;
@@ -894,6 +915,7 @@ const hentBackup=async()=>{
   return Object.values(data).reduce((n,d)=>n+d.length,0);
 };
 bind.admin=()=>{
+  $("#vkig").onclick=()=>velkomst();
   $("#bkup").onclick=async e=>{
     const b=e.currentTarget, st=$("#bkst"); b.disabled=true; st.textContent="Henter ...";
     try{ const n=await hentBackup(); st.textContent=`Hentet: ${n} poster.`; }
