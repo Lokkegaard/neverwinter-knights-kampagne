@@ -34,3 +34,8 @@ test("opslag i de frie regler",()=>{
   assert.equal(n("Tasha's Hideous Laughter"),"Hideous Laughter"); assert.equal(n("Relmars +1 Longsword"),"Weapon, +1, +2, or +3");
   assert.equal(n("Potion of healing"),"Potions of Healing"); assert.equal(n("Prone"),"Prone [Condition]"); assert.equal(n("Kæmpe perle"),undefined);
 });
+test("Ret sheet gemmer kun ændrede felter",()=>{
+  const {aendredeFelter}=blok("sheet","aendredeFelter"), foer={name:"D",hpcur:21,ab:{str:16},sv:["wis"]};
+  assert.deepEqual(aendredeFelter(foer,{...foer}),{});
+  assert.deepEqual(aendredeFelter(foer,{...foer,name:"Dorrin",ab:{str:18}}),{name:"Dorrin",ab:{str:18}});
+});

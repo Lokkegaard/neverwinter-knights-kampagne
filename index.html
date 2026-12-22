@@ -880,6 +880,11 @@ function sheetCollect(){
     atk:g("atk"),mestring:g("mestring"),feats:g("feats"),feat:g("feat"),langs:g("langs"),equip:g("equip"),spab:g("spab"),spdc:g("spdc"),spatk:g("spatk"),res:g("res"),slots:g("slots"),spells:g("spells")};
 }
 
+// <sheet-logic>
+// Kun de felter, der er ændret i formularen, gemmes. Så overskriver "Ret sheet" ikke skade, hvile eller potions, der er sket imens.
+const aendredeFelter=(foer,nu)=>Object.fromEntries(Object.entries(nu).filter(([k,v])=>JSON.stringify(v)!==JSON.stringify(foer[k])));
+// </sheet-logic>
+
 // ---------- Views ----------
 const day=t=>t?new Date(t).toLocaleDateString("da-DK",{day:"numeric",month:"long"}):"";
 const paras=t=>String(t||"").split(/\n\s*\n/).map(p=>p.trim()).filter(Boolean).map(p=>`<p>${esc(p)}</p>`).join("");
@@ -986,8 +991,9 @@ bind.helt=()=>{
   const qf=$("#qf"); if(qf) qf.onsubmit=async ev=>{ev.preventDefault(); const q=await qs(); q.push({t:$("#qt").value,a:""}); await setDoc(ref(),{qs:q},{merge:true}); render();};
   document.querySelectorAll("[data-qdel]").forEach(b=>b.onclick=async()=>{const q=await qs(); q.splice(Number(b.dataset.qdel),1); await setDoc(ref(),{qs:q},{merge:true}); render();});
   const c=$("#scancel"); if(c) c.onclick=()=>{sheetEdit=false;render();};
-  const f=$("#sheetf"); if(f) f.onsubmit=async ev=>{ev.preventDefault();
-    try{ await setDoc(ref(),{sd:sheetCollect()},{merge:true}); sheetEdit=false; render(); }catch(x){ $("#ser").textContent="Fejl: "+x.message; } };
+  const f=$("#sheetf"), aabnet=f&&sheetCollect(); if(f) f.onsubmit=async ev=>{ev.preventDefault();
+    try{ const nu=sheetCollect(), findes=(await getDoc(ref())).data()?.sd, ret=findes?aendredeFelter(aabnet,nu):nu;
+      if(Object.keys(ret).length) await setDoc(ref(),{sd:ret},{merge:true}); sheetEdit=false; render(); }catch(x){ $("#ser").textContent="Fejl: "+x.message; } };
   const hp=$("#hpc"); if(hp) hp.onchange=async()=>{ const d=await load(), foer=Number(d.hpcur)||0; d.hpcur=Number(hp.value); if(d.hpcur>0) d.ds={s:0,f:0}; dsMsg=""; await setDoc(ref(),{sd:d},{merge:true}); if((foer<=0)!==(d.hpcur<=0)) render(); };
   const ht=$("#hpt"); if(ht) ht.onchange=async()=>{ const d=await load(); d.hptemp=Number(ht.value); await setDoc(ref(),{sd:d},{merge:true}); };
   const felt=async(k,v)=>{ const d=await load(); await setDoc(ref(),{sd:{...d,[k]:v}},{merge:true}); render(); };
