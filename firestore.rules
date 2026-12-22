@@ -76,6 +76,18 @@ service cloud.firestore {
       allow update: if isDm() && noHidden();
       allow delete: if isDm() || (member() && (resource.data.owner == myChar() || resource.data.owner == 'faelles'));
     }
+    // Gruppens pung: fælleskassen for alle medlemmer, ellers kun egen helt. DM ser alt.
+    match /purse/{id} {
+      function egen() { return member() && (id == 'faelles' || id == myChar()); }
+      function gyldig() {
+        let p = request.resource.data;
+        return id in ['faelles','dorin','rosilys','saelos'] && p.keys().hasOnly(['gp','sp','cp'])
+          && p.gp is int && p.gp >= 0 && p.sp is int && p.sp >= 0 && p.cp is int && p.cp >= 0;
+      }
+      allow read: if isDm() || egen();
+      allow create, update: if (isDm() || egen()) && gyldig();
+      allow delete: if isDm();
+    }
     match /notes/{id} {
       allow read: if isDm() || (member() && (resource.data.author == myChar() || resource.data.visibility == 'all' || (resource.data.visibility == 'shared' && myChar() in resource.data.sharedWith)));
       allow create: if isDm() || (member() && request.resource.data.author == myChar());
