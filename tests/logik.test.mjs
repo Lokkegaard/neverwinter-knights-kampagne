@@ -87,3 +87,10 @@ test("heltebyggeren laver et 5.5E-sheet",()=>{
   for(const b of Object.values(M.BYG)) for(const n of b.std) assert.ok(n>=8&&n<=15);
   assert.equal(Object.keys(M.VAABEN).length,35);
 });
+
+test("runder tæller ned, og tilstande udløber",()=>{
+  const {nyRunde}=blok("tid","nyRunde");
+  const a=nyRunde({cond:["Forgiftet","Liggende"],condr:[{n:"Forgiftet",r:1}],tid:[{n:"Bless",r:2}]});
+  assert.deepEqual(a.sd.cond,["Liggende"]); assert.deepEqual(a.sd.tid,[{n:"Bless",r:1}]); assert.deepEqual(a.udlobet,["Forgiftet"]);
+  const b=nyRunde(a.sd); assert.deepEqual(b.udlobet,["Bless"]); assert.deepEqual(nyRunde(b.sd).sd.tid,[]);
+});
