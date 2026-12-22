@@ -1326,6 +1326,14 @@ function trRoll(list,group){
 }
 let trP=null;
 async function trLoad(){ if(!T){ trP=trP||getDoc(doc(db,"encounters","current")).then(s=>{ T=s.exists()?{...newT(),...s.data()}:newT(); trP=null; }); await trP; } return T; }
+// Kun DM. Følger ændringer fra en anden enhed, så en åben fane ikke gemmer en gammel kamp oven i den nye.
+function watchTracker(){
+  badgeUnsubs.push(onSnapshot(doc(db,"encounters","current"),s=>{
+    if(!s.exists()||s.metadata?.hasPendingWrites) return;
+    const ny={...newT(),...s.data()}; if(JSON.stringify(ny)===JSON.stringify(T)) return;
+    T=ny; if($("#tr")) trDraw(); else drawCombat();
+  },e=>console.warn("Trackeren følger ikke med:",e.message)));
+}
 function trStart(group){
   trRoll(T.cs.filter(x=>x.kind==="monster"&&x.init==null),group);
   const miss=T.cs.filter(x=>x.init==null).map(x=>x.name);
@@ -2290,7 +2298,7 @@ const mySide=()=>isDm()?"dm":"player";
 const unread=c=>(chat[c]||[]).filter(m=>!m.read && m.from!==mySide()).length;
 function stopBadges(){ badgeUnsubs.forEach(u=>u()); badgeUnsubs=[]; stopGods(); slagliste=[]; slagSet=null; kritKlar=""; $("#slag")?.remove(); aften=null; svar={}; aftenFejl=""; drawAften(); nuTekst={}; frisk.historie.clear(); frisk.skatte.clear(); chat={}; lvlPending=false; chatErr=""; }
 function watchBadges(){
-  stopBadges(); watchAften(); watchSlag(); watchKamp(); if(isDm()) watchBrug();
+  stopBadges(); watchAften(); watchSlag(); watchKamp(); if(isDm()){ watchBrug(); watchTracker(); }
   const chars=isDm()?Object.keys(CHARS):(profile.character?[profile.character]:[]);
   chars.forEach(c=>badgeUnsubs.push(onSnapshot(collection(db,"chats",c,"messages"),
     s=>{ chat[c]=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.created-b.created); drawChat(); drawBadges(); },
