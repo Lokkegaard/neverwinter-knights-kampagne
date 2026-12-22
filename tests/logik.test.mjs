@@ -70,6 +70,14 @@ test("heltebyggeren laver et 5.5E-sheet",()=>{
   assert.match(sd.atk,/Longsword \| \+5 \| 1d8\+3 slashing/); assert.equal(sd.mestring,"Longsword | Sap\nJavelin | Slow");
   assert.equal(sd.slots,"1 | 3 | 0"); assert.match(sd.res,/Lay on Hands \(HP\) \| 15/); assert.ok(sd.prep.includes("Divine Smite")&&sd.prep.includes("Shield of Faith"));
   assert.equal(sd.init,"+2"); assert.deepEqual(sd.sk.sort(),["athletics","insight","intimidation","perception","persuasion"]);
+  // en subclass og spells fra bøgerne skrives selv, og der kræves det fulde antal
+  const w={...v,cls:"wizard",subAnden:true,sub:"Diviner",subTekst:"Egen tekst",subRes:"Tegn",subResAntal:"2",art:"gnome",variant:"Forest Gnome",artSk:"",bg:"sage",mi:{},
+    cantrips:["Light","Fire Bolt"],egne:{0:"Min Trick",1:"Min Spell",2:"Anden Spell"},subSp:{2:"Gratis Spell"},spells:["A","B","C","D","E","F","G","H"],forberedt:["Min Spell","A","B","C","D","E"],mestring:[],vaaben:[]};
+  assert.match(M.bygMangler({...w,egne:{}},"magi"),/cantrips/); assert.match(M.bygMangler({...w,mi:{"Magic Initiate (Wizard)":["x","y","z"]},forberedt:[]},"magi"),/forberedte/);
+  assert.equal(M.bygMangler({...w,mi:{"Magic Initiate (Wizard)":["x","y","z"]}},"magi"),"");
+  const s2=M.bygSheet(w,n=>n.length===1?1:info(n)===0?0:/Spell$|Trick$/.test(n)?undefined:1); assert.match(s2.spells,/Min Trick/); assert.match(s2.spells,/2: .*Anden Spell/); assert.ok(s2.prep.includes("Gratis Spell")&&s2.prep.includes("Min Spell")); assert.ok(s2.altid.includes("Gratis Spell")&&!s2.altid.includes("Min Spell"));
+  assert.match(s2.res,/Tegn \| 2 \| 0 \| lang/); assert.match(s2.feat,/Egen tekst/);
+  assert.match(M.bygMangler({...v,mestring:["Longsword"]},"udstyr"),/Weapon Mastery/);
   // alle klasser kan bygges på alle level uden fejl
   for(const cls in M.BYG) for(let level=1;level<=20;level++) assert.ok(M.bygSheet({...v,cls,level,sub:M.BYG[cls].sub},info).hpmax>0,cls+level);
   for(const b of Object.values(M.BYG)) for(const n of b.std) assert.ok(n>=8&&n<=15);
