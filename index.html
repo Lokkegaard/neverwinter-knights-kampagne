@@ -157,6 +157,16 @@
   .cs ul.mst li{display:block} .cs ul.mst small{display:block;color:var(--muted,#6b5b47)}
   .cs .prep{display:flex;flex-wrap:wrap;gap:4px 14px}
   .cs .doed{text-align:center} .cs .doed .row{justify-content:center;gap:16px}
+  .cs button.rk{display:contents;font:inherit;color:inherit;cursor:pointer}
+  .cs li button.rk{display:flex;justify-content:space-between;width:100%;background:none;border:0;padding:0;text-align:left}
+  .cs .medalje button.rk{display:flex;justify-content:center;width:100%;background:none;border:0;padding:0}
+  .cs .skilte button.rk{display:grid;background:none;border:0;padding:0}
+  .cs button.rk:hover{filter:brightness(1.15)} .cs li button.rk:hover{text-decoration:underline}
+  .slaglist,#slag{list-style:none;margin:6px 0;padding:0;text-align:left}
+  .slaglist li,#slag li{display:flex;gap:10px;align-items:baseline;padding:3px 0}
+  .slaglist li>b,#slag li>b{font-size:1.4rem;min-width:2ch;text-align:right} .slaglist small,#slag small{display:block;opacity:.75}
+  li.crit>b{color:#2f6b2f} li.fumble>b{color:#8a2a26}
+  #slag{position:fixed;left:50%;transform:translateX(-50%);top:12px;z-index:58;width:min(360px,92vw);box-sizing:border-box;padding:6px 14px;background:url(img/pergament.jpg);border:3px double var(--gold);border-radius:6px;box-shadow:0 4px 14px rgba(0,0,0,.5)}
   nav button .n{font-style:normal;display:inline-block;min-width:20px;margin-left:6px;padding:0 5px;border-radius:10px;background:radial-gradient(circle at 35% 28%,#e0665c,#8a2a26 70%);color:#fff;font-size:.8rem;line-height:20px;text-shadow:none;box-shadow:0 1px 3px #000}
   .cs h4,.lvl h4{font-family:'MedievalSharp',serif;font-weight:normal;letter-spacing:.06em;font-size:.95rem;border-bottom:3px double var(--gold-l)}
   .lvl h4{margin:10px 0 0;color:var(--mar-d);text-transform:uppercase}
@@ -329,7 +339,7 @@
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendPasswordResetEmail,signOut} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import {getFirestore,collection,doc,getDoc,setDoc,addDoc,updateDoc,deleteDoc,query,where,getDocs,onSnapshot,runTransaction} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import {getFirestore,collection,doc,getDoc,setDoc,addDoc,updateDoc,deleteDoc,query,where,getDocs,onSnapshot,runTransaction,orderBy,limit} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 const app = initializeApp({
   apiKey:"AIzaSyBq-UH7dJLt28Q9FPZbjpky9sEAxNbRzZo",
@@ -603,7 +613,7 @@ function tilstandHtml(d){
 const antalMestring=(cls,l)=>cls==="barbarian"?(l>=10?4:l>=4?3:2):cls==="fighter"?(l>=16?6:l>=10?5:l>=4?4:3):["paladin","ranger","rogue"].includes(cls)?2:0;
 const spellLinjer=t=>lines(t).map(l=>{ const i=l.indexOf(":"); return {niveau:i<0?"":l.slice(0,i).trim(),navne:(i<0?l:l.slice(i+1)).split(",").map(x=>x.trim()).filter(Boolean)}; });
 // ét dødssave-slag: nat 20 giver 1 HP, nat 1 tæller to fejl
-const doedsSlag=(ds,n)=>n===20?{hp:1,ds:{s:0,f:0}}:{ds:{s:Math.min(3,(ds?.s||0)+(n>=10?1:0)),f:Math.min(3,(ds?.f||0)+(n===1?2:n<10?1:0))}};
+const doedsSlag=(ds,n,straf=0)=>n===20?{hp:1,ds:{s:0,f:0}}:{ds:{s:Math.min(3,(ds?.s||0)+(n!==1&&n-straf>=10?1:0)),f:Math.min(3,(ds?.f||0)+(n===1?2:n-straf<10?1:0))}};
 let dsMsg="";
 function mestringHtml(d){
   const p=parseCls(d.cls), max=p?antalMestring(p.cls,p.level):0, l=lines(d.mestring);
@@ -624,20 +634,28 @@ function doedsHtml(d){
   return `<div class="box doed"><h4>Dødssaves</h4><div class="row">${prik("s","Succes")}${prik("f","Fejl")}${stand?"":`<button class="b small" type="button" id="dsroll">Slå dødssave</button>`}</div><div role="status"><b>${stand}</b> ${esc(dsMsg)}</div></div>`;
 }
 function bindArk(load,save){
+  const m=$("#smode"); if(m) m.onchange=()=>slagMode=m.value;
+  document.querySelectorAll("[data-slag]").forEach(b=>b.onclick=async()=>{ const d=await load(), r=d20Slag(Number(b.dataset.bonus),slagMode,Number(d.udm)||0);
+    slagMode=""; if(m) m.value=""; if(b.dataset.angreb!==undefined) kritKlar=r.nat===20?myChar()+b.dataset.angreb:"";
+    await sendSlag(myChar(),b.dataset.slag,r); });
+  document.querySelectorAll("[data-skade]").forEach(b=>b.onclick=async()=>{ const krit=kritKlar===myChar()+b.dataset.vaaben, r=rollExpr(skadeUdtryk(b.dataset.skade,krit)); if(!r) return;
+    kritKlar=""; await sendSlag(myChar(),`${b.dataset.vaaben}: skade${krit?" (kritisk)":""}`,{total:Math.max(0,r.total),text:r.text,nat:0}); });
   document.querySelectorAll("[data-prep]").forEach(c=>c.onchange=async()=>{ const d=await load(), set=new Set(d.prep||[]); c.checked?set.add(c.dataset.prep):set.delete(c.dataset.prep); await save({...d,prep:[...set]}); render(); });
   document.querySelectorAll("[data-ds]").forEach(c=>c.onchange=async()=>{ const d=await load(), n=Number(c.dataset.n); dsMsg=""; await save({...d,ds:{...(d.ds||{s:0,f:0}),[c.dataset.ds]:c.checked?n:n-1}}); render(); });
-  const r=$("#dsroll"); if(r) r.onclick=async()=>{ r.disabled=true; const d=await load(), n=1+Math.floor(Math.random()*20), x=doedsSlag(d.ds,n);
+  const r=$("#dsroll"); if(r) r.onclick=async()=>{ r.disabled=true; const d=await load(), n=1+Math.floor(Math.random()*20), straf=2*(Number(d.udm)||0), x=doedsSlag(d.ds,n,straf);
+    await sendSlag(myChar(),"Dødssave",{total:n-straf,text:`d20 ${n}${straf?` - ${straf} udmattelse`:""}`,nat:n});
     dsMsg=`Du slog ${n}.${x.hp?" Du vågner med 1 HP.":""}`; await save({...d,ds:x.ds,...(x.hp?{hpcur:x.hp}:{})}); render(); };
 }
 function sheetView(d){
   const ab=d.ab||{}, pb=Number(d.prof||2), sv=d.sv||[], sk=d.sk||[];
   const skilt=(l,v)=>`<div class="skilt"><b>${esc(v)}</b><span>${l}</span></div>`;
-  const abil=ABS.map(([k,n])=>`<div class="medalje"><span>${n}</span><div class="ring"><b>${sg(amod(ab[k]))}</b></div><i>${esc(ab[k])}</i></div>`).join("");
+  const rk=(navn,bonus,indhold)=>`<button type="button" class="rk" data-slag="${esc(navn)}" data-bonus="${bonus}" title="Slå ${esc(navn)}">${indhold}</button>`;
+  const abil=ABS.map(([k,n])=>`<div class="medalje"><span>${n}</span>${rk(n+"-check",amod(ab[k]),`<div class="ring"><b>${sg(amod(ab[k]))}</b></div>`)}<i>${esc(ab[k])}</i></div>`).join("");
   const mk=on=>`<em class="mk${on?" on":""}"></em>`;
-  const saves=ABS.map(([k,n])=>`<li><span>${mk(sv.includes(k))}${n}</span><b>${sg(amod(ab[k])+(sv.includes(k)?pb:0))}</b></li>`).join("");
-  const skills=SKILLS.map(([k,n,a])=>`<li><span>${mk(sk.includes(k))}${n} <small>(${a.toUpperCase()})</small></span><b>${sg(amod(ab[a])+(sk.includes(k)?pb:0))}</b></li>`).join("");
+  const saves=ABS.map(([k,n])=>`<li>${rk(n+" save",amod(ab[k])+(sv.includes(k)?pb:0),`<span>${mk(sv.includes(k))}${n}</span><b>${sg(amod(ab[k])+(sv.includes(k)?pb:0))}</b>`)}</li>`).join("");
+  const skills=SKILLS.map(([k,n,a])=>`<li>${rk(n,amod(ab[a])+(sk.includes(k)?pb:0),`<span>${mk(sk.includes(k))}${n} <small>(${a.toUpperCase()})</small></span><b>${sg(amod(ab[a])+(sk.includes(k)?pb:0))}</b>`)}</li>`).join("");
   const pp=10+amod(ab.wis)+(sk.includes("perception")?pb:0);
-  const atk=lines(d.atk).map(l=>l.split("|").map(s=>s.trim())).map(a=>`<tr><td>${esc(a[0])}</td><td>${esc(a[1]||"")}</td><td>${esc(a[2]||"")}</td></tr>`).join("");
+  const atk=lines(d.atk).map(l=>l.split("|").map(s=>s.trim())).map(a=>`<tr><td>${esc(a[0])}</td><td>${/^[+-]?\d+$/.test(a[1]||"")?`<button type="button" class="b small" data-slag="${esc(a[0])}: angreb" data-bonus="${Number(a[1])}" data-angreb="${esc(a[0])}">${esc(a[1])}</button>`:esc(a[1]||"")}</td><td>${skadeUdtryk(a[2])?`<button type="button" class="b small red" data-skade="${esc(a[2])}" data-vaaben="${esc(a[0])}">${esc(a[2])}</button>`:esc(a[2]||"")}</td></tr>`).join("");
   const slots=lines(d.slots).map(l=>l.split("|").map(s=>s.trim())).map((a,i)=>`<li><span>Niveau ${esc(a[0])}</span><span><input type="number" class="slotu" data-i="${i}" value="${esc(a[2]||0)}" style="width:60px;display:inline-block"> brugt af ${esc(a[1])}</span></li>`).join("");
   const res=resRaekker(d.res).map((x,i)=>`<li><span>${esc(x.navn)} <small>(${HVILENAVN[x.hvile]})</small></span><span><input type="number" class="resu" data-i="${i}" min="0" max="${x.total}" value="${x.brugt}" style="width:60px;display:inline-block" aria-label="${esc(x.navn)} brugt"> brugt af ${x.total}</span></li>`).join("");
   const feats=lines(d.feats).map(l=>`<li>${esc(l)}</li>`).join("");
@@ -652,11 +670,13 @@ function sheetView(d){
     <div class="liv">${hpFlaske(d.hpcur,d.hpmax)}
       <div class="hpfelt"><input type="number" id="hpc" value="${esc(d.hpcur)}" aria-label="HP nu" data-max="${esc(d.hpmax)}"> <span>/ ${esc(d.hpmax)} HP</span></div>
       <div class="hpmidl"><span>Midlertidig</span><input type="number" id="hpt" value="${esc(d.hptemp||0)}" aria-label="Midlertidig HP"></div></div>
-    <div class="skilte">${skilt("Færdigheds&shy;bonus",sg(pb))}${skilt("Initiativ",d.init)}${skilt("Fart",d.speed)}${skilt("Passiv Perception",pp)}${skilt("Hit Dice",(h=>h?`${h.rest}/${h.total} d${h.die}`:d.hd)(hitDice(d)))}</div>
+    <div class="skilte">${skilt("Færdigheds&shy;bonus",sg(pb))}${/^[+-]?\d+$/.test(String(d.init??"").trim())?rk("Initiativ",Number(d.init),skilt("Initiativ",d.init)):skilt("Initiativ",d.init)}${skilt("Fart",d.speed)}${skilt("Passiv Perception",pp)}${skilt("Hit Dice",(h=>h?`${h.rest}/${h.total} d${h.die}`:d.hd)(hitDice(d)))}</div>
   </div>
   ${doedsHtml(d)}
   ${hvilHtml(d)}
   ${tilstandHtml(d)}
+  <div class="box terning"><div class="row"><label for="smode">Næste d20-slag</label><select id="smode" style="width:auto">${[["","Normalt"],["adv","Fordel"],["dis","Ulempe"]].map(([v,l])=>`<option value="${v}" ${v===slagMode?"selected":""}>${l}</option>`).join("")}</select></div>
+    <p class="subtle">Tryk på en evne, et save, en færdighed eller et angreb for at slå. Hele gruppen ser slaget.</p>${slagHtml()}</div>
   <div class="medaljer">${abil}</div>
   <div class="cols"><div><h4>Saving throws</h4><ul>${saves}</ul><h4>Færdigheder</h4><ul>${skills}</ul></div>
   <div>${res?`<h4>Ressourcer</h4><ul>${res}</ul>`:""}${manglerRes(d)!==null?`<div class="row" style="margin-bottom:8px"><button class="b small" type="button" id="hentres">${res?"Opdatér klassens ressourcer":"Tilføj klassens ressourcer"}</button></div>`:""}<h4>Angreb</h4>${atk?`<div class="tw"><table><tr><th>Navn</th><th>Bonus</th><th>Skade</th></tr>${atk}</table></div>`:"<div class=subtle>Ingen</div>"}${mestringHtml(d)}${feats?`<h4>Feats</h4><ul class="mst">${feats}</ul>`:""}<h4>Egenskaber</h4><div class="pre">${esc(d.feat)}</div><h4>Sprog og øvrige færdigheder</h4><div class="pre">${esc(d.langs)}</div></div>
@@ -1180,7 +1200,7 @@ function liveHtml(L,me=myChar()){
     (yours?`<div class="turnbox">${portraet(me,"mid")}Det er din tur!</div>`:cur?`<p class="subtle">Tur nu: ${esc(cur.name)}</p>`:"")+
     `<div class="trw live"><table><tr><th></th><th>Init</th><th>Navn</th><th>Helbred</th><th>Tilstande</th></tr>${rows}</table></div>`;
 }
-VIEWS.kamp=async()=>`<h2>Kamp</h2>${dmPicker()}<p class="subtle">Rækkefølgen opdateres live, mens din DM styrer kampen.</p><div id="live"><div class="box">Indlæser ...</div></div>`;
+VIEWS.kamp=async()=>`<h2>Kamp</h2>${dmPicker()}<p class="subtle">Rækkefølgen opdateres live, mens din DM styrer kampen.</p><div id="live"><div class="box">Indlæser ...</div></div><h3>Gruppens slag</h3>${slagHtml()}`;
 bind.kamp=()=>{
   bindPicker();
   unsub=onSnapshot(doc(db,"live","current"),s=>{ const el=$("#live"); if(el) el.innerHTML=liveHtml(s.exists()?s.data():null); },
@@ -1211,7 +1231,38 @@ function rollAdv(s,mode,rnd=Math.random){
   const pick=(mode==="adv")===(a.total>=b.total)?a:b;
   return {total:pick.total,nat:pick.nat,text:`${mode==="adv"?"Fordel":"Ulempe"}: ${a.total} | ${b.total} (${pick.text})`};
 }
+// d20 med bonus, fordel/ulempe og Udmattelse (-2 pr. trin). nat er terningen, der talte.
+function d20Slag(bonus,mode,udm,rnd=Math.random){
+  const a=1+Math.floor(rnd()*20), b=mode?1+Math.floor(rnd()*20):a, nat=mode==="adv"?Math.max(a,b):mode==="dis"?Math.min(a,b):a, straf=2*(udm||0);
+  return {total:nat+bonus-straf,nat,text:`d20 ${mode?`${a} | ${b} (${mode==="adv"?"fordel":"ulempe"})`:a} ${bonus<0?"-":"+"} ${Math.abs(bonus)}${straf?` - ${straf} udmattelse`:""}`};
+}
+// Terningudtrykket i en skadetekst, fx "1d8+3 hug". Ved kritisk træffer fordobles terningerne.
+const skadeUdtryk=(t,krit)=>{ const m=String(t||"").replace(/\s+/g,"").match(/\d*d\d+([+-](\d*d\d+|\d+))*/i); if(!m) return "";
+  return krit?m[0].replace(/(\d*)d(\d+)/gi,(x,n,f)=>`${2*(Number(n)||1)}d${f}`):m[0]; };
 // </dice-logic>
+// ---------- Gruppens slag: rolls/{id} = {who,label,total,text,nat,created} ----------
+let slagliste=[], slagSet=null, slagMode="", kritKlar="";
+const slagNavn=w=>CHARS[w]?CHARS[w].split(" ")[0]:"DM";
+const slagLinje=r=>`<li class="${r.nat===20?"crit":r.nat===1?"fumble":""}"><b>${esc(r.total)}</b> <span>${esc(slagNavn(r.who))}: ${esc(r.label)}<small>${esc(r.text)}${r.nat===20?" · naturlig 20":r.nat===1?" · naturlig 1":""}</small></span></li>`;
+const slagHtml=()=>`<ul class="slaglist">${slagliste.length?slagliste.map(slagLinje).join(""):`<li class="subtle">Ingen slag endnu.</li>`}</ul>`;
+const tegnSlag=()=>document.querySelectorAll(".slaglist").forEach(e=>e.outerHTML=slagHtml());
+let slagTimer=null;
+function visSlag(r){
+  let el=$("#slag"); if(!el){ el=document.createElement("ul"); el.id="slag"; el.setAttribute("role","status"); document.body.appendChild(el); }
+  el.innerHTML=slagLinje(r); clearTimeout(slagTimer); slagTimer=setTimeout(()=>el.remove(),7000);
+}
+function watchSlag(){
+  slagSet=null;
+  badgeUnsubs.push(onSnapshot(query(collection(db,"rolls"),orderBy("created","desc"),limit(8)),s=>{
+    slagliste=s.docs.map(d=>({id:d.id,...d.data()})); tegnSlag();
+    const ny=slagSet&&slagliste.find(r=>!slagSet.has(r.id)); if(ny) visSlag(ny);
+    slagSet=new Set([...(slagSet||[]),...slagliste.map(r=>r.id)]);
+  },()=>{}));
+}
+async function sendSlag(who,label,r){
+  try{ await addDoc(collection(db,"rolls"),{who,label:String(label).slice(0,80),total:r.total,text:String(r.text).slice(0,300),nat:r.nat||0,created:Date.now()}); }
+  catch(e){ visSlag({who,label:"kunne ikke deles med gruppen",total:r.total,text:r.text,nat:r.nat}); }
+}
 const DLOG=[];
 // D&D 5.5E (2024-reglerne)
 const REF={
@@ -1450,7 +1501,7 @@ VIEWS.bord=async()=>{
     <button class="b small" data-bstep="-1">◀</button><button class="b small" data-bstep="1">▶</button><button class="b small" data-bnext>Overstået, næste</button>`:""}</div>
     <div id="advroot"></div></div>
   <aside class="bside"><div class="gc" id="bparty"></div><div class="gc" id="bcombat"></div>
-    <div class="gc"><h3>Terning</h3><div class="row" style="margin-bottom:8px">${[4,6,8,10,12,20,100].map(n=>`<button class="b small red" data-bq="${n}">d${n}</button>`).join("")}</div><div class="row"><input id="bdx" placeholder="d20" style="width:110px"><button class="b small" data-bd="n">Slå</button><button class="b small" data-bd="adv">Fordel</button><button class="b small" data-bd="dis">Ulempe</button></div><div class="dl" id="bdlog"></div></div>
+    <div class="gc"><h3>Terning</h3><div class="row" style="margin-bottom:8px">${[4,6,8,10,12,20,100].map(n=>`<button class="b small red" data-bq="${n}">d${n}</button>`).join("")}</div><div class="row"><input id="bdx" placeholder="d20" style="width:110px"><button class="b small" data-bd="n">Slå</button><button class="b small" data-bd="adv">Fordel</button><button class="b small" data-bd="dis">Ulempe</button></div><div class="dl" id="bdlog"></div><p class="subtle">Dine slag her er skjulte. Gruppens slag:</p>${slagHtml()}<button class="b small red" type="button" data-bryd>Ryd gruppens slag</button></div>
     <div class="gc"><h3>Hændelser</h3><form id="blf" class="row"><input id="blt" required maxlength="600" placeholder="Hvad skete der?" style="flex:1;width:auto"><button class="b small" type="submit">Noter</button></form><ul class="loglist" id="bloglist"></ul></div>
     <details class="ref"><summary>Kort og handouts${hs.length?` (${hs.length})`:""}</summary>${hs.sort((a,b)=>(b.created||0)-(a.created||0)).map(h=>`<div class="bpc">${esc(h.title)} <span class="subtle">${esc(KINDS[h.kind]||"")}</span> <span style="float:right"><button class="b small" data-bhs="${h.id}">Vis</button> <button class="b small red" data-bhdel="${h.id}">Slet</button></span></div>`).join("")}
     <details class="add"><summary>+ Nyt kort eller handout</summary><form class="f" id="hf"><label>Titel</label><input id="ht" required><label>Type</label><select id="hk"><option value="kort">Kort</option><option value="handout">Handout</option></select>
@@ -1489,6 +1540,7 @@ bind.bord=()=>{
       return advRun(async()=>{ const id=d.bhdel, sh=await getDoc(doc(db,"live","show")); if(sh.exists()&&sh.data().hid===id) await hideShow();
         await deleteDoc(doc(db,"handoutImgs",id)); await deleteDoc(doc(db,"handouts",id)); render(); }); }
     if(d.ldrop!==undefined) return advRun(()=>logChange(l=>l.filter(x=>String(x.created)!==d.ldrop)));
+    if(d.bryd!==undefined) return advRun(async()=>{ const alle=await docs(collection(db,"rolls")); await Promise.all(alle.map(r=>deleteDoc(doc(db,"rolls",r.id)))); });
     if(d.bd!==undefined){ const x=$("#bdx").value.trim()||"d20", r=d.bd==="n"?rollExpr(x):rollAdv(x,d.bd); if(!r) return advSay("Skriv fx 2d6+3 eller d20."); DLOG.unshift({...r,label:x}); DLOG.length=Math.min(DLOG.length,15); return dice(); }
     if(d.bq!==undefined){ const x="d"+d.bq; DLOG.unshift({...rollExpr(x),label:x}); DLOG.length=Math.min(DLOG.length,15); return dice(); }
     if(d.phit!==undefined||d.pheal!==undefined) return advRun(async()=>{
@@ -1780,9 +1832,9 @@ let chat={}, chatWith="dorin", badgeUnsubs=[], lvlPending=false, chatErr="";
 const chatKey=()=>isDm()?chatWith:profile.character;
 const mySide=()=>isDm()?"dm":"player";
 const unread=c=>(chat[c]||[]).filter(m=>!m.read && m.from!==mySide()).length;
-function stopBadges(){ badgeUnsubs.forEach(u=>u()); badgeUnsubs=[]; aften=null; svar={}; aftenFejl=""; drawAften(); nuTekst={}; frisk.historie.clear(); frisk.skatte.clear(); chat={}; lvlPending=false; chatErr=""; }
+function stopBadges(){ badgeUnsubs.forEach(u=>u()); badgeUnsubs=[]; slagliste=[]; slagSet=null; kritKlar=""; $("#slag")?.remove(); aften=null; svar={}; aftenFejl=""; drawAften(); nuTekst={}; frisk.historie.clear(); frisk.skatte.clear(); chat={}; lvlPending=false; chatErr=""; }
 function watchBadges(){
-  stopBadges(); watchAften();
+  stopBadges(); watchAften(); watchSlag();
   const chars=isDm()?Object.keys(CHARS):(profile.character?[profile.character]:[]);
   chars.forEach(c=>badgeUnsubs.push(onSnapshot(collection(db,"chats",c,"messages"),
     s=>{ chat[c]=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.created-b.created); drawChat(); drawBadges(); },

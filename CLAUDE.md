@@ -37,6 +37,7 @@ Siden går efter D&D 5.5E (2024-reglerne). Hvile, ressourcer og hurtigreference 
 - `journal`: `{sort, title, status: Afsluttet|I gang|Planlagt, body: string[], published, draft?, target?}`. `draft:true` får knappen Udgiv (med `target` føjes teksten til det indlæg). `threads` kan også have `draft`.
 - `threads`: `{text, published}` (åbne tråde).
 - `aften/next`: `{dato, tid, sted}` (DM sætter den på Spilbordet; vises øverst, til datoen er passeret). `aften/{helt}`: `{svar: ja|nej, dato}`, spillerens svar, synligt for alle medlemmer.
+- `rolls/{id}`: `{who, label, total, text, nat, created}`, gruppens terningslag fra sheetet. DM's slag på Spilbordet deles ikke.
 - `lore`: `{type: npc|sted, name, text, published}`, "NPC'er og steder" under Historien. Alt i et vist opslag kan spillerne læse, så læg ikke DM-viden i `text`.
 - `loot`: `{owner: dorin|rosilys|saelos|faelles|ufordelt|ikke-hentet|solgt, item, qty, source, note}`. Skjulte genstande ligger hos `ikke-hentet` (vises som "Skjult / ikke hentet"). Det gamle felt `hidden` bruges ikke mere, og reglerne afviser `hidden:true`.
 - `purse/{faelles|dorin|rosilys|saelos}`: `{gp, sp, cp}`, pungen øverst under Skatte. Spillere ser og ændrer fælleskassen og egen pung; kun DM kan dele fælleskassen ud.

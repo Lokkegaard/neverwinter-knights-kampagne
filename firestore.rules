@@ -39,6 +39,17 @@ service cloud.firestore {
         && request.resource.data.svar in ['ja','nej']
         && request.resource.data.dato is string && request.resource.data.dato.size() == 10;
     }
+    // Gruppens terningslag: alle medlemmer ser dem, spillere slår kun i egen helts navn
+    match /rolls/{id} {
+      allow read: if member();
+      allow create: if member()
+        && (isDm() || (myChar() != '' && request.resource.data.who == myChar()))
+        && request.resource.data.keys().hasOnly(['who','label','total','text','nat','created'])
+        && request.resource.data.label is string && request.resource.data.label.size() <= 80
+        && request.resource.data.text is string && request.resource.data.text.size() <= 300
+        && request.resource.data.total is int && request.resource.data.nat is int && request.resource.data.created is int;
+      allow delete: if isDm();
+    }
     // Initiativtracker: DM's private tilstand og den filtrerede live-visning til spillerne
     match /encounters/{id} {
       allow read, write: if isDm();
