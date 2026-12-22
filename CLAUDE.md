@@ -58,6 +58,9 @@ Siden går efter D&D 5.5E (2024-reglerne). Hvile, ressourcer og hurtigreference 
 ## Deploy (semiautomatisk)
 `/deploy` eller `./deploy.sh "besked"` committer, deployer regler kun hvis `firestore.rules` er ændret, og pusher til `main`. Henrik har sagt ja til automatisk deploy: når en opgave er færdig og testet, så kør `/deploy` uden at spørge, og rapportér bagefter. Stop og spørg i stedet, hvis tests fejler, hvis `./deploy.sh` fejler, eller hvis en regelændring kunne give en spiller adgang til andres data.
 
+## Tests
+`./test.sh` kører `tests/logik.test.mjs` (blokkene `// <navn-logic>` i `index.html`) og `tests/adgang.test.mjs` (hvem må se og rette hvad, i Firebase-emulatoren). `./deploy.sh` kører dem selv. Ny samling eller regel: føj den til adgangstesten.
+
 ## Sikkerhedsregler (se firestore.rules)
 Rollen læses via `get()` på `users/{uid}`. Spørgsmål mod databasen skal passe til reglerne (fx loot: `owner == myChar` eller `owner in ['faelles','ufordelt']`). Ændr aldrig regler, så en spiller kan læse andres data. Test med en rigtig spillerkonto. Nye (pending) konti må intet se, da alle kan oprette en konto: brug `member()` i reglerne, ikke bare `hasProfile()` eller `signedIn()`. Kun DM må opdatere loot.
 

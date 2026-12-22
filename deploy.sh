@@ -6,6 +6,10 @@ cd "$(dirname "$0")"
 
 git fetch -q origin main
 
+# Tests før alt andet: regnestykkerne altid, adgangen når reglerne er ændret
+node --test tests/logik.test.mjs >/dev/null || { echo "Logiktests fejler: kør ./test.sh"; exit 1; }
+if ! git diff --quiet origin/main -- firestore.rules; then ./test.sh || { echo "Adgangstests fejler: intet er deployet."; exit 1; }; fi
+
 if [ -n "$(git status --porcelain)" ]; then
   [ -n "${1:-}" ] || { echo "Der er ucommittede ændringer. Brug: ./deploy.sh \"Commit-besked\""; exit 1; }
   echo "Committer:"; git status --short

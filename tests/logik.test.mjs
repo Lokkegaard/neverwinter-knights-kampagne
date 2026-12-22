@@ -1,0 +1,36 @@
+// Regnestykkerne i index.html (blokkene mellem // <navn-logic> og // </navn-logic>). Kør: node --test tests/logik.test.mjs
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+
+const html=fs.readFileSync(new URL("../index.html",import.meta.url),"utf8");
+const blok=(navn,ud)=>{ const a=html.indexOf(`// <${navn}-logic>`), b=html.indexOf(`// </${navn}-logic>`); assert.ok(a>0&&b>a,"mangler blokken "+navn); return new Function(html.slice(a,b)+`\nreturn {${ud}};`)(); };
+const json=f=>JSON.parse(fs.readFileSync(new URL("../data/"+f,import.meta.url),"utf8"));
+
+test("scriptet i siden har gyldig syntaks",async()=>{
+  const kode=html.split('<script type="module">')[1].split("</script>")[0].replace(/^\s*import[^\n]*$/gm,"");
+  const AsyncFunction=(async()=>{}).constructor; assert.doesNotThrow(()=>new AsyncFunction(kode));
+});
+test("tilstande giver fordel, ulempe og automatisk fejl",()=>{
+  const {tilstandEffekt:e}=blok("dice","tilstandEffekt");
+  assert.equal(e(["Forgiftet"],"angreb","").mode,"dis"); assert.equal(e(["Forgiftet"],"save:con","").mode,"");
+  assert.equal(e(["Forgiftet"],"angreb","adv").mode,""); assert.deepEqual(e(["Lammet"],"save:dex","").fejl,["Lammet"]);
+});
+test("initiativslag til trackeren",()=>{
+  const {trInitSlag}=blok("tracker","trInitSlag"), r=(who,total,created)=>({who,total,created,label:"Initiativ"}), nu=1e7;
+  assert.deepEqual(trInitSlag({},[r("dorin",5,nu-10),r("dorin",17,nu-5),r("DM",3,nu)],nu,["dorin"]).map(x=>x.total),[17]);
+  assert.deepEqual(trInitSlag({initBrugt:{dorin:nu}},[r("dorin",17,nu-5)],nu,["dorin"]),[]);
+});
+test("sværhed efter XP-budget",()=>{
+  const {trSvaerhed}=blok("tracker","trSvaerhed"), m=xp=>({kind:"monster",name:"x",xp});
+  assert.equal(trSvaerhed([m(400)],[3,3,3]).ord,"Lav"); assert.equal(trSvaerhed([m(600)],[3,3,3]).ord,"Moderat"); assert.equal(trSvaerhed([m(1100)],[3,3,3]).ord,"Høj");
+});
+test("potions",()=>{
+  const {potionTerning,restAntal}=blok("potion","potionTerning,restAntal");
+  assert.equal(potionTerning("Potions of Greater Healing"),"4d4+4"); assert.equal(restAntal({id:"a",qty:"6"},[{loot:"a"}]),5);
+});
+test("opslag i de frie regler",()=>{
+  const {findOpslag}=blok("opslag","findOpslag"), R=json("regler.json"), L=[...json("spells.json"),...R.ting,...R.regler], n=q=>findOpslag(L,q)?.n;
+  assert.equal(n("Tasha's Hideous Laughter"),"Hideous Laughter"); assert.equal(n("Relmars +1 Longsword"),"Weapon, +1, +2, or +3");
+  assert.equal(n("Potion of healing"),"Potions of Healing"); assert.equal(n("Prone"),"Prone [Condition]"); assert.equal(n("Kæmpe perle"),undefined);
+});

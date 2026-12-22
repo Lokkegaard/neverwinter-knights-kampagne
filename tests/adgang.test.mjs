@@ -1,0 +1,55 @@
+// Hvem må se og rette hvad? Kør: ./test.sh (kræver Java til Firebase-emulatoren).
+import {test,before,after} from "node:test";
+import {initializeTestEnvironment,assertSucceeds as ja,assertFails as nej} from "@firebase/rules-unit-testing";
+import {doc,getDoc,getDocs,setDoc,updateDoc,deleteDoc,collection,query,where} from "firebase/firestore";
+import fs from "node:fs";
+
+let env;
+const DM_KUN=["encounters/current","adventures/eventyr","adventureImgs/eventyr__kort","dm/screen","dm/plan","dm/log","dm/session","dm/map","handouts/h1","handoutImgs/h1"];
+const FAELLES=["journal/vist","threads/vist","lore/vist","aften/next","rolls/r1","brug/b1","live/current","live/map","live/show","tokens/t1","loot/faelles","loot/ufordelt","purse/faelles","notes/alle","notes/tildig"];
+const ANDRES=["characters/rosilys","journal/skjult","threads/skjult","lore/skjult","loot/andens","loot/skjult","loot/solgt","purse/rosilys","notes/privat","chats/rosilys/messages/m1","diaries/rosi/entries/d1","users/rosi"];
+const EGNE=["characters/dorin","loot/egen","purse/dorin","notes/egen","chats/dorin/messages/m1","diaries/pd/entries/d1","users/pd"];
+
+before(async()=>{
+  env=await initializeTestEnvironment({projectId:"demo-test",firestore:{rules:fs.readFileSync(new URL("../firestore.rules",import.meta.url),"utf8")}});
+  await env.clearFirestore();
+  await env.withSecurityRulesDisabled(async c=>{
+    const d=c.firestore(), s=(p,v={})=>setDoc(doc(d,p),v);
+    for(const [u,role,character] of [["dm","dm",""],["pd","player","dorin"],["rosi","player","rosilys"],["ny","pending",""]]) await s("users/"+u,{role,character,email:u});
+    for(const p of [...DM_KUN,"characters/dorin","characters/rosilys","rolls/r1","brug/b1","aften/next","live/current","live/show"]) await s(p,{x:1});
+    await s("live/map",{on:true}); await s("tokens/t1",{char:"dorin",x:1,y:1});
+    for(const k of ["journal","threads","lore"]){ await s(k+"/vist",{published:true}); await s(k+"/skjult",{published:false}); }
+    for(const [id,owner] of [["faelles","faelles"],["ufordelt","ufordelt"],["egen","dorin"],["andens","rosilys"],["skjult","ikke-hentet"],["solgt","solgt"]]) await s("loot/"+id,{owner,item:"Potion of healing",qty:"1"});
+    for(const k of ["faelles","dorin","rosilys"]) await s("purse/"+k,{gp:1,sp:0,cp:0});
+    for(const [id,author,visibility,sharedWith] of [["egen","dorin","private",[]],["alle","rosilys","all",[]],["tildig","rosilys","shared",["dorin"]],["privat","rosilys","private",[]]]) await s("notes/"+id,{author,visibility,sharedWith});
+    await s("chats/dorin/messages/m1",{from:"dm"}); await s("chats/rosilys/messages/m1",{from:"dm"});
+    await s("diaries/pd/entries/d1",{}); await s("diaries/rosi/entries/d1",{});
+  });
+});
+after(()=>env.cleanup());
+
+const db=u=>(u?env.authenticatedContext(u):env.unauthenticatedContext()).firestore();
+const laes=(u,p)=>getDoc(doc(db(u),p));
+
+test("en spiller ser fælles og egne ting",async()=>{ for(const p of [...FAELLES,...EGNE]) await ja(laes("pd",p)); });
+test("en spiller ser ikke DM's eller andres ting",async()=>{ for(const p of [...DM_KUN,...ANDRES]) await nej(laes("pd",p)); });
+test("en ny konto og en udlogget ser intet",async()=>{ for(const p of [...DM_KUN,...FAELLES,...ANDRES,...EGNE.filter(p=>p!=="users/pd")]){ await nej(laes("ny",p)); await nej(laes(null,p)); } });
+test("DM ser ikke spillernes private noter",async()=>{ await nej(laes("dm","diaries/pd/entries/d1")); });
+test("hele samlinger kan ikke hentes udenom filtrene",async()=>{
+  for(const c of ["users","characters","journal","threads","lore","loot","purse","notes",...DM_KUN.map(p=>p.split("/")[0])]) await nej(getDocs(collection(db("pd"),c)));
+  await nej(getDocs(query(collection(db("pd"),"loot"),where("owner","in",["faelles","ikke-hentet"]))));
+  await ja(getDocs(query(collection(db("pd"),"loot"),where("owner","in",["faelles","ufordelt"]))));
+});
+test("en spiller kan ikke rette DM's eller andres ting",async()=>{
+  for(const p of [...DM_KUN,...ANDRES,"journal/vist","threads/vist","lore/vist","aften/next","live/current","live/show","live/map","users/pd","loot/egen","loot/faelles"]) await nej(setDoc(doc(db("pd"),p),{x:2},{merge:true}));
+});
+test("en spiller kan ikke udgive sig for en anden",async()=>{
+  const d=db("pd");
+  await nej(updateDoc(doc(d,"notes/egen"),{author:"rosilys"}));
+  await ja(updateDoc(doc(d,"notes/egen"),{visibility:"all"}));
+  await nej(setDoc(doc(d,"notes/falsk"),{author:"rosilys",visibility:"all",sharedWith:[]}));
+  await nej(setDoc(doc(d,"rolls/falsk"),{who:"rosilys",label:"x",total:1,text:"",nat:0,created:1}));
+  await nej(setDoc(doc(d,"aften/rosilys"),{svar:"ja",dato:"2027-01-02"}));
+  await nej(setDoc(doc(d,"chats/dorin/messages/falsk"),{from:"dm",body:"x",created:1,read:false}));
+  await nej(deleteDoc(doc(d,"notes/alle")));
+});

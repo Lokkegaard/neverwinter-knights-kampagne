@@ -138,7 +138,8 @@ service cloud.firestore {
     match /notes/{id} {
       allow read: if isDm() || (member() && (resource.data.author == myChar() || resource.data.visibility == 'all' || (resource.data.visibility == 'shared' && myChar() in resource.data.sharedWith)));
       allow create: if isDm() || (member() && request.resource.data.author == myChar());
-      allow update, delete: if isDm() || (member() && resource.data.author == myChar());
+      allow update: if isDm() || (member() && resource.data.author == myChar() && request.resource.data.author == resource.data.author);
+      allow delete: if isDm() || (member() && resource.data.author == myChar());
     }
   }
 }
