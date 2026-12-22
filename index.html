@@ -142,6 +142,7 @@
   input:focus,select:focus,textarea:focus{outline:2px solid var(--gold-l);outline-offset:1px}
   button:focus-visible,summary:focus-visible{outline:2px solid #e8b955;outline-offset:2px}
   button.b:disabled{filter:grayscale(.6);cursor:default}
+  button.linkbtn{background:none;border:0;padding:4px 0;font:inherit;color:var(--mar-d);text-decoration:underline;cursor:pointer}
   nav button .n{font-style:normal;display:inline-block;min-width:20px;margin-left:6px;padding:0 5px;border-radius:10px;background:radial-gradient(circle at 35% 28%,#e0665c,#8a2a26 70%);color:#fff;font-size:.8rem;line-height:20px;text-shadow:none;box-shadow:0 1px 3px #000}
   .cs h4,.lvl h4{font-family:'MedievalSharp',serif;font-weight:normal;letter-spacing:.06em;font-size:.95rem;border-bottom:3px double var(--gold-l)}
   .lvl h4{margin:10px 0 0;color:var(--mar-d);text-transform:uppercase}
@@ -312,7 +313,7 @@
 
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,signOut} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendPasswordResetEmail,signOut} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import {getFirestore,collection,doc,getDoc,setDoc,addDoc,updateDoc,deleteDoc,query,where,getDocs,onSnapshot} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 const app = initializeApp({
@@ -346,7 +347,8 @@ function renderLogin(msg){
   <form class="f" id="lf"><label>E-mail</label><input type="email" id="em" required>
   <label>Adgangskode (mindst 6 tegn)</label><input type="password" id="pw" required minlength="6">
   <div class="row"><button class="b" type="submit" data-m="in">Log ind</button><button class="b" type="button" id="reg">Opret konto</button></div>
-  <div class="err" id="er">${esc(msg||"")}</div></form></div>`;
+  <div class="row"><button class="linkbtn" type="button" id="glemt">Glemt kodeord?</button></div>
+  <div class="err" id="er" role="status">${esc(msg||"")}</div></form></div>`;
   const go = async create => {
     const e=$("#em").value, p=$("#pw").value;
     try{ create ? await createUserWithEmailAndPassword(auth,e,p) : await signInWithEmailAndPassword(auth,e,p); }
@@ -354,6 +356,12 @@ function renderLogin(msg){
   };
   $("#lf").onsubmit = ev=>{ev.preventDefault(); go(false)};
   $("#reg").onclick = ()=>go(true);
+  $("#glemt").onclick = async()=>{
+    const f=$("#em"), ud=$("#er");
+    if(!f.value.trim()||!f.checkValidity()){ ud.textContent="Skriv din e-mail i feltet først."; f.focus(); return; }
+    try{ auth.languageCode="da"; await sendPasswordResetEmail(auth,f.value.trim()); ud.textContent="Hvis der findes en konto med den e-mail, har vi sendt et link til et nyt kodeord. Tjek også spam."; }
+    catch(x){ ud.textContent="Kunne ikke sende: "+x.message; }
+  };
 }
 
 onAuthStateChanged(auth, async u=>{
@@ -697,9 +705,28 @@ VIEWS.admin=async()=>{
   const opts=u=>{ const c=cur(u); return [["pending","Ingen adgang"],...Object.keys(CHARS).map(k=>[k,CHARS[k]]),["dm","DM"],...(c==="player"?[["player","Spiller uden helt"]]:[])]
     .map(([v,l])=>`<option value="${v}" ${v===c?"selected":""}>${esc(l)}</option>`).join(""); };
   return `<h2>Spillere</h2><div class="tw"><table><tr><th>E-mail</th><th>Adgang</th><th></th></tr>${us.map(u=>`<tr><td>${esc(u.email)}</td><td><select data-u="${u.id}" ${user&&u.id===user.uid?"disabled":""}>${opts(u)}</select></td><td class="subtle" data-ust="${u.id}">${user&&u.id===user.uid?"Dig":""}</td></tr>`).join("")}</table></div>
-  <p class="subtle">Nye konti står som "Ingen adgang", til du vælger en helt eller DM. Valget gemmes med det samme.</p>`;
+  <p class="subtle">Nye konti står som "Ingen adgang", til du vælger en helt eller DM. Valget gemmes med det samme.</p>
+  <h3>Backup</h3><p>Henter hele kampagnen som én fil på din computer. Spillernes "Kun mig"-noter er ikke med.</p>
+  <div class="row"><button class="b" type="button" id="bkup">Hent backup</button><span class="subtle" id="bkst" role="status"></span></div>
+  <p class="subtle">Filen indeholder DM-viden og private beskeder. Del den ikke.</p>`;
+};
+// Samlinger i backup. diaries er bevidst ikke med (kun ejeren kan læse dem).
+const BACKUP=["users","characters","journal","threads","loot","notes","encounters","live","adventures","adventureImgs","handouts","handoutImgs","dm"];
+const hentBackup=async()=>{
+  const data={}, hent=async p=>{ data[p]=await docs(collection(db,...p.split("/"))); };
+  for(const p of [...BACKUP,...Object.keys(CHARS).map(k=>`chats/${k}/messages`)]) await hent(p);
+  const url=URL.createObjectURL(new Blob([JSON.stringify({taget:new Date().toISOString(),data},null,1)],{type:"application/json"}));
+  const a=document.createElement("a"); a.href=url; a.download=`neverwinter-backup-${new Date().toLocaleDateString("sv-SE")}.json`;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),30000);
+  return Object.values(data).reduce((n,d)=>n+d.length,0);
 };
 bind.admin=()=>{
+  $("#bkup").onclick=async e=>{
+    const b=e.currentTarget, st=$("#bkst"); b.disabled=true; st.textContent="Henter ...";
+    try{ const n=await hentBackup(); st.textContent=`Hentet: ${n} poster.`; }
+    catch(x){ st.textContent="Fejl: "+x.message; }
+    b.disabled=false;
+  };
   document.querySelectorAll("[data-u]").forEach(sel=>sel.onchange=async()=>{
     const v=sel.value, st=document.querySelector(`[data-ust="${sel.dataset.u}"]`);
     try{ await updateDoc(doc(db,"users",sel.dataset.u),{role:v==="pending"?"pending":v==="dm"?"dm":"player",character:CHARS[v]?v:""}); st.textContent="Gemt"; }

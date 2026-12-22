@@ -4,3 +4,4 @@ node_modules/
 *.log
 eventyr/
 design/
+neverwinter-backup-*.json
