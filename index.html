@@ -34,8 +34,10 @@
   header h1{margin:0;font-size:clamp(1.55rem,4.6vw,2.9rem);letter-spacing:.02em}
   header h1 small{display:block;font-size:clamp(1rem,2.2vw,1.35rem);color:#f4c66c;margin-top:4px}
   header p{margin:0;padding:8px 14px 0;font-style:italic;color:#d9c294}
-  .who{padding:7px 0 9px;min-height:14px;font-size:.9rem;color:#d9c294}
-  .who button{background:none;border:1px solid rgba(226,190,120,.55);color:#e9d3a2;border-radius:4px;padding:2px 10px;cursor:pointer;margin-left:8px}
+  .who{position:absolute;right:6px;bottom:6px;z-index:20;font-size:.95rem;text-align:left}
+  .menu summary{list-style:none;cursor:pointer;display:inline-block} .menu summary::-webkit-details-marker{display:none}
+  .menu>div{position:absolute;right:0;top:calc(100% + 4px);width:max-content;max-width:min(300px,86vw);display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:12px 14px;color:var(--ink);background:url(img/pergament.jpg);border:3px double var(--gold);border-radius:6px;box-shadow:0 8px 20px rgba(0,0,0,.6)}
+  header .menu p{margin:0;padding:0;font-style:normal;color:var(--ink);text-shadow:none;overflow-wrap:anywhere} .menu .chk{display:flex;align-items:center;gap:6px}
   main{position:relative}
   main::before,main::after{content:"";position:absolute;width:150px;height:150px;background:url(img/hjoerne.png) no-repeat 0 0/contain;opacity:.75;pointer-events:none}
   main::before{top:0;left:0} main::after{bottom:0;right:0;transform:rotate(180deg)}
@@ -75,9 +77,9 @@
   input[type=checkbox]{width:auto}
   textarea{min-height:80px}
   .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
-  button.b{background:none;color:#f7e8c8;text-shadow:0 1px 1px rgba(0,0,0,.6);border:10px solid transparent;border-image:url(img/knap.webp) 44 fill/10px stretch;padding:2px 10px;border-radius:0;cursor:pointer;font-size:.95rem;filter:drop-shadow(0 2px 2px rgba(40,10,5,.45))}
-  button.b:hover{filter:brightness(1.15) drop-shadow(0 2px 2px rgba(40,10,5,.45))} button.b:active{transform:translateY(1px);filter:none} button.b.red{border-image-source:url(img/knap-moerk.webp)}
-  button.b.small{border-width:8px;border-image-width:8px;padding:0 6px;font-size:.85rem}
+  button.b,.menu summary.b{background:none;color:#f7e8c8;text-shadow:0 1px 1px rgba(0,0,0,.6);border:10px solid transparent;border-image:url(img/knap.webp) 44 fill/10px stretch;padding:2px 10px;border-radius:0;cursor:pointer;font-size:.95rem;filter:drop-shadow(0 2px 2px rgba(40,10,5,.45))}
+  button.b:hover,.menu summary.b:hover{filter:brightness(1.15) drop-shadow(0 2px 2px rgba(40,10,5,.45))} button.b:active{transform:translateY(1px);filter:none} button.b.red{border-image-source:url(img/knap-moerk.webp)}
+  button.b.small,.menu summary.b.small{border-width:8px;border-image-width:8px;padding:0 6px;font-size:.85rem}
   .trw{overflow-x:auto} .trw table td,.trw table th{white-space:nowrap}
   .trw input,.trw select{width:auto} .trw input[type=number]{width:62px} .trw input.nm{width:150px}
   tr.cur{background:#f3dd9c;box-shadow:inset 4px 0 0 var(--mar)} tr.dead td{opacity:.5} tr.dead td.nmc{text-decoration:line-through}
@@ -157,7 +159,7 @@
   .velkomst>div{margin:auto;max-width:460px;box-sizing:border-box;width:100%;padding:20px;text-align:center;background:url(img/pergament.jpg);border:3px double var(--gold);border-radius:6px}
   .velkomst img{width:72px;height:72px}
   #aften:not(:empty){margin:10px 12px 0;padding:8px 12px;text-align:center;background:url(img/pergament.jpg);border:3px double var(--gold);border-radius:6px}
-  #aften p{margin:2px 0} #aften .hvem span{display:inline-block;margin:0 8px} #aften .row{justify-content:center}
+  #aften p{margin:2px 0} #aften summary{cursor:pointer} #aften .hvem span{display:inline-block;margin:0 8px} #aften .row{justify-content:center}
   .cs ul.mst li{display:block} .cs ul.mst small{display:block;color:var(--muted,#6b5b47)}
   .cs .prep{display:flex;flex-wrap:wrap;gap:4px 14px}
   .cs .doed{text-align:center} .cs .doed .row{justify-content:center;gap:16px}
@@ -258,10 +260,13 @@
   details.add>summary::-webkit-details-marker{display:none}
   .tw{overflow-x:auto}
   /* Lavt banner, når man er logget ind */
-  body.in .banner{height:clamp(124px,19vw,184px);background-position:center 56%}
-  body.in header p{display:none}
+  body.in .banner{height:clamp(88px,13vw,136px);background-position:center 56%}
+  body.in header h1{font-size:clamp(1.35rem,3.6vw,2.2rem)} body.in header h1 small{font-size:clamp(.9rem,1.7vw,1.1rem);margin-top:2px}
+  body.in header>p{display:none}
   @media(max-width:600px){
     body.in .banner{background-position:center}
+    body.in .sign{top:40%}
+    body.in #main>h2:first-child{position:absolute;left:-9999px}
     .tw td,.tw th{padding:5px 4px;font-size:.8rem;letter-spacing:0;overflow-wrap:anywhere}
     .tw th{overflow-wrap:normal}
     .tw button.b.small{padding:0 5px;font-size:.75rem}
@@ -367,7 +372,6 @@
   @keyframes braek-v{0%{transform:scale(.6);opacity:0}25%,55%{transform:scale(1);opacity:1}100%{transform:translate(-90px,40px) rotate(-24deg);opacity:0}}
   @keyframes braek-h{0%{transform:scale(.6);opacity:0}25%,55%{transform:scale(1);opacity:1}100%{transform:translate(90px,40px) rotate(24deg);opacity:0}}
   #hov.forsegl .in{animation:frem .5s .7s ease both}
-  .fys{display:flex;justify-content:center;align-items:center;gap:6px;margin-top:4px;font-size:.95rem;width:100%}
   #terningd{width:min(92vw,340px);box-sizing:border-box;background:url(img/pergament.jpg);border:3px double var(--gold);border-radius:8px;color:var(--ink);padding:16px}
   #terningd::backdrop{background:rgba(20,10,5,.6)} #terningd form{margin:0;padding:0;border:0;outline:0;background:none;box-shadow:none} #terningd form::before,#terningd form::after{display:none} #terningd input{width:100%;box-sizing:border-box;font-size:1.4rem;text-align:center}
   #bord3d{position:fixed;inset:0;pointer-events:none;z-index:55;opacity:0;visibility:hidden;transition:opacity .4s,visibility .4s}
@@ -378,9 +382,8 @@
 <body>
 <div class="page">
   <header>
-    <div class="banner"><div class="sign"><h1>Neverwinter Knights<small>Fejder &amp; Feylys</small></h1></div></div>
+    <div class="banner"><div class="sign"><h1>Neverwinter Knights<small>Fejder &amp; Feylys</small></h1></div><div class="who" id="who"></div></div>
     <p>Gruppens logbog</p>
-    <div class="who" id="who"></div>
   </header>
   <nav id="nav" style="display:none"></nav>
   <div id="aften"></div>
@@ -454,7 +457,7 @@ onAuthStateChanged(auth, async u=>{
 });
 
 function start(){
-  $("#who").innerHTML = `${esc(user.email)} ${isDm()?"(DM)":profile.character?"("+esc(CHARS[profile.character])+")":""}<button id="out">Log ud</button><label class="chk fys"><input type="checkbox" id="fys" ${fysisk()?"checked":""}> Jeg slår selv terningerne</label>`;
+  $("#who").innerHTML = `<details class="menu"><summary class="b small">Menu</summary><div><p>${esc(user.email)} ${isDm()?"(DM)":profile.character?"("+esc(CHARS[profile.character])+")":""}</p><label class="chk"><input type="checkbox" id="fys" ${fysisk()?"checked":""}> Jeg slår selv terningerne</label><button type="button" class="b small" id="out">Log ud</button></div></details>`;
   $("#fys").onchange=e=>{ try{ localStorage.setItem("fysisk",e.target.checked?"1":""); }catch{} };
   $("#out").onclick=()=>signOut(auth);
   if(profile.role==="pending"){
@@ -880,6 +883,7 @@ async function visSpell(navn,load){
   };
   if(!el.open) el.showModal();
 }
+document.addEventListener("click",e=>{ document.querySelectorAll(".menu[open]").forEach(m=>{ if(!m.contains(e.target)) m.open=false; }); });
 // data-opslag uden for sheetet (Skatte, Spilbord, genstandslisten)
 document.addEventListener("click",e=>{ const b=e.target.closest("[data-opslag]"); if(b) visSpell(b.dataset.opslag); });
 function bindArk(load,save){
@@ -2439,9 +2443,10 @@ function drawAften(){
   const el=$("#aften"); if(!el) return;
   if(!user || !aften || !aften.dato || aften.dato<idag()){ el.innerHTML=""; return; }
   const af=k=>svar[k]&&svar[k].dato===aften.dato?svar[k].svar:"", mig=profile.role==="player"&&CHARS[profile.character]?profile.character:"";
-  el.innerHTML=`<p><b>Næste spilaften:</b> ${esc(aftenTekst(aften))}</p>
-    <p class="hvem">${Object.keys(CHARS).map(k=>`<span>${esc(CHARS[k].split(" ")[0])}: <b>${af(k)==="ja"?"kommer":af(k)==="nej"?"kommer ikke":"ikke svaret"}</b></span>`).join("")}</p>
-    ${mig?`<div class="row">${[["ja","Jeg kommer"],["nej","Jeg kan ikke"]].map(([v,l])=>`<button class="b small ${af(mig)===v?"":"red"}" type="button" data-svar="${v}" aria-pressed="${af(mig)===v}">${l}</button>`).join("")}</div>`:""}${aftenFejl?`<div class="err">${esc(aftenFejl)}</div>`:""}`;
+  const knapper=mig?`<div class="row">${[["ja","Jeg kommer"],["nej","Jeg kan ikke"]].map(([v,l])=>`<button class="b small ${af(mig)===v?"":"red"}" type="button" data-svar="${v}" aria-pressed="${af(mig)===v}">${l}</button>`).join("")}</div>`:"";
+  const aaben=!!el.querySelector("details")?.open, svaret=mig&&af(mig);   // knapperne står fremme, til man har svaret
+  el.innerHTML=`<details ${aaben?"open":""}><summary><b>Næste spilaften:</b> ${esc(aftenTekst(aften))}</summary>
+    <p class="hvem">${Object.keys(CHARS).map(k=>`<span>${esc(CHARS[k].split(" ")[0])}: <b>${af(k)==="ja"?"kommer":af(k)==="nej"?"kommer ikke":"ikke svaret"}</b></span>`).join("")}</p>${svaret?knapper:""}</details>${svaret?"":knapper}${aftenFejl?`<div class="err">${esc(aftenFejl)}</div>`:""}`;
   el.querySelectorAll("[data-svar]").forEach(b=>b.onclick=async()=>{ aftenFejl="";
     try{ await setDoc(doc(db,"aften",mig),{svar:b.dataset.svar,dato:aften.dato}); }catch(e){ aftenFejl="Kunne ikke gemme: "+e.message; drawAften(); } });
 }
