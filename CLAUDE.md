@@ -17,7 +17,7 @@ Siden: https://neverwinterknights.dk/ (domæne hos Simply.com, DNS peger på Git
 - Portrætter: læg et kvadratisk billede i `img/` og tilføj det i `PORTRAETTER` i `index.html`. Helte uden billede får forbogstavet i rammen. Indtil videre Dorrin (visir lukket, udseendet er ikke beskrevet) og Rosilys (beskåret fra hendes sheet-app).
 
 ## Regelsæt
-Siden går efter D&D 5.5E (2024-reglerne). Hvile, ressourcer og hurtigreference er omlagt. Det gælder også level up-guiden.
+Siden går efter D&D 5.5E (2024-reglerne). Hvile, ressourcer og hurtigreference er omlagt. Det gælder også level up-guiden. Gruppen spiller efter Player's Handbook 2024; kontrollér regler mod den, men læg kun SRD-tekst i repoet.
 
 ## Menu (hold den enkel)
 - DM: Spilbord (Bordet, Kamp; her kører scener, vises kort og handouts for spillerne, og advarsler står øverst), Eventyr (Historiekort, Bibliotek: import og valg af eventyr), Historien, Gruppen (Sheets med level up, Spillere med én adgangs-dropdown pr. konto), Skatte, Noter, Beskeder.

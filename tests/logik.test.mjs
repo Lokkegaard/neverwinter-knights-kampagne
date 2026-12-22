@@ -75,9 +75,13 @@ test("heltebyggeren laver et 5.5E-sheet",()=>{
     cantrips:["Light","Fire Bolt"],egne:{0:"Min Trick",1:"Min Spell",2:"Anden Spell"},subSp:{2:"Gratis Spell"},spells:["A","B","C","D","E","F","G","H"],forberedt:["Min Spell","A","B","C","D","E"],mestring:[],vaaben:[]};
   assert.match(M.bygMangler({...w,egne:{}},"magi"),/cantrips/); assert.match(M.bygMangler({...w,mi:{"Magic Initiate (Wizard)":["x","y","z"]},forberedt:[]},"magi"),/forberedte/);
   assert.equal(M.bygMangler({...w,mi:{"Magic Initiate (Wizard)":["x","y","z"]}},"magi"),"");
-  const s2=M.bygSheet(w,n=>n.length===1?1:info(n)===0?0:/Spell$|Trick$/.test(n)?undefined:1); assert.match(s2.spells,/Min Trick/); assert.match(s2.spells,/2: .*Anden Spell/); assert.ok(s2.prep.includes("Gratis Spell")&&s2.prep.includes("Min Spell")); assert.ok(s2.altid.includes("Gratis Spell")&&!s2.altid.includes("Min Spell"));
+  const s2=M.bygSheet(w,n=>n.length===1?1:info(n)===0?0:/Spell$|Trick$/.test(n)?undefined:1); assert.match(s2.spells,/Min Trick/); assert.match(s2.spells,/2: .*Anden Spell/); assert.ok(s2.prep.includes("Min Spell")&&!s2.altid.includes("Min Spell"));
   assert.match(s2.res,/Tegn \| 2 \| 0 \| lang/); assert.match(s2.feat,/Egen tekst/);
   assert.match(M.bygMangler({...v,mestring:["Longsword"]},"udstyr"),/Weapon Mastery/);
+  // bogens regler: en wizards gratis subclass-spells skal forberedes, og arter og feats giver gratis kast
+  assert.ok(!s2.altid.includes("Gratis Spell")&&!s2.prep.includes("Gratis Spell")&&/Gratis Spell/.test(s2.spells));
+  assert.match(s2.res,/Speak with Animals \(gratis\) \| 2 \|/);
+  assert.match(M.bygSheet({...v,art:"elf",variant:"Wood Elf",artFeat:""},info).res,/Longstrider \(gratis\) \| 1 \|/);
   // alle klasser kan bygges på alle level uden fejl
   for(const cls in M.BYG) for(let level=1;level<=20;level++) assert.ok(M.bygSheet({...v,cls,level,sub:M.BYG[cls].sub},info).hpmax>0,cls+level);
   for(const b of Object.values(M.BYG)) for(const n of b.std) assert.ok(n>=8&&n<=15);
