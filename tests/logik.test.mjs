@@ -21,6 +21,14 @@ test("initiativslag til trackeren",()=>{
   assert.deepEqual(trInitSlag({},[r("dorin",5,nu-10),r("dorin",17,nu-5),r("DM",3,nu)],nu,["dorin"]).map(x=>x.total),[17]);
   assert.deepEqual(trInitSlag({initBrugt:{dorin:nu}},[r("dorin",17,nu-5)],nu,["dorin"]),[]);
 });
+test("trackerens tilstande tæller ned pr. runde og ikke dobbelt",()=>{
+  const {trStep}=blok("tracker","trStep");
+  const c={id:"a",seq:1,name:"Goblin",kind:"monster",hp:5,hpmax:5,init:10,cond:["Forgiftet","Liggende"],condr:[{n:"Forgiftet",r:2}]};
+  const T={round:1,turnId:"a",cs:[c]};
+  assert.deepEqual(trStep(T,1),[]); assert.equal(c.condr[0].r,1);
+  trStep(T,-1); trStep(T,1); assert.equal(c.condr[0].r,1);
+  assert.deepEqual(trStep(T,1),["Goblin: Forgiftet"]); assert.deepEqual(c.cond,["Liggende"]);
+});
 test("sværhed efter XP-budget",()=>{
   const {trSvaerhed}=blok("tracker","trSvaerhed"), m=xp=>({kind:"monster",name:"x",xp});
   assert.equal(trSvaerhed([m(400)],[3,3,3]).ord,"Lav"); assert.equal(trSvaerhed([m(600)],[3,3,3]).ord,"Moderat"); assert.equal(trSvaerhed([m(1100)],[3,3,3]).ord,"Høj");
