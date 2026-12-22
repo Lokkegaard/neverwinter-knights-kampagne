@@ -144,7 +144,7 @@
   button.b:disabled{filter:grayscale(.6);cursor:default}
   button.linkbtn{background:none;border:0;padding:4px 0;font:inherit;color:var(--mar-d);text-decoration:underline;cursor:pointer}
   nav button .segl{position:absolute;top:-12px;right:-8px;width:24px;height:24px;background:url(img/segl.png) center/contain no-repeat;filter:drop-shadow(0 1px 2px #000)}
-  .ny h3::before,tr.ny td:first-child::before,.entry.ny>p::before{content:"";display:inline-block;width:18px;height:18px;margin-right:6px;vertical-align:-3px;background:url(img/segl.png) center/contain no-repeat}
+  .ny h3::before,tr.ny td:first-child::before,.entry.ny>p:first-child::before{content:"";display:inline-block;width:18px;height:18px;margin-right:6px;vertical-align:-3px;background:url(img/segl.png) center/contain no-repeat}
   .entry.jr.ny>p::before{content:none}
   nav button .n{font-style:normal;display:inline-block;min-width:20px;margin-left:6px;padding:0 5px;border-radius:10px;background:radial-gradient(circle at 35% 28%,#e0665c,#8a2a26 70%);color:#fff;font-size:.8rem;line-height:20px;text-shadow:none;box-shadow:0 1px 3px #000}
   .cs h4,.lvl h4{font-family:'MedievalSharp',serif;font-weight:normal;letter-spacing:.06em;font-size:.95rem;border-bottom:3px double var(--gold-l)}
@@ -440,6 +440,7 @@ function tjekNyt(v,aabnet){
   let nye=nyeIds(nu,set);
   if(aabnet && document.visibilityState==="visible"){ nye.forEach(id=>frisk[v].add(id)); gemSet(v,nu); nye=[]; }
   if(view===v) document.querySelectorAll("[data-nid]").forEach(e=>e.classList.toggle("ny",frisk[v].has(e.dataset.nid)));
+  if(view===v) document.querySelectorAll("#main .ny").forEach(e=>{ const d=e.closest("details"); if(d) d.open=true; });
   const b=document.querySelector(`#nav button[data-t="${v}"]`); if(!b) return;
   let m=b.querySelector(".segl");
   if(!nye.length){ if(m) m.remove(); return; }
@@ -448,7 +449,8 @@ function tjekNyt(v,aabnet){
 function holdOejeMedNyt(){
   const me=profile.character, felter=a=>a.map(x=>x??"").join("|");
   const dele={historie:[[query(collection(db,"journal"),where("published","==",true)),"j",d=>felter([d.title,...(d.body||[])])],
-      [query(collection(db,"threads"),where("published","==",true)),"t",d=>felter([d.text])]],
+      [query(collection(db,"threads"),where("published","==",true)),"t",d=>felter([d.text])],
+      [query(collection(db,"lore"),where("published","==",true)),"n",d=>felter([d.name,d.text])]],
     skatte:[...(me?[query(collection(db,"loot"),where("owner","==",me))]:[]),query(collection(db,"loot"),where("owner","in",SHARED))]
       .map((q,i)=>[q,"l"+i,d=>felter([d.owner,d.item,d.qty,d.note])])};
   Object.entries(dele).forEach(([v,kilder])=>{
@@ -615,16 +617,36 @@ const VIEWS={}, bind={};
 // ---------- Historien: journal og åbne tråde ----------
 VIEWS.historie=async()=>{
   const q=c=>isDm()?collection(db,c):query(collection(db,c),where("published","==",true));
-  const [jl,th]=await Promise.all([docs(q("journal")),docs(q("threads"))]);
+  const [jl,th,lore]=await Promise.all([docs(q("journal")),docs(q("threads")),docs(q("lore"))]);
   const list=jl.sort((a,b)=>a.sort-b.sort), drafts=th.filter(t=>t.draft).length;
   const threads=`<details class="ref" ${isDm()&&drafts?"open":""}><summary>Åbne tråde (${th.length})${isDm()&&drafts?` <span class="subtle">${drafts} udkast</span>`:""}</summary>
     ${th.map(t=>`<div class="entry ${t.published?"":"draft"}" data-nid="t:${t.id}"><p>${esc(t.text)}</p>${isDm()&&t.draft?`<button class="b small" data-tpub="${t.id}">Udgiv</button> `:""}${isDm()?`<button class="b small red" data-tdel="${t.id}">Slet</button>`:""}</div>`).join("")||`<p class="subtle">Ingen åbne tråde.</p>`}
     ${isDm()?fold("+ Ny tråd",`<form class="f" id="tf"><label>Ny tråd</label><input id="tt" required><label><input type="checkbox" id="tp" checked> Synlig for spillere</label><div class="row"><button class="b" type="submit">Tilføj</button></div></form>`):""}</details>`;
   const entries=list.map(e=>`<div class="entry jr ${e.published?"":"draft"}" data-nid="j:${e.id}"><div class="head"><h3>${esc(e.title)}</h3><span class="badge ${e.published?(e.status==="I gang"?"ongoing":""):"draft"}">${e.published?esc(e.status):e.draft?"Udkast":"Skjult for spillere"}</span></div>${(e.body||[]).map(p=>`<p>${esc(p)}</p>`).join("")}${isDm()&&e.draft?`${e.target?`<p class="subtle">Tilføjes til "${esc((list.find(x=>x.id===e.target)||{}).title||"?")}", når du udgiver.</p>`:""}<button class="b small" data-pub="${e.id}">Udgiv</button> `:""}${isDm()?`<button class="b small" data-edit="${e.id}">Ret</button> <button class="b small red" data-del="${e.id}">Slet</button>`:""}</div>`).join("")||`<div class="box">Ingen indlæg endnu.</div>`;
   const form=isDm()?`<div id="jadd">${fold("+ Nyt indlæg",`<form class="f" id="jf"><input type="hidden" id="jid"><label>Titel</label><input id="jt" required><label>Sortering (tal)</label><input id="js" type="number" value="${list.length+1}"><label>Status</label><select id="jst"><option>Afsluttet</option><option>I gang</option><option>Planlagt</option></select><label>Tekst (tom linje = nyt afsnit)</label><textarea id="jb" style="min-height:220px"></textarea><label><input type="checkbox" id="jp" checked> Synlig for spillere (fjern flueben for planlagte eventyr)</label><div class="row"><button class="b" type="submit">Gem</button></div></form>`)}</div>`:"";
-  return `<h2>Historien</h2>${threads}${entries}${form}`;
+  return `<h2>Historien</h2>${threads}${loreHtml(lore)}${entries}${form}`;
 };
+// NPC'er og steder: lore/{id} = {type: npc|sted, name, text, published}. Skjult, til DM viser den.
+const LORETYPER=[["npc","Personer"],["sted","Steder"]];
+function loreHtml(lore){
+  const kort=x=>`<div class="entry ${x.published?"":"draft"}" data-nid="n:${x.id}"><p><b>${esc(x.name)}</b>${isDm()&&!x.published?` <span class="badge draft">Skjult</span>`:""}</p>${paras(x.text)}${isDm()?`<button class="b small" type="button" data-nvis="${x.id}" data-on="${x.published?"":"1"}">${x.published?"Skjul":"Vis for spillerne"}</button> <button class="b small" type="button" data-nret="${x.id}">Ret</button> <button class="b small red" type="button" data-nslet="${x.id}">Slet</button>`:""}</div>`;
+  const grupper=LORETYPER.map(([t,navn])=>{ const l=lore.filter(x=>x.type===t).sort((a,b)=>String(a.name).localeCompare(String(b.name),"da")); return l.length?`<h4>${navn}</h4>${l.map(kort).join("")}`:""; }).join("");
+  const form=isDm()?`<div id="nadd">${fold("+ Ny person eller sted",`<form class="f" id="nf"><input type="hidden" id="nid"><label for="ntype">Slags</label><select id="ntype">${[["npc","Person"],["sted","Sted"]].map(([v,l])=>`<option value="${v}">${l}</option>`).join("")}</select><label for="nnavn">Navn</label><input id="nnavn" required><label for="ntekst">Beskrivelse (det spillerne må læse)</label><textarea id="ntekst"></textarea><label><input type="checkbox" id="nvis"> Synlig for spillerne</label><div class="row"><button class="b" type="submit">Gem</button></div></form>`)}</div>`:"";
+  return `<details class="ref"><summary>NPC'er og steder (${lore.length})</summary>${grupper||`<p class="subtle">Ingen endnu.</p>`}${form}</details>`;
+}
+function bindLore(){
+  const ref=id=>doc(db,"lore",id), igen=async()=>{ await render(); const d=$("#main [data-nid^='n:']")?.closest("details")||$("#nadd")?.closest("details"); if(d) d.open=true; };
+  document.querySelectorAll("[data-nvis]").forEach(b=>b.onclick=async()=>{ await updateDoc(ref(b.dataset.nvis),{published:!!b.dataset.on}); await igen(); });
+  document.querySelectorAll("[data-nslet]").forEach(b=>b.onclick=async()=>{ if(confirm("Slette?")){ await deleteDoc(ref(b.dataset.nslet)); await igen(); } });
+  document.querySelectorAll("[data-nret]").forEach(b=>b.onclick=async()=>{ const x=(await getDoc(ref(b.dataset.nret))).data();
+    $("#nadd details").open=true; $("#nid").value=b.dataset.nret; $("#ntype").value=x.type; $("#nnavn").value=x.name; $("#ntekst").value=x.text||""; $("#nvis").checked=!!x.published; $("#nnavn").scrollIntoView({block:"center"}); });
+  const f=$("#nf"); if(f) f.onsubmit=async e=>{ e.preventDefault();
+    const d={type:$("#ntype").value,name:$("#nnavn").value.trim(),text:$("#ntekst").value,published:$("#nvis").checked}, id=$("#nid").value;
+    if(!d.name) return;
+    id? await setDoc(ref(id),d,{merge:true}) : await addDoc(collection(db,"lore"),d); await igen(); };
+}
 bind.historie=()=>{
+  bindLore();
   document.querySelectorAll("[data-pub]").forEach(b=>b.onclick=async()=>{
     if(!confirm("Udgive for spillerne?")) return;
     const ref=doc(db,"journal",b.dataset.pub), e=(await getDoc(ref)).data();
@@ -841,7 +863,7 @@ VIEWS.admin=async()=>{
   <p class="subtle">Filen indeholder DM-viden og private beskeder. Del den ikke.</p>`;
 };
 // Samlinger i backup. diaries er bevidst ikke med (kun ejeren kan læse dem).
-const BACKUP=["users","characters","journal","threads","loot","purse","notes","encounters","live","adventures","adventureImgs","handouts","handoutImgs","dm"];
+const BACKUP=["users","characters","journal","threads","lore","loot","purse","notes","encounters","live","adventures","adventureImgs","handouts","handoutImgs","dm"];
 const hentBackup=async()=>{
   const data={}, hent=async p=>{ data[p]=await docs(collection(db,...p.split("/"))); };
   for(const p of [...BACKUP,...Object.keys(CHARS).map(k=>`chats/${k}/messages`)]) await hent(p);

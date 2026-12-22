@@ -33,6 +33,7 @@ Siden: https://lokkegaard.github.io/neverwinter-knights-kampagne/
 - `users/{uid}`: `{role: pending|player|dm, character: ''|dorin|rosilys|saelos, email}`. Nye brugere oprettes selv som `pending`. DM tildeler rolle og karakter under Gruppen, Spillere. Karakter-nøglen `dorin` vises som "Dorrin".
 - `journal`: `{sort, title, status: Afsluttet|I gang|Planlagt, body: string[], published, draft?, target?}`. `draft:true` får knappen Udgiv (med `target` føjes teksten til det indlæg). `threads` kan også have `draft`.
 - `threads`: `{text, published}` (åbne tråde).
+- `lore`: `{type: npc|sted, name, text, published}`, "NPC'er og steder" under Historien. Alt i et vist opslag kan spillerne læse, så læg ikke DM-viden i `text`.
 - `loot`: `{owner: dorin|rosilys|saelos|faelles|ufordelt|ikke-hentet|solgt, item, qty, source, note}`. Skjulte genstande ligger hos `ikke-hentet` (vises som "Skjult / ikke hentet"). Det gamle felt `hidden` bruges ikke mere, og reglerne afviser `hidden:true`.
 - `purse/{faelles|dorin|rosilys|saelos}`: `{gp, sp, cp}`, pungen øverst under Skatte. Spillere ser og ændrer fælleskassen og egen pung; kun DM kan dele fælleskassen ud.
 - `notes`: `{author, about, body, visibility: private|shared|all, sharedWith[], created}`.
