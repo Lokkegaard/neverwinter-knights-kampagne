@@ -167,6 +167,7 @@
   .slaglist li>b,#slag li>b{font-size:1.4rem;min-width:2ch;text-align:right} .slaglist small,#slag small{display:block;opacity:.75}
   li.crit>b{color:#2f6b2f} li.fumble>b{color:#8a2a26}
   #slag{position:fixed;left:50%;transform:translateX(-50%);top:12px;z-index:58;width:min(360px,92vw);box-sizing:border-box;padding:6px 14px;background:url(img/pergament.jpg);border:3px double var(--gold);border-radius:6px;box-shadow:0 4px 14px rgba(0,0,0,.5)}
+  .box.konc{border-color:var(--mar-d);text-align:center} details.stat{text-align:left;white-space:normal;max-width:320px} details.stat .b{margin:1px}
   nav button .n{font-style:normal;display:inline-block;min-width:20px;margin-left:6px;padding:0 5px;border-radius:10px;background:radial-gradient(circle at 35% 28%,#e0665c,#8a2a26 70%);color:#fff;font-size:.8rem;line-height:20px;text-shadow:none;box-shadow:0 1px 3px #000}
   .cs h4,.lvl h4{font-family:'MedievalSharp',serif;font-weight:normal;letter-spacing:.06em;font-size:.95rem;border-bottom:3px double var(--gold-l)}
   .lvl h4{margin:10px 0 0;color:var(--mar-d);text-transform:uppercase}
@@ -1048,7 +1049,7 @@ function trStep(T,dir){
     if(!trSkip(o[i])){ if(round<1) return; T.turnId=o[i].id; T.round=round; return; }
   }
 }
-function trAdd(T,c){ T.seq++; T.cs.push({id:trId(),seq:T.seq,name:"",kind:"monster",char:"",init:null,bonus:0,hp:0,hpmax:0,ac:"",cond:[],hidden:false,...c}); return T; }
+function trAdd(T,c){ T.seq++; T.cs.push({id:trId(),seq:T.seq,name:"",kind:"monster",char:"",init:null,bonus:0,hp:0,hpmax:0,ac:"",cond:[],hidden:false,stat:"",...c}); return T; }
 function trHp(c,delta){ c.hp=Math.max(0,Math.min(c.hpmax||Infinity,(Number(c.hp)||0)+delta)); }
 function trHealth(c){
   if(!c.hpmax) return ""; const p=c.hp/c.hpmax;
@@ -1059,8 +1060,24 @@ function trPublic(T){
   if(!T.active) return {active:false,name:"",round:1,turnId:null,order:[],updated:Date.now()};
   return {active:true,name:T.name||"",round:T.round,turnId:T.turnId,updated:Date.now(),
     order:trSort(T.cs).filter(c=>!c.hidden).map(c=>({id:c.id,name:c.name,kind:c.kind,char:c.char||"",init:c.init==null?null:c.init,
-      hp:c.kind==="pc"?(Number(c.hp)||0):null,hpmax:c.kind==="pc"?(Number(c.hpmax)||0):null,label:c.kind==="pc"?"":trHealth(c),cond:c.cond||[]}))};
+      konc:c.kind==="pc"?c.konc||0:0,hp:c.kind==="pc"?(Number(c.hp)||0):null,hpmax:c.kind==="pc"?(Number(c.hpmax)||0):null,label:c.kind==="pc"?"":trHealth(c),cond:c.cond||[]}))};
 }
+// Efter skade (5.5E): koncentration og skade ved 0 HP. foer er HP før slaget, c.hp er HP nu.
+function trEfterSkade(c,foer,n){
+  const ud={note:"",dsFejl:0}; if(n<=0) return ud;
+  if(c.kind==="pc"&&c.hpmax>0){
+    if(foer<=0){ ud.dsFejl=1; ud.note=n>=c.hpmax?`${c.name} dør: skaden er mindst lige så stor som HP max.`:`${c.name} får en fejl på sine dødssaves (to ved kritisk træffer).`; }
+    else if(c.hp<=0&&n-foer>=c.hpmax) ud.note=`${c.name} dør: skaden ud over 0 HP er mindst HP max.`;
+  }
+  if((c.cond||[]).includes("Koncentration")){
+    if(c.hp<=0){ c.cond=c.cond.filter(k=>k!=="Koncentration"); delete c.konc; ud.note=(ud.note+` ${c.name} mister koncentrationen.`).trim(); }
+    else c.konc=Math.min(30,Math.max(10,Math.floor(n/2)));
+  }
+  return ud;
+}
+// Gør terninger og angrebsbonusser i en statblok til knapper
+const statKnapper=t=>esc(t).replace(/(\d*d\d+(?:\s*[+-]\s*\d+)?)|(^|[^\w])([+-]\d+)(?!\w)/g,(x,terning,foran,bonus)=>terning
+  ?`<button type="button" class="b small red" data-mr="${terning}">${terning}</button>`:`${foran}<button type="button" class="b small" data-mb="${bonus}">${bonus}</button>`);
 // </tracker-logic>
 
 let T=null;
@@ -1080,7 +1097,7 @@ function trHtml(){
     const chips=(c.cond||[]).map((k,i)=>`<span class="chip">${esc(k)}<button data-cx="${i}" title="Fjern">×</button></span>`).join("");
     return `<tr class="${cur?"cur":""} ${dead?"dead":""}" data-id="${c.id}"><td>${cur?"▶":""}</td>
     <td><input type="number" data-f="init" value="${c.init==null?"":c.init}"></td>
-    <td class="nmc">${c.kind==="pc"?portraet(c.char,"mini"):""}<input class="nm" data-f="name" value="${esc(c.name)}"></td>
+    <td class="nmc">${c.kind==="pc"?portraet(c.char,"mini"):""}<input class="nm" data-f="name" value="${esc(c.name)}">${c.kind==="pc"&&c.hpmax>0&&c.hp<=0?`<div class="subtle">${dsTekst(c.char)}</div>`:""}${c.stat?`<details class="stat" data-stat="${c.id}" ${trStat.has(c.id)?"open":""}><summary>Statblok</summary><div class="pre">${statKnapper(c.stat)}</div><div class="subtle" role="status">${esc(c.sidst||"")}</div></details>`:""}</td>
     <td><input type="number" data-f="hp" value="${esc(c.hp)}"> / <input type="number" data-f="hpmax" value="${esc(c.hpmax)}"></td>
     <td><input type="number" data-amt placeholder="±"><button class="b small red" data-hit>Skade</button> <button class="b small" data-heal>Helbred</button></td>
     <td><input type="number" data-f="ac" value="${esc(c.ac)}"></td>
@@ -1089,14 +1106,18 @@ function trHtml(){
     <td><button class="b small red" data-rm>Fjern</button></td></tr>`;}).join("");
   const pcs=Object.keys(CHARS).map(k=>`<button class="b small" data-addpc="${k}" ${T.cs.some(c=>c.char===k)?"disabled":""}>+ ${CHARS[k]}</button>`).join(" ");
   return `<div class="row" style="margin-bottom:10px">${ctrl}</div>
-  <div class="trw">${o.length?`<table><tr><th></th><th>Init</th><th>Navn</th><th>HP / max</th><th>Skade / helbred</th><th>AC</th><th>Tilstande</th><th>Skjult</th><th></th></tr>${rows}</table>`:`<div class="box">Ingen deltagere endnu. Tilføj helte og monstre nedenfor.</div>`}</div>
+  ${koncHtml()}<div class="trw">${o.length?`<table><tr><th></th><th>Init</th><th>Navn</th><th>HP / max</th><th>Skade / helbred</th><th>AC</th><th>Tilstande</th><th>Skjult</th><th></th></tr>${rows}</table>`:`<div class="box">Ingen deltagere endnu. Tilføj helte og monstre nedenfor.</div>`}</div>
   <h3>Tilføj</h3><div class="row" style="margin-bottom:8px">${pcs}</div>
   <details class="add" id="tradd" ${trAddOpen?"open":""}><summary>+ Monster</summary><form class="f" id="trmf"><div class="row"><div><label>Monster</label><input id="trn" required placeholder="fx Goblin"></div><div><label>Antal</label><input id="trc" type="number" min="1" value="1" style="width:70px"></div><div><label>HP</label><input id="trh" type="number" min="1" style="width:80px" required></div><div><label>AC</label><input id="tra" type="number" style="width:70px"></div><div><label>Init-bonus</label><input id="trb" type="number" value="0" style="width:80px"></div></div>
+  <label>Statblok (valgfri: angreb, saves og særtræk)</label><textarea id="trs" rows="2" placeholder="Scimitar +4 (1d6+2). Nimble Escape."></textarea>
   <label><input type="checkbox" id="trg" checked> Gruppen slår initiativ samlet</label><div class="row"><button class="b" type="submit">Tilføj monstre</button></div></form></details>
   <div class="row"><button class="b" data-tr="rollm">Slå initiativ om for monstre</button><button class="b" data-tr="rolla">Slå initiativ for alle</button><button class="b red" data-tr="reset">Nulstil alt</button></div>
   <div class="row" style="margin-top:10px"><label>Kampens navn (vises for spillerne)</label><input id="trname" value="${esc(T.name)}" style="max-width:320px"></div>`;
 }
-let trAddOpen=false;
+let trAddOpen=false; const trStat=new Set();
+let trNote="";
+const dsTekst=k=>{ const ds=party[k]?.ds||{s:0,f:0}, p=n=>"●".repeat(n)+"○".repeat(3-n); return `Dødssaves: succes ${p(Math.min(3,ds.s||0))} fejl ${p(Math.min(3,ds.f||0))}${ds.f>=3?" · død":ds.s>=3?" · stabil":""}`; };
+const koncHtml=()=>(trNote?`<div class="box konc" role="status">${esc(trNote)} <button class="b small" data-noteok>OK</button></div>`:"")+T.cs.filter(c=>c.konc).map(c=>`<div class="box konc" role="status"><b>${esc(c.name)}</b>: Constitution save DC ${c.konc} for at holde koncentrationen. <button class="b small" data-konc="ok" data-kid="${c.id}">Holdt</button> <button class="b small red" data-konc="mist" data-kid="${c.id}">Mistet</button></div>`).join("");
 const trPreview=()=>liveHtml(trPublic(T),"-");
 function trDraw(){ $("#tr").innerHTML=trHtml(); const p=$("#trprev"); if(p) p.innerHTML=trPreview(); }
 async function trCommit(){ trDraw(); try{ await trSave(); $("#trerr").textContent=""; }catch(e){ $("#trerr").textContent="Kunne ikke gemme: "+e.message; } }
@@ -1125,6 +1146,12 @@ function trEnd(){
   if(T.active) logAuto(`Kamp afsluttet efter ${T.round} ${T.round===1?"runde":"runder"}: ${T.name||"uden navn"}. ${m.filter(trSkip).length} af ${m.length} monstre nedkæmpet.${down.length?" Nede: "+down.join(", ")+".":""}`);
   T.cs=T.cs.filter(x=>x.kind==="pc"); T.cs.forEach(x=>x.init=null); T.active=false; T.round=1; T.turnId=null; T.name="";
 }
+function trSkadet(c,foer,n){
+  const x=trEfterSkade(c,foer,n); if(x.note) trNote=x.note;
+  if(x.dsFejl&&c.char){ const ds=party[c.char]?.ds||{s:0,f:0}, ny={s:ds.s||0,f:Math.min(3,(ds.f||0)+x.dsFejl)};
+    if(party[c.char]) party[c.char].ds=ny;
+    setDoc(doc(db,"characters",c.char),{sd:{ds:ny}},{merge:true}).catch(e=>alert("Kunne ikke gemme dødssaves: "+e.message)); }
+}
 // Sheetet er sandheden for heltenes HP: ændringer i trackeren skrives dertil
 function pcToSheet(c){
   if(c.kind!=="pc"||!c.char||!party[c.char]) return;
@@ -1138,7 +1165,10 @@ VIEWS.encounter=async()=>{
 };
 bind.encounter=()=>{
   const el=$("#tr"), row=e=>{const r=e.target.closest("tr[data-id]"); return r&&T.cs.find(c=>c.id===r.dataset.id);};
-  el.addEventListener("toggle",e=>{ if(e.target.id==="tradd") trAddOpen=e.target.open; },true);
+  el.addEventListener("toggle",e=>{ if(e.target.id==="tradd") trAddOpen=e.target.open; const k=e.target.dataset?.stat; if(k) e.target.open?trStat.add(k):trStat.delete(k); },true);
+  // heltenes sheets: HP og dødssaves følger med, mens trackeren er åben
+  const foelg=Object.keys(CHARS).map(k=>onSnapshot(doc(db,"characters",k),s=>{ const foer=JSON.stringify(party[k]?.ds||null); partyChanged(k,(s.exists()&&s.data().sd)||null); if(JSON.stringify(party[k]?.ds||null)!==foer&&$("#tr")) trDraw(); },()=>{}));
+  unsub=()=>foelg.forEach(f=>f());
   el.addEventListener("change",e=>{
     const t=e.target, c=row(e);
     if(t.id==="trname"){ T.name=t.value; return trCommit(); }
@@ -1148,8 +1178,8 @@ bind.encounter=()=>{
       if(f==="name") c.name=t.value;
       else if(f==="hidden") c.hidden=t.checked;
       else if(f==="init") c.init=t.value===""?null:Number(t.value);
-      else c[f]=t.value===""?"":Number(t.value);
-      if(f==="hp"){ c.hp=Math.max(0,c.hp||0); pcToSheet(c); }
+      else { const foer=Number(c.hp)||0; c[f]=t.value===""?"":Number(t.value);
+        if(f==="hp"){ c.hp=Math.max(0,c.hp||0); trSkadet(c,foer,foer-c.hp); pcToSheet(c); } }
       return trCommit();
     }
     if(t.dataset.addc!==undefined&&t.value){ (c.cond=c.cond||[]).push(t.value); return trCommit(); }
@@ -1157,12 +1187,19 @@ bind.encounter=()=>{
   el.addEventListener("click",async e=>{
     const t=e.target, c=row(e), a=t.dataset;
     if(a.addpc){ await trAddPc(a.addpc); return trCommit(); }
+    if(a.noteok!==undefined){ trNote=""; return trDraw(); }
+    if(a.konc){ const k=T.cs.find(x=>x.id===a.kid); if(!k) return; delete k.konc; if(a.konc==="mist") k.cond=(k.cond||[]).filter(x=>x!=="Koncentration"); return trCommit(); }
+    if(c&&(a.mr!==undefined||a.mb!==undefined)){
+      if(a.mr!==undefined){ const r=rollExpr(a.mr); if(!r) return; c.sidst=`Skade: ${r.total} (${r.text})`; }
+      else { const r=d20Slag(Number(a.mb),"",0); c.sidst=`${a.mb}: ${r.total} (${r.text})${r.nat===20?" · naturlig 20":r.nat===1?" · naturlig 1":""}`; }
+      return trCommit();
+    }
     if(c){
       if(a.hit!==undefined||a.heal!==undefined){
         const n=Math.abs(Number(t.closest("tr").querySelector("[data-amt]").value)||0); if(!n) return;
-        trHp(c,a.hit!==undefined?-n:n); pcToSheet(c); return trCommit();
+        const foer=Number(c.hp)||0; trHp(c,a.hit!==undefined?-n:n); if(a.hit!==undefined) trSkadet(c,foer,n); pcToSheet(c); return trCommit();
       }
-      if(a.cx!==undefined){ c.cond.splice(Number(a.cx),1); return trCommit(); }
+      if(a.cx!==undefined){ if(c.cond.splice(Number(a.cx),1)[0]==="Koncentration") delete c.konc; return trCommit(); }
       if(a.rm!==undefined){
         if(!confirm("Fjerne "+c.name+"?")) return;
         if(T.active&&T.turnId===c.id){ const r=T.round; trStep(T,1); if(T.turnId===c.id) T.turnId=null; if(T.cs.length<=1) T.round=r; }
@@ -1182,7 +1219,7 @@ bind.encounter=()=>{
   el.addEventListener("submit",e=>{
     e.preventDefault();
     const n=$("#trn").value.trim(), cnt=Math.max(1,Math.min(30,Number($("#trc").value)||1)), hp=Number($("#trh").value)||1, ac=$("#tra").value, b=Number($("#trb").value)||0;
-    const made=[]; for(let i=1;i<=cnt;i++){ trAdd(T,{name:cnt>1?`${n} ${i}`:n,kind:"monster",bonus:b,hp,hpmax:hp,ac:ac===""?"":Number(ac)}); made.push(T.cs[T.cs.length-1]); }
+    const made=[]; for(let i=1;i<=cnt;i++){ trAdd(T,{name:cnt>1?`${n} ${i}`:n,kind:"monster",bonus:b,hp,hpmax:hp,ac:ac===""?"":Number(ac),stat:$("#trs").value.trim()}); made.push(T.cs[T.cs.length-1]); }
     trRoll(made,$("#trg").checked); trCommit();
   });
 };
@@ -1197,6 +1234,7 @@ function liveHtml(L,me=myChar()){
     const hp=c.kind==="pc"?`${esc(c.hp)} / ${esc(c.hpmax)}<span class="hpb"><i style="width:${c.hpmax?Math.max(0,Math.min(100,c.hp/c.hpmax*100)):0}%"></i></span>`:esc(c.label);
     return `<tr class="${c.id===L.turnId?"cur":""} ${dead?"dead":""}"><td>${c.id===L.turnId?"▶":""}</td><td>${c.init==null?"":esc(c.init)}</td><td class="nmc">${c.kind==="pc"?portraet(c.char,"mini"):""}${esc(c.name)}${c.kind==="pc"&&c.char===me?" (dig)":""}</td><td>${hp}</td><td>${(c.cond||[]).map(k=>`<span class="chip">${esc(k)}</span>`).join("")}</td></tr>`;}).join("");
   return `<p><b>${esc(L.name||"Kamp")}</b> · Runde ${esc(L.round)}</p>`+
+    L.order.filter(c=>c.kind==="pc"&&c.char===me&&c.konc).map(c=>`<div class="box konc" role="status">Du blev ramt, mens du koncentrerede dig: slå et Constitution save (DC ${esc(c.konc)}) på dit sheet.</div>`).join("")+
     (yours?`<div class="turnbox">${portraet(me,"mid")}Det er din tur!</div>`:cur?`<p class="subtle">Tur nu: ${esc(cur.name)}</p>`:"")+
     `<div class="trw live"><table><tr><th></th><th>Init</th><th>Navn</th><th>Helbred</th><th>Tilstande</th></tr>${rows}</table></div>`;
 }
@@ -1374,7 +1412,7 @@ async function advMapImg(key){ return (await getDoc(doc(db,"adventureImgs",A.id+
 async function advSend(en){
   await trLoad(); const made=[];
   for(const m of en.monsters||[]){ const n=Math.max(1,Number(m.count)||1);
-    for(let i=1;i<=n;i++){ trAdd(T,{name:n>1?`${m.name} ${i}`:m.name,kind:"monster",bonus:Number(m.bonus)||0,hp:Number(m.hp)||0,hpmax:Number(m.hp)||0,ac:m.ac===undefined||m.ac===""?"":Number(m.ac)}); made.push(T.cs[T.cs.length-1]); } }
+    for(let i=1;i<=n;i++){ trAdd(T,{name:n>1?`${m.name} ${i}`:m.name,kind:"monster",bonus:Number(m.bonus)||0,hp:Number(m.hp)||0,hpmax:Number(m.hp)||0,ac:m.ac===undefined||m.ac===""?"":Number(m.ac),stat:String(m.stat||"")}); made.push(T.cs[T.cs.length-1]); } }
   trRoll(made,true); if(!T.name) T.name=en.name; await trSave(); return made.length;
 }
 const advSay=m=>{ advMsg=m; const e=$("#amsg"); if(e) e.textContent=m; };
@@ -1450,7 +1488,7 @@ function partyChanged(k,sd){
   trLoad().then(async()=>{
     const c=T.cs.find(x=>x.char===k), hp=Number(party[k].hpcur)||0, mx=Number(party[k].hpmax)||0;
     if(!c || (c.hp===hp && c.hpmax===mx)) return;
-    c.hp=hp; c.hpmax=mx; await trSave(); drawCombat(); if(view==="encounter" && $("#tr")) trDraw();
+    const foer=Number(c.hp)||0; c.hpmax=mx; c.hp=hp; if(hp<foer) trSkadet(c,foer,foer-hp); await trSave(); drawCombat(); if(view==="encounter" && $("#tr")) trDraw();
   }).catch(e=>console.warn("Tracker ikke opdateret:",e.message));
 }
 function drawParty(){
@@ -1473,7 +1511,8 @@ function drawCombat(){
     el.innerHTML=`<h3>Kamp</h3><p class="subtle">${mons.length?`Kamp klar: ${esc(T.name||"")}, ${mons.length} ${mons.length===1?"monster":"monstre"}.`:`Ingen kamp i gang. Brug "Send til kamp" i en scene.`}</p>${open}`; return;
   }
   const live=trSort(T.cs).filter(c=>!trSkip(c)), i=live.findIndex(c=>c.id===T.turnId), cur=live[i], nxt=live.length>1?live[(i+1)%live.length]:null;
-  el.innerHTML=`<h3>Runde ${T.round}: ${esc(T.name||"Kamp")}</h3>
+  const konc=T.cs.filter(c=>c.konc).map(c=>`${c.name}: Con save DC ${c.konc}`).concat(trNote?[trNote]:[]);
+  el.innerHTML=(konc.length?`<div class="box konc" role="status">${konc.map(esc).join("<br>")}</div>`:"")+`<h3>Runde ${T.round}: ${esc(T.name||"Kamp")}</h3>
   <div class="bpc cur">${cur?`▶ ${cur.kind==="pc"?portraet(cur.char,"mini"):""}<b>${esc(cur.name)}</b>${cur.hidden?" (skjult)":""} <span style="float:right">${esc(cur.hp)}/${esc(cur.hpmax)} HP</span>`:`Ingen i tur`}</div>
   ${nxt?`<div class="subtle">Næste: ${esc(nxt.name)}${nxt.hidden?" (skjult)":""}</div>`:""}
   <div class="row" style="margin-top:8px"><button class="b small" data-btr="next">Næste tur</button>${open}</div>`;
@@ -1546,7 +1585,10 @@ bind.bord=()=>{
     if(d.phit!==undefined||d.pheal!==undefined) return advRun(async()=>{
       const k=d.phit!==undefined?d.phit:d.pheal, inp=$(`[data-pamt="${k}"]`), n=Math.abs(Number(inp.value)||0); if(!n) return;
       const p=party[k], mx=Number(p.hpmax)||Infinity, hp=Math.max(0,Math.min(mx,(Number(p.hpcur)||0)+(d.phit!==undefined?-n:n)));
-      inp.value=""; await setDoc(doc(db,"characters",k),{sd:{hpcur:hp}},{merge:true}); });
+      inp.value="";
+      // skade på en helt, der allerede er nede, ændrer ikke HP, så den fanges her
+      const c=d.phit!==undefined&&(Number(p.hpcur)||0)<=0&&T&&T.cs.find(x=>x.char===k); if(c){ trSkadet(c,0,n); await trSave(); drawCombat(); }
+      await setDoc(doc(db,"characters",k),{sd:{hpcur:hp}},{merge:true}); });
     if(d.btr!==undefined) return advRun(async()=>{
       if(d.btr==="open"){ view="encounter"; return render(); }
       if(d.btr==="next") trStep(T,1);
