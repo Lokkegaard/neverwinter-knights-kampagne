@@ -178,7 +178,7 @@
   .spm{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin:8px 0} .spm dt{font-weight:bold} .spm dd{margin:0}
   .tilst{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center;margin:8px 0} .tilst p{flex-basis:100%;text-align:center;margin:0}
   .godsl{list-style:none;padding:0;margin:0 0 8px} .godsl li{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:4px 0;border-bottom:1px dotted var(--gold-l)} .godsl small{display:block;opacity:.75}
-  .box.session{margin-bottom:10px} .session .row{align-items:center} .strin{margin-bottom:8px} .session table{width:100%}
+  .box.session{margin-bottom:10px} .session .row{align-items:center} .session table{width:100%}
   .box.svaer{text-align:center} .xpbar{height:10px;border:1px solid var(--gold);border-radius:6px;overflow:hidden;margin:6px auto;max-width:420px} .xpbar i{display:block;height:100%;background:var(--gold)} .xpbar.over i{background:var(--mar-d)}
   details.stat .pre{white-space:pre-wrap}
   .box.konc{border-color:var(--mar-d);text-align:center} details.stat{text-align:left;white-space:normal;max-width:320px} details.stat .b{margin:1px}
@@ -966,7 +966,7 @@ VIEWS.helt=async()=>{
   if(!d) return head+`<div class="box" style="margin-bottom:12px">Intet character sheet endnu.<br><button class="b" id="sedit">Opret sheet</button></div>`+bio+dmq;
   const lv=sd.levelup?`<div class="lvlbox"><b>${isDm()?"Level up venter på spilleren":"Din DM har givet dig et level up!"}</b><button class="b" id="lvlgo">Stig i level</button></div>`:"";
   const glv=isDm()?`<button class="b ${sd.levelup?"red":""}" id="glvl" data-on="${sd.levelup?"":"1"}">${sd.levelup?"Træk level up tilbage":"Giv level up"}</button>`:"";
-  return head+lv+sheetView(d)+`<div class="row" style="margin:10px 0"><button class="b" id="sedit">Ret sheet</button>${glv}</div>`+bio+dmq+(isDm()?await cmpHtml():"");
+  return head+lv+sheetView(d)+`<div class="row" style="margin:10px 0"><button class="b" id="sedit">Ret sheet</button>${glv}</div>`+bio+dmq;
 };
 bind.helt=()=>{
   bindPicker();
@@ -996,7 +996,6 @@ bind.helt=()=>{
 
 // ---------- Skatte: alt loot ét sted, filtreret efter ejer ----------
 const LOOTORDER=["dorin","rosilys","saelos","faelles","ufordelt","ikke-hentet","solgt"];
-let lootFilter="alle";
 function lootTable(rows,canDel){
   if(!rows.length) return `<div class="box">Intet her endnu.</div>`;
   return `<div class="tw"><table><tr><th>Genstand</th><th>Antal</th><th>Fra</th><th>Note</th>${isDm()?"<th>Ejer</th>":""}<th></th></tr>${rows.map(r=>`<tr class="${r.owner==="ikke-hentet"?"out":""}" data-nid="l:${r.id}"><td>${esc(r.item)}</td><td>${esc(r.qty)}</td><td>${esc(r.source)}</td><td>${esc(r.note)}</td>${isDm()?`<td><select data-lo="${r.id}" style="width:auto">${LOOTORDER.map(o=>`<option value="${o}" ${o===r.owner?"selected":""}>${CHARS[o]||OWNERS[o]}</option>`).join("")}</select></td>`:""}<td>${canDel?`<button class="b small red" data-ldel="${r.id}">Slet</button>`:""}</td></tr>`).join("")}</table></div>`;
@@ -1058,19 +1057,16 @@ VIEWS.skatte=async()=>{
     me?docs(query(collection(db,"loot"),where("owner","==",me))):[],
     docs(query(collection(db,"loot"),where("owner","in",SHARED)))])).flat();
   const order=isDm()?LOOTORDER:[me,...SHARED].filter(Boolean);
-  if(lootFilter!=="alle"&&!order.includes(lootFilter)) lootFilter="alle";
   const name=o=>o===me?"Mine":CHARS[o]||OWNERS[o];
   const of=o=>all.filter(x=>x.owner===o).sort((a,b)=>String(a.item).localeCompare(String(b.item)));
-  const chips=["alle",...order].map(o=>`<button class="b small ${o===lootFilter?"":"red"}" data-lf="${o}">${o==="alle"?"Alle":esc(name(o))} (${o==="alle"?all.length:of(o).length})</button>`).join("");
-  const show=lootFilter==="alle"?order.filter(o=>of(o).length):[lootFilter];
-  const owners=isDm()?LOOTORDER:[me,"faelles"].filter(Boolean), def=owners.includes(lootFilter)?lootFilter:"faelles";
-  return `<h2>Skatte</h2>${await pungHtml()}<div class="row" style="justify-content:center">${chips}</div><div class="row" style="justify-content:center;margin-top:6px"><button type="button" class="b small" data-opslag="">Slå op i reglerne</button></div>
+  const show=order.filter(o=>of(o).length);
+  const owners=isDm()?LOOTORDER:[me,"faelles"].filter(Boolean), def="faelles";
+  return `<h2>Skatte</h2>${await pungHtml()}<div class="row" style="justify-content:center;margin-top:6px"><button type="button" class="b small" data-opslag="">Slå op i reglerne</button></div>
     ${show.map(o=>`<h3>${esc(name(o))}</h3>${lootTable(of(o),isDm()||o===me||o==="faelles")}`).join("")||`<div class="box">Intet loot endnu.</div>`}
     ${fold("+ Tilføj genstand",`<form class="f" id="lf2"><label>Genstand</label><input id="li" required><div class="row"><div><label>Antal</label><input id="lq" value="1"></div><div><label>Fra</label><input id="ls"></div><div><label>Til</label><select id="lw">${owners.map(o=>`<option value="${o}" ${o===def?"selected":""}>${o===me?"Mig":esc(CHARS[o]||OWNERS[o])}</option>`).join("")}</select></div></div><label>Note</label><input id="ln"><div class="row"><button class="b" type="submit">Tilføj</button></div></form>`)}`;
 };
 bind.skatte=()=>{
   bindPung();
-  document.querySelectorAll("[data-lf]").forEach(b=>b.onclick=()=>{lootFilter=b.dataset.lf;render();});
   document.querySelectorAll("[data-ldel]").forEach(b=>b.onclick=async()=>{ if(confirm("Slette?")){await deleteDoc(doc(db,"loot",b.dataset.ldel));render();} });
   document.querySelectorAll("[data-lo]").forEach(s=>s.onchange=async()=>{await updateDoc(doc(db,"loot",s.dataset.lo),{owner:s.value});render();});
   const f=$("#lf2"); if(f) f.onsubmit=async e=>{e.preventDefault();
@@ -1276,10 +1272,7 @@ function trHtml(){
   ${koncHtml()}<div class="trw">${o.length?`<table><tr><th></th><th>Init</th><th>Navn</th><th>HP / max</th><th>Skade / helbred</th><th>AC</th><th>Tilstande</th><th>Skjult</th><th></th></tr>${rows}</table>`:`<div class="box">Ingen deltagere endnu. Tilføj helte og monstre nedenfor.</div>`}</div>
   ${svaerhedHtml()}<h3>Tilføj</h3><div class="row" style="margin-bottom:8px">${pcs}</div>
   ${bibHtml()}
-  <details class="add" id="tradd" ${trAddOpen?"open":""}><summary>+ Monster</summary><form class="f" id="trmf"><div class="row"><div><label>Monster</label><input id="trn" required placeholder="fx Goblin"></div><div><label>Antal</label><input id="trc" type="number" min="1" value="1" style="width:70px"></div><div><label>HP</label><input id="trh" type="number" min="1" style="width:80px" required></div><div><label>AC</label><input id="tra" type="number" style="width:70px"></div><div><label>Init-bonus</label><input id="trb" type="number" value="0" style="width:80px"></div></div>
-  <label>Statblok (valgfri: angreb, saves og særtræk)</label><textarea id="trs" rows="2" placeholder="Scimitar +4 (1d6+2). Nimble Escape."></textarea>
-  <label><input type="checkbox" id="trg" checked> Gruppen slår initiativ samlet</label><div class="row"><button class="b" type="submit">Tilføj monstre</button></div></form></details>
-  <div class="row"><button class="b" data-tr="rollm">Slå initiativ om for monstre</button><button class="b" data-tr="rolla">Slå initiativ for alle</button><button class="b red" data-tr="reset">Nulstil alt</button></div>
+  <div class="row"><button class="b" data-tr="rollm">Slå initiativ om for monstre</button><button class="b red" data-tr="reset">Nulstil alt</button></div>
   <div class="row" style="margin-top:10px"><label>Kampens navn (vises for spillerne)</label><input id="trname" value="${esc(T.name)}" style="max-width:320px"></div>`;
 }
 let MONSTRE=null, trBibOpen=false;
@@ -1290,16 +1283,17 @@ function svaerhedHtml(){
   const l=heltLevels(), x=trSvaerhed(T.cs,l,MONSTRE), [lav,mid,hoj]=x.budget, pct=Math.min(100,x.xp/hoj*100);
   return `<div class="box svaer" role="status"><b>Sværhed: ${x.ord||"ukendt"}</b> · ${x.xp} XP mod ${l.length} ${l.length===1?"helt":"helte"} (level ${l.join(", ")})<div class="xpbar ${x.xp>hoj?"over":""}"><i style="width:${pct}%"></i></div><div class="subtle">Lav ${lav} · Moderat ${mid} · Høj ${hoj}</div>${x.ukendt.length?`<div class="subtle">Ikke talt med (ukendt XP): ${esc(x.ukendt.join(", "))}</div>`:""}</div>`;
 }
-const bibHtml=()=>!MONSTRE?"":`<details class="add" id="trbibd" ${trBibOpen?"open":""}><summary>+ Monster fra reglerne</summary><form class="f" id="trbf"><div class="row"><div><label for="trbn">Søg (engelsk navn)</label><input id="trbn" list="trbibl" required placeholder="fx Goblin Warrior" autocomplete="off"></div><div><label for="trbc">Antal</label><input id="trbc" type="number" min="1" max="30" value="1" style="width:70px"></div></div>
-  <datalist id="trbibl">${MONSTRE.map(m=>`<option value="${esc(m.n)}">CR ${m.cr} · ${m.xp} XP</option>`).join("")}</datalist><div class="subtle" id="trbinfo" role="status"></div><div class="row"><button class="b" type="submit">Læg i kampen</button></div>
+const bibHtml=()=>`<details class="add" id="trbibd" ${trBibOpen?"open":""}><summary>+ Monster</summary><form class="f" id="trbf"><div class="row"><div><label for="trbn">Navn (fra reglerne på engelsk, eller dit eget)</label><input id="trbn" list="trbibl" required placeholder="fx Goblin Warrior" autocomplete="off"></div><div><label for="trbc">Antal</label><input id="trbc" type="number" min="1" max="30" value="1" style="width:70px"></div></div>
+  <datalist id="trbibl">${(MONSTRE||[]).map(m=>`<option value="${esc(m.n)}">CR ${m.cr} · ${m.xp} XP</option>`).join("")}</datalist><div class="subtle" id="trbinfo" role="status"></div>
+  <details id="tregne"><summary>Egne tal (kræves for egne monstre)</summary><div class="row"><div><label for="trh">HP</label><input id="trh" type="number" min="1" style="width:80px"></div><div><label for="tra">AC</label><input id="tra" type="number" style="width:70px"></div><div><label for="trb">Init-bonus</label><input id="trb" type="number" style="width:80px"></div></div><label for="trs">Statblok (angreb, saves og særtræk)</label><textarea id="trs" rows="2" placeholder="Scimitar +4 (1d6+2). Nimble Escape."></textarea></details>
+  <label><input type="checkbox" id="trg" checked> Gruppen slår initiativ samlet</label><div class="row"><button class="b" type="submit">Læg i kampen</button></div>
   <p class="subtle"><small>This work includes material from the System Reference Document 5.2.1 ("SRD 5.2.1") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.</small></p></form></details>`;
 const findMonster=v=>(MONSTRE||[]).find(m=>m.n.toLowerCase()===String(v).trim().toLowerCase());
-let trAddOpen=false; const trStat=new Set();
+const trStat=new Set();
 let trNote="";
 const dsTekst=k=>{ const ds=party[k]?.ds||{s:0,f:0}, p=n=>"●".repeat(n)+"○".repeat(3-n); return `Dødssaves: succes ${p(Math.min(3,ds.s||0))} fejl ${p(Math.min(3,ds.f||0))}${ds.f>=3?" · død":ds.s>=3?" · stabil":""}`; };
 const koncHtml=()=>(trNote?`<div class="box konc" role="status">${esc(trNote)} <button class="b small" data-noteok>OK</button></div>`:"")+T.cs.filter(c=>c.konc).map(c=>`<div class="box konc" role="status"><b>${esc(c.name)}</b>: Constitution save DC ${c.konc} for at holde koncentrationen. <button class="b small" data-konc="ok" data-kid="${c.id}">Holdt</button> <button class="b small red" data-konc="mist" data-kid="${c.id}">Mistet</button></div>`).join("");
-const trPreview=()=>liveHtml(trPublic(T),"-");
-function trDraw(){ $("#tr").innerHTML=trHtml(); const p=$("#trprev"); if(p) p.innerHTML=trPreview(); }
+function trDraw(){ $("#tr").innerHTML=trHtml(); }
 async function trCommit(){ trDraw(); try{ await trSave(); $("#trerr").textContent=""; }catch(e){ $("#trerr").textContent="Kunne ikke gemme: "+e.message; } initFraSlag(); }
 // Kun DM. En helt, der ikke er i trackeren, kommer med, når der er monstre klar. Under en kamp overskrives et initiativ ikke.
 let initIgang=false;
@@ -1357,12 +1351,11 @@ function pcToSheet(c){
 }
 VIEWS.encounter=async()=>{
   await Promise.all([trLoad(),hentMonstre()]);
-  return `<h2>Kamp</h2><p class="subtle" style="text-align:center">Spillerne ser kun rækkefølgen: ingen skjulte væsener og ingen HP-tal på monstre.</p><div class="err" id="trerr"></div><div id="kort"><div id="kstyr"></div><div id="kbane"></div></div><div id="tr">${trHtml()}</div>
-  <details class="ref" style="margin-top:14px"><summary>Sådan ser spillerne det</summary><div id="trprev">${trPreview()}</div></details>`;
+  return `<h2>Kamp</h2><p class="subtle" style="text-align:center">Spillerne ser kun rækkefølgen: ingen skjulte væsener og ingen HP-tal på monstre.</p><div class="err" id="trerr"></div><div id="kort"><div id="kstyr"></div><div id="kbane"></div></div><div id="tr">${trHtml()}</div>`;
 };
 bind.encounter=()=>{
   const el=$("#tr"), row=e=>{const r=e.target.closest("tr[data-id]"); return r&&T.cs.find(c=>c.id===r.dataset.id);};
-  el.addEventListener("toggle",e=>{ if(e.target.id==="tradd") trAddOpen=e.target.open; if(e.target.id==="trbibd") trBibOpen=e.target.open; const k=e.target.dataset?.stat; if(k) e.target.open?trStat.add(k):trStat.delete(k); },true);
+  el.addEventListener("toggle",e=>{ if(e.target.id==="trbibd") trBibOpen=e.target.open; const k=e.target.dataset?.stat; if(k) e.target.open?trStat.add(k):trStat.delete(k); },true);
   // heltenes sheets: HP og dødssaves følger med, mens trackeren er åben
   const foelg=Object.keys(CHARS).map(k=>onSnapshot(doc(db,"characters",k),s=>{ const vis=()=>JSON.stringify([party[k]?.ds||null,party[k]?.cls||""]), foer=vis(); partyChanged(k,(s.exists()&&s.data().sd)||null); if(vis()!==foer&&$("#tr")) trDraw(); },()=>{}));
   const kortStop=bindKort(true); unsub=()=>{ foelg.forEach(f=>f()); kortStop(); };
@@ -1409,21 +1402,18 @@ bind.encounter=()=>{
       case "prev": trStep(T,-1); return trCommit();
       case "end": trEnd(); return trCommit();
       case "rollm": trRoll(T.cs.filter(x=>x.kind==="monster"),true); return trCommit();
-      case "rolla": trRoll(T.cs,false); return trCommit();
       case "reset": if(!confirm("Nulstille hele trackeren?")) return; T=newT(); return trCommit();
     }
   });
   el.addEventListener("input",e=>{ if(e.target.id!=="trbn") return; const m=findMonster(e.target.value); $("#trbinfo").textContent=m?`CR ${m.cr} · ${m.xp} XP · HP ${m.hp} · AC ${m.ac}`:""; });
   el.addEventListener("submit",e=>{
     e.preventDefault();
-    if(e.target.id==="trbf"){
-      const m=findMonster($("#trbn").value); if(!m){ $("#trbinfo").textContent="Vælg et navn fra listen."; return; }
-      const cnt=Math.max(1,Math.min(30,Number($("#trbc").value)||1)), findes=T.cs.filter(c=>String(c.name).replace(/\s\d+$/,"")===m.n).length, made=[];
-      for(let i=1;i<=cnt;i++){ trAdd(T,{name:cnt>1||findes?`${m.n} ${findes+i}`:m.n,kind:"monster",bonus:m.init,hp:m.hp,hpmax:m.hp,ac:m.ac,xp:m.xp,stat:m.stat}); made.push(T.cs[T.cs.length-1]); }
-      trRoll(made,true); return trCommit();
-    }
-    const n=$("#trn").value.trim(), cnt=Math.max(1,Math.min(30,Number($("#trc").value)||1)), hp=Number($("#trh").value)||1, ac=$("#tra").value, b=Number($("#trb").value)||0;
-    const made=[]; for(let i=1;i<=cnt;i++){ trAdd(T,{name:cnt>1?`${n} ${i}`:n,kind:"monster",bonus:b,hp,hpmax:hp,ac:ac===""?"":Number(ac),stat:$("#trs").value.trim()}); made.push(T.cs[T.cs.length-1]); }
+    if(e.target.id!=="trbf") return;
+    const navn=$("#trbn").value.trim(), m=findMonster(navn), felt=(id,std)=>$(id).value===""?std:Number($(id).value), hp=felt("#trh",m?.hp);
+    if(!navn) return;
+    if(!hp){ $("#trbinfo").textContent="Ikke i reglerne: udfyld HP under Egne tal."; $("#tregne").open=true; return; }
+    const n=m?m.n:navn, cnt=Math.max(1,Math.min(30,Number($("#trbc").value)||1)), findes=T.cs.filter(c=>String(c.name).replace(/\s\d+$/,"")===n).length, made=[];
+    for(let i=1;i<=cnt;i++){ trAdd(T,{name:cnt>1||findes?`${n} ${findes+i}`:n,kind:"monster",bonus:felt("#trb",m?.init||0),hp,hpmax:hp,ac:felt("#tra",m?.ac??""),stat:$("#trs").value.trim()||m?.stat||"",...(m?{xp:m.xp}:{})}); made.push(T.cs[T.cs.length-1]); }
     trRoll(made,$("#trg").checked); trCommit();
   });
 };
@@ -1826,16 +1816,11 @@ bind.eventyr=()=>{
 let logQ=Promise.resolve();
 const readLog=async()=>{ const s=await getDoc(doc(db,"dm","log")); return (s.exists()&&s.data().entries)||[]; };
 function logChange(fn){ // én ændring ad gangen, så intet bliver overskrevet
-  const p=logQ.then(async()=>{ await setDoc(doc(db,"dm","log"),{entries:fn(await readLog())},{merge:true}); await drawLog(); });
+  const p=logQ.then(async()=>{ await setDoc(doc(db,"dm","log"),{entries:fn(await readLog())},{merge:true}); });
   logQ=p.catch(()=>{}); return p;
 }
 const logAdd=(t,auto)=>logChange(l=>[...l,{t,created:Date.now(),auto:!!auto}]);
 const logAuto=t=>{ logAdd(t,true).catch(e=>console.warn("Hændelse ikke noteret:",e.message)); };
-async function drawLog(){
-  const el=$("#bloglist"); if(!el) return;
-  const l=await readLog(), time=t=>new Date(t).toLocaleString("da-DK",{day:"numeric",month:"numeric",hour:"2-digit",minute:"2-digit"});
-  el.innerHTML=l.slice().reverse().map(x=>`<li class="${x.auto?"subtle":""}"><span><small>${time(x.created)}</small> ${esc(x.t)}</span><button class="mx2" data-ldrop="${x.created}" title="Slet">✕</button></li>`).join("")||`<li class="subtle">Intet noteret endnu.</li>`;
-}
 function drawLogPill(){
   ["logpill","logov"].forEach(i=>{const e=document.getElementById(i); if(e) e.remove();});
   if(!isDm()) return;
@@ -1917,18 +1902,16 @@ async function sesXpFraKamp(faldne){
 async function sesHtml(){
   if(!SES.aktiv) return `<div class="row"><b>Ingen spilaften i gang.</b> <button class="b" data-ses="start">Start spilaften</button></div>`;
   const trin=SES.trin||1;
-  const hoved=`<div class="row strin">${["Opsamling","Spil","Afslutning"].map((n,i)=>`<button class="b small ${trin===i+1?"":"red"}" data-ses="trin" data-n="${i+1}" ${trin===i+1?'aria-current="step"':""}>${i+1}. ${n}</button>`).join("")}</div>`;
-  if(trin===1) return hoved+(bordPlan?.recap?`<div class="readbox">${esc(bordPlan.recap)}</div><div class="row"><button class="b small" data-brecap>Vis resumé for spillerne</button>`:`<p class="subtle">Intet resumé. Skriv /forbered-session til Claude før spilaftenen.</p><div class="row">`)+`<button class="b" data-ses="trin" data-n="2">Videre til spil</button></div>`;
-  if(trin===2) return hoved+`<p>XP fra kampe i aften: <b>${tal(SES.xp||0)}</b></p><p class="subtle">Kør scenerne herunder. XP tælles op, hver gang du afslutter en kamp.</p><div class="row"><button class="b small" data-ses="kamp">Åbn trackeren</button><button class="b" data-ses="trin" data-n="3">Afslut aftenen</button></div>`;
+  if(trin!==3) return (bordPlan?.recap?`<details class="ref" ${SES.xp?"":"open"}><summary>Opsamling</summary><div class="readbox">${esc(bordPlan.recap)}</div><div class="row"><button class="b small" data-brecap>Vis resumé for spillerne</button></div></details>`:`<p class="subtle">Intet resumé. Skriv /forbered-session til Claude før spilaftenen.</p>`)+`<div class="row"><b>Spilaften i gang</b> <span>XP fra kampe: <b>${tal(SES.xp||0)}</b></span> <button class="b small" data-ses="kamp">Åbn trackeren</button> <button class="b" data-ses="trin" data-n="3">Afslut aftenen</button></div>`;
   const [ark,log,svar]=await Promise.all([Promise.all(Object.keys(CHARS).map(k=>getDoc(doc(db,"characters",k)))),getDoc(doc(db,"dm","log")),Promise.all(Object.keys(CHARS).map(k=>getDoc(doc(db,"aften",k))))]);
   const helte=Object.keys(CHARS).map((k,i)=>({k,d:ark[i].exists()?ark[i].data():null,med:!(svar[i].exists()&&svar[i].data().svar==="nej"&&svar[i].data().dato===aften?.dato)})).filter(h=>h.d?.sd);
   const raekker=helte.map(({k,d,med})=>{ const lv=parseCls(d.sd.cls)?.level||0, xp=Number(d.sd.xp)||0, maal=lv?naesteXp(lv):null, klar=maal!==null&&xp>=maal;
     return `<tr><td><label class="chk"><input type="checkbox" data-med="${k}" ${med?"checked":""}> ${esc(CHARS[k])}</label></td><td>level ${lv||"?"}</td><td>${tal(xp)}${maal!==null?" / "+tal(maal):""} XP</td><td>${d.levelup?"Level up givet":klar?"<b>Klar til level up</b>":""}</td></tr>`; }).join("");
   const siden=((log.exists()&&log.data().entries)||[]).filter(e=>e.created>=SES.start);
-  return hoved+`<h4>Deltog i aften</h4>${raekker?`<div class="trw"><table>${raekker}</table></div>`:`<p class="subtle">Ingen heltesheets endnu.</p>`}
+  return `<div class="row"><button class="b small red" data-ses="trin" data-n="1">Tilbage til spillet</button></div><h4>Deltog i aften</h4>${raekker?`<div class="trw"><table>${raekker}</table></div>`:`<p class="subtle">Ingen heltesheets endnu.</p>`}
   <div class="row"><label for="sxp">XP til deling</label><input type="number" id="sxp" min="0" value="${SES.givet?0:SES.xp||0}" style="width:110px"><button class="b small" data-ses="xp">Del XP ud</button><button class="b small" data-ses="milepael">Giv level up (milepæl)</button></div>
   <div class="subtle" id="sesmsg" role="status">${esc(SES.besked||"")}</div>
-  <details class="ref"><summary>Aftenens hændelser (${siden.length})</summary><ul class="loglist">${siden.map(e=>`<li>${esc(e.t)}</li>`).join("")}</ul></details>
+  <details class="ref"><summary>Aftenens hændelser (${siden.length})</summary><ul class="loglist">${siden.map(e=>`<li><span>${esc(e.t)}</span><button class="mx2" data-ldrop="${e.created}" title="Slet">✕</button></li>`).join("")}</ul></details>
   <p class="subtle">Skriv /efter-session til Claude, så laves der et journaludkast. Sæt næste dato herunder.</p>
   <div class="row"><button class="b red" data-ses="luk">Luk spilaftenen</button></div>`;
 }
@@ -1973,7 +1956,7 @@ VIEWS.bord=async()=>{
   if(A){ const sc=A.scenes||[]; advScene=sc.some(x=>x.id===pos.sceneId)?pos.sceneId:(sc.find(x=>!(A.done||{})[x.id])||sc[0]||{}).id; } else advScene=null;
   const groups=A?[...new Set((A.scenes||[]).map(s=>s.group||""))]:[];
   const plan=bordPlan?`<details class="ref"><summary>Sessionsplan: ${esc(bordPlan.title||"")} <span class="subtle">${bordPlan.updated?new Date(bordPlan.updated).toLocaleDateString("da-DK",{day:"numeric",month:"long"}):""}</span></summary>
-    ${bordPlan.recap?`<div class="readbox">${esc(bordPlan.recap)}<div class="row" style="margin-top:6px"><button class="b small" data-brecap>Vis resumé for spillerne</button></div></div>`:""}${(bordPlan.sections||[]).map(x=>`<h4>${esc(x.h)}</h4>${advParas(x.t)}`).join("")}</details>`
+    ${(bordPlan.sections||[]).map(x=>`<h4>${esc(x.h)}</h4>${advParas(x.t)}`).join("")}</details>`
     :`<div class="box" style="margin-bottom:8px">Ingen sessionsplan endnu. Skriv /forbered-session til Claude før næste spilaften.</div>`;
   return `<h2>Spilbord</h2>${al}<div class="box session" id="session"></div>${aftenForm()}<div id="bshow"></div><div class="err" id="amsg"></div>
   <div class="bord"><div>${plan}${notesHtml(pos)}${refHtml()}
@@ -1982,8 +1965,7 @@ VIEWS.bord=async()=>{
     <button class="b small" data-bstep="-1">◀</button><button class="b small" data-bstep="1">▶</button><button class="b small" data-bnext>Overstået, næste</button>`:""}</div>
     <div id="advroot"></div></div>
   <aside class="bside"><div class="gc" id="bparty"></div><div class="gc" id="bcombat"></div>
-    <div class="gc"><h3>Terning</h3><div class="row" style="margin-bottom:8px">${[4,6,8,10,12,20,100].map(n=>`<button class="b small red" data-bq="${n}">d${n}</button>`).join("")}</div><div class="row"><input id="bdx" placeholder="d20" style="width:110px"><button class="b small" data-bd="n">Slå</button><button class="b small" data-bd="adv">Fordel</button><button class="b small" data-bd="dis">Ulempe</button></div><div class="dl" id="bdlog"></div><p class="subtle">Dine slag her er skjulte. Gruppens slag:</p>${slagHtml()}<button class="b small red" type="button" data-bryd>Ryd gruppens slag</button></div>
-    <div class="gc"><h3>Hændelser</h3><form id="blf" class="row"><input id="blt" required maxlength="600" placeholder="Hvad skete der?" style="flex:1;width:auto"><button class="b small" type="submit">Noter</button></form><ul class="loglist" id="bloglist"></ul></div>
+    <div class="gc"><h3>Terning</h3><div class="row" style="margin-bottom:8px">${[4,6,8,10,12,20,100].map(n=>`<button class="b small red" data-bq="${n}">d${n}</button>`).join("")}</div><div class="row"><button class="b small" data-bd="adv">d20 med fordel</button><button class="b small" data-bd="dis">d20 med ulempe</button></div><div class="dl" id="bdlog"></div><p class="subtle">Dine slag her er skjulte. Gruppens slag:</p>${slagHtml()}<button class="b small red" type="button" data-bryd>Ryd gruppens slag</button></div>
     <details class="ref"><summary>Kort og handouts${hs.length?` (${hs.length})`:""}</summary>${hs.sort((a,b)=>(b.created||0)-(a.created||0)).map(h=>`<div class="bpc">${esc(h.title)} <span class="subtle">${esc(KINDS[h.kind]||"")}</span> <span style="float:right"><button class="b small" data-bhs="${h.id}">Vis</button> <button class="b small red" data-bhdel="${h.id}">Slet</button></span></div>`).join("")}
     <details class="add"><summary>+ Nyt kort eller handout</summary><form class="f" id="hf"><label>Titel</label><input id="ht" required><label>Type</label><select id="hk"><option value="kort">Kort</option><option value="handout">Handout</option></select>
     <label>Billede (komprimeres automatisk)</label><input type="file" id="hfile" accept="image/*"><label>Tekst (valgfri, fx indholdet af et brev)</label><textarea id="htx"></textarea>
@@ -1995,7 +1977,7 @@ bind.bord=()=>{
   const dice=()=>{ $("#bdlog").innerHTML=DLOG.slice(0,5).map(r=>`<div class="${r.nat===20?"crit":r.nat===1?"fumble":""}"><b>${r.total}</b> ${esc(r.text)}</div>`).join(""); };
   const goto=id=>{ advScene=id; bordScene(); return setDoc(doc(db,"dm","screen"),{adv:A.id,sceneId:id},{merge:true}); };
   const step=n=>{ const sc=A.scenes||[], i=sc.findIndex(s=>s.id===advScene)+n; if(sc[i]) return goto(sc[i].id); };
-  bordScene(); drawParty(); drawCombat(); drawLog().catch(e=>advSay("Fejl: "+e.message)); dice();
+  bordScene(); drawParty(); drawCombat(); dice();
   unsub=onSnapshot(doc(db,"live","show"),x=>{ const el=$("#bshow"); if(!el) return; const c=x.exists()&&x.data().active?x.data():null;
     el.innerHTML=c?`<div class="box" style="margin-bottom:10px;padding:8px">Spillerne ser nu: <b>${esc(c.title)}</b> <button class="b small red" data-ahide>Skjul</button></div>`:""; },()=>{});
   $("#badv").onchange=e=>advRun(async()=>{ await setDoc(doc(db,"dm","screen"),{adv:e.target.value,sceneId:""},{merge:true}); render(); });
@@ -2006,8 +1988,6 @@ bind.bord=()=>{
     advRun(async()=>{ const pk=f?await packImage(f):null;
       const r=await addDoc(collection(db,"handouts"),{title:$("#ht").value.trim(),kind:$("#hk").value,th:pk?pk.th:"",text,hasImg:!!pk,created:Date.now()});
       if(pk) await setDoc(doc(db,"handoutImgs",r.id),{img:pk.full}); render(); }).then(()=>{ const b=$("#hf button"); if(b) b.disabled=false; }); };
-  $("#blf").onsubmit=ev=>{ ev.preventDefault(); const t=$("#blt").value.trim(); if(t) advRun(async()=>{ await logAdd(t); $("#blt").value=""; }); };
-  $("#bdx").onkeydown=e=>{ if(e.key==="Enter") $('[data-bd="n"]').click(); };
   const root=$("#main");
   root.onclick=e=>{
     if(view!=="bord") return;
@@ -2020,9 +2000,9 @@ bind.bord=()=>{
     if(d.bhdel!==undefined){ if(!confirm("Slette fra biblioteket?")) return;
       return advRun(async()=>{ const id=d.bhdel, sh=await getDoc(doc(db,"live","show")); if(sh.exists()&&sh.data().hid===id) await hideShow();
         await deleteDoc(doc(db,"handoutImgs",id)); await deleteDoc(doc(db,"handouts",id)); render(); }); }
-    if(d.ldrop!==undefined) return advRun(()=>logChange(l=>l.filter(x=>String(x.created)!==d.ldrop)));
+    if(d.ldrop!==undefined) return advRun(async()=>{ await logChange(l=>l.filter(x=>String(x.created)!==d.ldrop)); await drawSession(); });
     if(d.bryd!==undefined) return advRun(async()=>{ const alle=await docs(collection(db,"rolls")); await Promise.all(alle.map(r=>deleteDoc(doc(db,"rolls",r.id)))); });
-    if(d.bd!==undefined){ const x=$("#bdx").value.trim()||"d20", r=d.bd==="n"?rollExpr(x):rollAdv(x,d.bd); if(!r) return advSay("Skriv fx 2d6+3 eller d20."); DLOG.unshift({...r,label:x}); DLOG.length=Math.min(DLOG.length,15); return dice(); }
+    if(d.bd!==undefined){ DLOG.unshift({...rollAdv("d20",d.bd),label:"d20"}); DLOG.length=Math.min(DLOG.length,15); return dice(); }
     if(d.bq!==undefined){ const x="d"+d.bq; DLOG.unshift({...rollExpr(x),label:x}); DLOG.length=Math.min(DLOG.length,15); return dice(); }
     if(d.phit!==undefined||d.pheal!==undefined) return advRun(async()=>{
       const k=d.phit!==undefined?d.phit:d.pheal, inp=$(`[data-pamt="${k}"]`), n=Math.abs(Number(inp.value)||0); if(!n) return;
@@ -2223,18 +2203,6 @@ async function dmAlerts(){
   if(out) al.push(`${out} ${out===1?"genstand er":"genstande er"} endnu ikke hentet`);
   return al.length?`<div class="alerts"><b>Til din opmærksomhed</b><ul>${al.map(a=>`<li>${a}</li>`).join("")}</ul></div>`:"";
 }
-async function cmpHtml(){
-  const keys=Object.keys(CHARS), cs=await Promise.all(keys.map(k=>getDoc(doc(db,"characters",k))));
-  const C={}; keys.forEach((k,i)=>C[k]=cs[i].exists()?cs[i].data():{});
-  const have=keys.filter(k=>C[k].sd); if(!have.length) return "";
-  const best=f=>Math.max(...have.map(k=>f(C[k].sd)));
-  const row=(label,f,fmt=String)=>{const mx=best(f); return `<tr><td>${label}</td>${keys.map(k=>{const d=C[k].sd; if(!d) return "<td>-</td>"; const v=f(d); return `<td class="${v===mx?"best":""}">${esc(fmt(v))}</td>`;}).join("")}</tr>`;};
-  return `<details class="ref"><summary>Sammenlign heltene</summary><p class="subtle">Den højeste værdi i hver række er fremhævet.</p><div class="trw"><table><tr><th></th>${keys.map(k=>`<th>${esc(CHARS[k])}</th>`).join("")}</tr>
-    ${row("AC",d=>Number(d.ac)||0)}${row("HP max",d=>Number(d.hpmax)||0)}
-    ${row("Passiv Perception",d=>passive(d,"perception","wis"))}${row("Passiv Insight",d=>passive(d,"insight","wis"))}${row("Passiv Investigation",d=>passive(d,"investigation","int"))}
-    ${row("Færdighedsbonus",d=>Number(d.prof||2),sg)}${ABS.map(([a,n])=>row("Save: "+n,d=>saveMod(d,a),sg)).join("")}</table></div></details>`;
-}
-
 // ---------- Kort og handouts: vises for spillerne fra Spilbordet ----------
 // Billeder komprimeres i browseren til under ca. 850 KB og gemmes som data-URL (ingen Firebase Storage).
 // handouts/{id}: titel, type, thumbnail, tekst (DM). handoutImgs/{id}: det store billede (DM, hentes kun ved visning).
