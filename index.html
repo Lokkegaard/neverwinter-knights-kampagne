@@ -177,6 +177,7 @@
   #spelld::backdrop{background:rgba(20,10,5,.6)} #spelld form{float:right;margin:0} #spelld .pre{white-space:pre-wrap} #spelld input{width:100%;box-sizing:border-box}
   .spm{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin:8px 0} .spm dt{font-weight:bold} .spm dd{margin:0}
   .tilst{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center;margin:8px 0} .tilst p{flex-basis:100%;text-align:center;margin:0}
+  .godsl{list-style:none;padding:0;margin:0 0 8px} .godsl li{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:4px 0;border-bottom:1px dotted var(--gold-l)} .godsl small{display:block;opacity:.75}
   .box.session{margin-bottom:10px} .session .row{align-items:center} .strin{margin-bottom:8px} .session table{width:100%}
   .box.svaer{text-align:center} .xpbar{height:10px;border:1px solid var(--gold);border-radius:6px;overflow:hidden;margin:6px auto;max-width:420px} .xpbar i{display:block;height:100%;background:var(--gold)} .xpbar.over i{background:var(--mar-d)}
   details.stat .pre{white-space:pre-wrap}
@@ -683,6 +684,50 @@ async function heltSlag(char,label,bonus,type,d){
   if(char) await sendSlag(char,label,r);
   return r;
 }
+// ---------- Genstande og potions på sheetet ----------
+// Spillere må ikke rette i loot. En drukket potion noteres i brug/{id} = {loot, who, created}, og DM's side trækker den fra antallet.
+// <potion-logic>
+const potionTerning=navn=>{ const m=String(navn).match(/potions? of (greater |superior |supreme )?healing/i); return m?{"":"2d4+2",greater:"4d4+4",superior:"8d4+8",supreme:"10d4+20"}[(m[1]||"").trim().toLowerCase()]:""; };
+const restAntal=(l,brug)=>{ const q=parseInt(l.qty,10); return Number.isFinite(q)?Math.max(0,q-brug.filter(b=>b.loot===l.id).length):null; };
+// </potion-logic>
+let godsStop=[];
+const stopGods=()=>{ godsStop.forEach(f=>f()); godsStop=[]; };
+function bindGods(load,save){
+  stopGods();
+  const el=$("#gods"); if(!el) return;
+  const char=myChar(); let loot=[], brug=[], msg="";
+  const tegn=()=>{
+    const mine=loot.filter(l=>l.owner===char&&restAntal(l,brug)!==0), faelles=loot.filter(l=>l.owner!==char&&potionTerning(l.item)&&restAntal(l,brug)>0);
+    const raekke=l=>{ const n=restAntal(l,brug), t=potionTerning(l.item); return `<li><span>${esc(l.item)}${(n??l.qty)!=1&&(n??l.qty)?` <b>× ${esc(n??l.qty)}</b>`:""}${l.note?`<small>${esc(l.note)}</small>`:""}</span>${t&&n>0?`<button type="button" class="b small" data-drik="${esc(l.id)}">Drik (${t})</button>`:""}</li>`; };
+    el.innerHTML=`<h4>Genstande</h4>${mine.length?`<ul class="godsl">${mine.map(raekke).join("")}</ul>`:`<p class="subtle">Ingen genstande på dit navn under Skatte.</p>`}${faelles.length?`<h4>Fælles potions</h4><ul class="godsl">${faelles.map(raekke).join("")}</ul>`:""}<div class="subtle" role="status">${esc(msg)}</div>`;
+  };
+  const fejl=e=>console.warn("Genstande:",e.message);
+  godsStop=[onSnapshot(query(collection(db,"loot"),where("owner","in",[char,...SHARED])),s=>{ loot=s.docs.map(d=>({id:d.id,...d.data()})); tegn(); },fejl),
+    onSnapshot(collection(db,"brug"),s=>{ brug=s.docs.map(d=>({id:d.id,...d.data()})); tegn(); },fejl)];
+  el.onclick=async e=>{
+    const b=e.target.closest("[data-drik]"); if(!b) return;
+    const l=loot.find(x=>x.id===b.dataset.drik); if(!l||!confirm(`Drik ${l.item}? Det er en Bonus Action.`)) return;
+    b.disabled=true;
+    try{
+      const r=rollExpr(potionTerning(l.item));
+      await addDoc(collection(db,"brug"),{loot:l.id,who:char,created:Date.now()});
+      const d=await load(), max=Number(d.hpmax)||0, hp=Math.min(max||Infinity,Math.max(0,Number(d.hpcur)||0)+r.total);
+      await save({...d,hpcur:hp,ds:{s:0,f:0}});
+      await sendSlag(char,`${l.item}: +${r.total} HP`,{total:r.total,text:r.text,nat:0});
+      render();
+    }catch(err){ msg="Kunne ikke drikke den: "+err.message; b.disabled=false; tegn(); }
+  };
+}
+// Kun DM: træk drukne potions fra antallet. Transaktionen sikrer, at to åbne faner ikke trækker dobbelt.
+function watchBrug(){
+  badgeUnsubs.push(onSnapshot(collection(db,"brug"),s=>s.docs.forEach(x=>runTransaction(db,async t=>{
+    const br=doc(db,"brug",x.id), b=await t.get(br); if(!b.exists()) return null;
+    const lr=doc(db,"loot",b.data().loot), l=await t.get(lr), q=l.exists()?parseInt(l.data().qty,10):NaN;
+    if(Number.isFinite(q)) t.update(lr,{qty:String(Math.max(0,q-1))});
+    t.delete(br);
+    return l.exists()?`${CHARS[b.data().who]||"DM"} drak ${l.data().item}`:null;
+  }).then(tekst=>{ if(tekst) logAuto(tekst); }).catch(e=>console.warn("Potion ikke trukket fra:",e.message))),()=>{}));
+}
 // ---------- Spells fra SRD 5.2.1 ----------
 let SPELLS=null;
 const findSpell=n=>(SPELLS||[]).find(x=>x.n.toLowerCase()===String(n).replace(/\(.*?\)/g,"").trim().toLowerCase());
@@ -712,7 +757,7 @@ async function visSpell(navn,load){
   if(!el.open) el.showModal();
 }
 function bindArk(load,save){
-  bindTilst(load,save);
+  bindTilst(load,save); bindGods(load,save);
   document.querySelectorAll("[data-spell]").forEach(b=>b.onclick=()=>visSpell(b.dataset.spell,load));
   const m=$("#smode"); if(m) m.onchange=()=>slagMode=m.value;
   document.querySelectorAll("[data-slag]").forEach(b=>b.onclick=async()=>{ const d=await load(), navn=b.dataset.slag;
@@ -755,6 +800,7 @@ function sheetView(d){
   ${doedsHtml(d)}
   ${hvilHtml(d)}
   ${tilstandHtml(d)}
+  <div id="gods"></div>
   <div class="tilst" id="tilst" data-char="${esc(myChar())}"></div>
   <div class="box terning"><div class="row"><label for="smode">Næste d20-slag</label><select id="smode" style="width:auto">${[["","Normalt"],["adv","Fordel"],["dis","Ulempe"]].map(([v,l])=>`<option value="${v}" ${v===slagMode?"selected":""}>${l}</option>`).join("")}</select></div>
     <p class="subtle">Tryk på en evne, et save, en færdighed eller et angreb for at slå. Hele gruppen ser slaget.</p>${slagHtml()}</div>
@@ -1087,7 +1133,7 @@ VIEWS.admin=async()=>{
   <p class="subtle">Filen indeholder DM-viden og private beskeder. Del den ikke.</p>`;
 };
 // Samlinger i backup. diaries er bevidst ikke med (kun ejeren kan læse dem).
-const BACKUP=["users","characters","journal","aften","threads","lore","loot","purse","notes","encounters","live","tokens","adventures","adventureImgs","handouts","handoutImgs","dm"];
+const BACKUP=["users","characters","journal","aften","threads","lore","loot","purse","notes","encounters","live","tokens","brug","adventures","adventureImgs","handouts","handoutImgs","dm"];
 const hentBackup=async()=>{
   const data={}, hent=async p=>{ data[p]=await docs(collection(db,...p.split("/"))); };
   for(const p of [...BACKUP,...Object.keys(CHARS).map(k=>`chats/${k}/messages`)]) await hent(p);
@@ -2220,9 +2266,9 @@ let chat={}, chatWith="dorin", badgeUnsubs=[], lvlPending=false, chatErr="";
 const chatKey=()=>isDm()?chatWith:profile.character;
 const mySide=()=>isDm()?"dm":"player";
 const unread=c=>(chat[c]||[]).filter(m=>!m.read && m.from!==mySide()).length;
-function stopBadges(){ badgeUnsubs.forEach(u=>u()); badgeUnsubs=[]; slagliste=[]; slagSet=null; kritKlar=""; $("#slag")?.remove(); aften=null; svar={}; aftenFejl=""; drawAften(); nuTekst={}; frisk.historie.clear(); frisk.skatte.clear(); chat={}; lvlPending=false; chatErr=""; }
+function stopBadges(){ badgeUnsubs.forEach(u=>u()); badgeUnsubs=[]; stopGods(); slagliste=[]; slagSet=null; kritKlar=""; $("#slag")?.remove(); aften=null; svar={}; aftenFejl=""; drawAften(); nuTekst={}; frisk.historie.clear(); frisk.skatte.clear(); chat={}; lvlPending=false; chatErr=""; }
 function watchBadges(){
-  stopBadges(); watchAften(); watchSlag(); watchKamp();
+  stopBadges(); watchAften(); watchSlag(); watchKamp(); if(isDm()) watchBrug();
   const chars=isDm()?Object.keys(CHARS):(profile.character?[profile.character]:[]);
   chars.forEach(c=>badgeUnsubs.push(onSnapshot(collection(db,"chats",c,"messages"),
     s=>{ chat[c]=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.created-b.created); drawChat(); drawBadges(); },

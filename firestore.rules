@@ -50,6 +50,17 @@ service cloud.firestore {
         && request.resource.data.x >= 0 && request.resource.data.x < 100
         && request.resource.data.y >= 0 && request.resource.data.y < 300);
     }
+    // Drukne potions. Spillere må ikke rette i loot: de noterer forbruget her, og DM's side trækker det fra.
+    match /brug/{id} {
+      function genstand() { return get(/databases/$(database)/documents/loot/$(request.resource.data.loot)).data; }
+      allow read: if member();
+      allow create: if member()
+        && request.resource.data.keys().hasOnly(['loot','who','created']) && request.resource.data.created is int
+        && (isDm() || (myChar() != '' && request.resource.data.who == myChar()))
+        && genstand().owner in [request.resource.data.who,'faelles','ufordelt']
+        && genstand().item.matches('(?i).*potions? of ((greater|superior|supreme) )?healing.*');
+      allow delete: if isDm();
+    }
     // Gruppens terningslag: alle medlemmer ser dem, spillere slår kun i egen helts navn
     match /rolls/{id} {
       allow read: if member();
