@@ -2322,6 +2322,12 @@ function flowChoose(i){
 bind.kort=()=>{
   if(!flowDoc) return;
   flowDraw();
+  // følg valg gjort på en anden enhed, så en åben fane ikke gemmer et gammelt kort oven i det nye
+  unsub=onSnapshot(doc(db,"dm",flowDoc.id),sn=>{
+    if(!sn.exists()||sn.metadata?.hasPendingWrites||view!=="kort") return;
+    const ny={id:flowDoc.id,...sn.data()}; if(JSON.stringify(ny)===JSON.stringify(flowDoc)) return;
+    flowDoc=ny; flowDraw();
+  },e=>console.warn("Historiekortet følger ikke med:",e.message));
   const sel=$("#fsel"); if(sel) sel.onchange=()=>advRun(async()=>{ await setDoc(doc(db,"dm","screen"),{flow:sel.value},{merge:true}); render(); });
   $("#main").onclick=e=>{
     if(view!=="kort") return;
