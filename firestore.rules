@@ -39,6 +39,17 @@ service cloud.firestore {
         && request.resource.data.svar in ['ja','nej']
         && request.resource.data.dato is string && request.resource.data.dato.size() == 10;
     }
+    // Brikker på kampkortet: kun synlige ligger her. Spillere ser dem, når kortet er vist, og flytter kun deres egen.
+    match /tokens/{id} {
+      function kortVist() { return get(/databases/$(database)/documents/live/map).data.on == true; }
+      allow read: if isDm() || (member() && kortVist());
+      allow create, delete: if isDm();
+      allow update: if isDm() || (member() && myChar() != '' && resource.data.char == myChar() && kortVist()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['x','y'])
+        && request.resource.data.x is int && request.resource.data.y is int
+        && request.resource.data.x >= 0 && request.resource.data.x < 100
+        && request.resource.data.y >= 0 && request.resource.data.y < 300);
+    }
     // Gruppens terningslag: alle medlemmer ser dem, spillere slår kun i egen helts navn
     match /rolls/{id} {
       allow read: if member();

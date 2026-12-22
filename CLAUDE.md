@@ -38,6 +38,7 @@ Siden går efter D&D 5.5E (2024-reglerne). Hvile, ressourcer og hurtigreference 
 - `threads`: `{text, published}` (åbne tråde).
 - `aften/next`: `{dato, tid, sted}` (DM sætter den på Spilbordet; vises øverst, til datoen er passeret). `aften/{helt}`: `{svar: ja|nej, dato}`, spillerens svar, synligt for alle medlemmer.
 - `rolls/{id}`: `{who, label, total, text, nat, created}`, gruppens terningslag fra sheetet. DM's slag på Spilbordet deles ikke.
+- Kampkort (under Kamp): `tokens/{id}` `{name, kind, char, size, dead, x, y}` (kun synlige brikker; id er heltenøglen eller trackerens væsen-id), `dm/mapskjult` `{t}` (skjulte brikker), `dm/map` `{on, cols, ratio, iid}` + `dm/mapimg` (DM's opsætning) og `live/map` + `live/mapimg` (det spillerne ser; kun udfyldt, når kortet er vist). Spillere må kun ændre `x`,`y` på egen brik. Brikkerne følger trackeren (`kortSync` fra `trSave`).
 - `lore`: `{type: npc|sted, name, text, published}`, "NPC'er og steder" under Historien. Alt i et vist opslag kan spillerne læse, så læg ikke DM-viden i `text`.
 - `loot`: `{owner: dorin|rosilys|saelos|faelles|ufordelt|ikke-hentet|solgt, item, qty, source, note}`. Skjulte genstande ligger hos `ikke-hentet` (vises som "Skjult / ikke hentet"). Det gamle felt `hidden` bruges ikke mere, og reglerne afviser `hidden:true`.
 - `purse/{faelles|dorin|rosilys|saelos}`: `{gp, sp, cp}`, pungen øverst under Skatte. Spillere ser og ændrer fælleskassen og egen pung; kun DM kan dele fælleskassen ud.
@@ -59,7 +60,7 @@ Siden går efter D&D 5.5E (2024-reglerne). Hvile, ressourcer og hurtigreference 
 Rollen læses via `get()` på `users/{uid}`. Spørgsmål mod databasen skal passe til reglerne (fx loot: `owner == myChar` eller `owner in ['faelles','ufordelt']`). Ændr aldrig regler, så en spiller kan læse andres data. Test med en rigtig spillerkonto. Nye (pending) konti må intet se, da alle kan oprette en konto: brug `member()` i reglerne, ikke bare `hasProfile()` eller `signedIn()`. Kun DM må opdatere loot.
 
 ## Mål
-Siden bruges under sessioner. Bygget og i drift: "Vis for spillerne" (kort/handouts live), initiativtracker, DM-oversigt over gruppen, Spilbord, Historiekort, Eventyr, private spillernoter, beskeder mellem DM og spiller og level up. Owlbear Rodeo bruges stadig til gitter, tåge og tokens. Billeder skal være under ca. 900 KB (gemmes som data-URL i Firestore). Firebase Storage kræver betalt plan, så undgå det.
+Siden bruges under sessioner. Bygget og i drift: "Vis for spillerne" (kort/handouts live), initiativtracker, DM-oversigt over gruppen, Spilbord, Historiekort, Eventyr, private spillernoter, beskeder mellem DM og spiller og level up. Kampkortet har gitter og brikker; tåge og sigtelinjer findes ikke (Owlbear Rodeo kan bruges til det). Billeder skal være under ca. 900 KB (gemmes som data-URL i Firestore). Firebase Storage kræver betalt plan, så undgå det.
 
 ### Eventyr: fra PDF til spilbart
 Henrik uploader et færdigt eventyr (PDF og kort, fx "The Road to Swordfall") til Claude, som gør det spilbart på siden:

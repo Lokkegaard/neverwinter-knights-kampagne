@@ -167,6 +167,11 @@
   .slaglist li>b,#slag li>b{font-size:1.4rem;min-width:2ch;text-align:right} .slaglist small,#slag small{display:block;opacity:.75}
   li.crit>b{color:#2f6b2f} li.fumble>b{color:#8a2a26}
   #slag{position:fixed;left:50%;transform:translateX(-50%);top:12px;z-index:58;width:min(360px,92vw);box-sizing:border-box;padding:6px 14px;background:url(img/pergament.jpg);border:3px double var(--gold);border-radius:6px;box-shadow:0 4px 14px rgba(0,0,0,.5)}
+  .kzoom{align-items:center;gap:6px;margin-bottom:6px} .kscroll{overflow:auto;max-height:80vh;border:3px double var(--gold);margin-bottom:14px}
+  .kbane{position:relative;touch-action:manipulation} .kbane>img{position:absolute;inset:0;width:100%;height:100%} .kbane .gitter{position:absolute;inset:0;pointer-events:none;background-image:linear-gradient(to right,rgba(0,0,0,.28) 1px,transparent 1px),linear-gradient(to bottom,rgba(0,0,0,.28) 1px,transparent 1px)}
+  .brik{position:absolute;box-sizing:border-box;padding:0;margin:0;border:0;border-radius:50%;background:url(img/medaljon.webp) center/100% 100%;display:flex;align-items:center;justify-content:center;overflow:hidden;container-type:inline-size}
+  .brik img{width:84%;height:84%;border-radius:50%;object-fit:cover} .brik b{font:52cqw 'MedievalSharp',serif;color:#ffeec4;text-shadow:0 1px 2px #1d0a02;line-height:1}
+  .brik.egen{cursor:pointer} .brik.sel{outline:3px solid #fff3b0;z-index:3} .brik.tur{box-shadow:0 0 0 3px #e8b955,0 0 10px 4px #e8b955;z-index:2} .brik.dead{filter:grayscale(1);opacity:.5} .brik.hid{opacity:.55;outline:2px dashed #fff}
   .box.svaer{text-align:center} .xpbar{height:10px;border:1px solid var(--gold);border-radius:6px;overflow:hidden;margin:6px auto;max-width:420px} .xpbar i{display:block;height:100%;background:var(--gold)} .xpbar.over i{background:var(--mar-d)}
   details.stat .pre{white-space:pre-wrap}
   .box.konc{border-color:var(--mar-d);text-align:center} details.stat{text-align:left;white-space:normal;max-width:320px} details.stat .b{margin:1px}
@@ -1009,7 +1014,7 @@ VIEWS.admin=async()=>{
   <p class="subtle">Filen indeholder DM-viden og private beskeder. Del den ikke.</p>`;
 };
 // Samlinger i backup. diaries er bevidst ikke med (kun ejeren kan læse dem).
-const BACKUP=["users","characters","journal","aften","threads","lore","loot","purse","notes","encounters","live","adventures","adventureImgs","handouts","handoutImgs","dm"];
+const BACKUP=["users","characters","journal","aften","threads","lore","loot","purse","notes","encounters","live","tokens","adventures","adventureImgs","handouts","handoutImgs","dm"];
 const hentBackup=async()=>{
   const data={}, hent=async p=>{ data[p]=await docs(collection(db,...p.split("/"))); };
   for(const p of [...BACKUP,...Object.keys(CHARS).map(k=>`chats/${k}/messages`)]) await hent(p);
@@ -1098,6 +1103,7 @@ async function trSave(){
   const clean=o=>JSON.parse(JSON.stringify(o));
   await setDoc(doc(db,"encounters","current"),clean(T));
   await setDoc(doc(db,"live","current"),clean(trPublic(T)));
+  kortSync();
 }
 const trCur=()=>T.cs.find(c=>c.id===T.turnId);
 function trHtml(){
@@ -1186,7 +1192,7 @@ function pcToSheet(c){
 }
 VIEWS.encounter=async()=>{
   await Promise.all([trLoad(),hentMonstre()]);
-  return `<h2>Kamp</h2><p class="subtle" style="text-align:center">Spillerne ser kun rækkefølgen: ingen skjulte væsener og ingen HP-tal på monstre.</p><div class="err" id="trerr"></div><div id="tr">${trHtml()}</div>
+  return `<h2>Kamp</h2><p class="subtle" style="text-align:center">Spillerne ser kun rækkefølgen: ingen skjulte væsener og ingen HP-tal på monstre.</p><div class="err" id="trerr"></div><div id="kort"><div id="kstyr"></div><div id="kbane"></div></div><div id="tr">${trHtml()}</div>
   <details class="ref" style="margin-top:14px"><summary>Sådan ser spillerne det</summary><div id="trprev">${trPreview()}</div></details>`;
 };
 bind.encounter=()=>{
@@ -1194,7 +1200,7 @@ bind.encounter=()=>{
   el.addEventListener("toggle",e=>{ if(e.target.id==="tradd") trAddOpen=e.target.open; if(e.target.id==="trbibd") trBibOpen=e.target.open; const k=e.target.dataset?.stat; if(k) e.target.open?trStat.add(k):trStat.delete(k); },true);
   // heltenes sheets: HP og dødssaves følger med, mens trackeren er åben
   const foelg=Object.keys(CHARS).map(k=>onSnapshot(doc(db,"characters",k),s=>{ const vis=()=>JSON.stringify([party[k]?.ds||null,party[k]?.cls||""]), foer=vis(); partyChanged(k,(s.exists()&&s.data().sd)||null); if(vis()!==foer&&$("#tr")) trDraw(); },()=>{}));
-  unsub=()=>foelg.forEach(f=>f());
+  const kortStop=bindKort(true); unsub=()=>{ foelg.forEach(f=>f()); kortStop(); };
   el.addEventListener("change",e=>{
     const t=e.target, c=row(e);
     if(t.id==="trname"){ T.name=t.value; return trCommit(); }
@@ -1257,6 +1263,148 @@ bind.encounter=()=>{
   });
 };
 
+// ---------- Kampkort ----------
+// Synlige brikker: tokens/{id}. Skjulte brikker: dm/mapskjult. DM's opsætning: dm/map og dm/mapimg. Det spillerne ser: live/map og live/mapimg.
+// <kort-logic>
+const kortRows=c=>Math.max(1,Math.round((c.cols||24)*(c.ratio||.75)));
+const kortClamp=(x,max,size)=>Math.max(0,Math.min(max-size,x));
+const kortFelter=(a,b)=>Math.max(Math.abs(a.x-b.x),Math.abs(a.y-b.y));   // 5.5E: skråt tæller som ét felt
+function kortFri(brikker,cols,rows,nede){
+  const optaget=(x,y)=>Object.values(brikker).some(t=>x>=t.x&&x<t.x+(t.size||1)&&y>=t.y&&y<t.y+(t.size||1));
+  for(let r=0;r<rows;r++) for(let i=0;i<cols;i++){
+    const y=nede?rows-1-r:r, x=Math.floor(cols/2)+(i%2?(i+1)/2:-i/2);
+    if(x>=0&&x<cols&&!optaget(x,y)) return {x,y};
+  }
+  return {x:0,y:0};
+}
+// Hvilke brikker skal der være, ud fra heltene og trackeren? Eksisterende brikker beholder plads og størrelse.
+function kortSamle(helte,cs,gamle,cols,rows){
+  const oensket=[...Object.entries(helte).map(([k,n])=>({id:k,name:n,kind:"pc",char:k,dead:false,hid:false})),
+    ...cs.filter(c=>c.kind==="monster").map(c=>({id:c.id,name:c.name,kind:"monster",char:"",dead:c.hpmax>0&&c.hp<=0,hid:!!c.hidden}))];
+  const alle={};
+  for(const {id} of oensket) if(gamle[id]) alle[id]=gamle[id];
+  const ud={};
+  for(const {id,hid,...t} of oensket){
+    const g=gamle[id], size=g?.size||1, plads=g?{x:g.x,y:g.y}:kortFri(alle,cols,rows,t.kind==="pc");
+    ud[id]={...t,size,x:kortClamp(plads.x,cols,size),y:kortClamp(plads.y,rows,size),hid}; alle[id]=ud[id];
+  }
+  return ud;
+}
+// </kort-logic>
+let K=null, kortKoe=Promise.resolve();
+const uden=({hid,id,...t})=>t;
+async function kortLaes(){
+  const [c,v,h]=await Promise.all([getDoc(doc(db,"dm","map")),getDocs(collection(db,"tokens")),getDoc(doc(db,"dm","mapskjult"))]);
+  const tok={}; v.docs.forEach(d=>tok[d.id]=d.data());
+  return {cfg:c.exists()?c.data():null,tok,skj:(h.exists()&&h.data().t)||{}};
+}
+// Holder brikkerne i takt med trackeren. Kun DM. Positioner på eksisterende brikker røres ikke, så spillernes træk bevares.
+function kortSync(){
+  kortKoe=kortKoe.then(async()=>{
+    const {cfg,tok,skj}=await kortLaes(); if(!cfg||!cfg.iid) return;
+    const gamle={...tok,...skj}, ny=kortSamle(CHARS,(T&&T.cs)||[],gamle,cfg.cols,kortRows(cfg)), nyskj={};
+    for(const [id,t] of Object.entries(ny)){
+      if(t.hid){ nyskj[id]=uden(t); if(tok[id]) await deleteDoc(doc(db,"tokens",id)); continue; }
+      if(!tok[id]) await setDoc(doc(db,"tokens",id),uden(t));
+      else { const g=tok[id], aendret={}; for(const f of ["name","kind","char","dead","size"]) if(g[f]!==t[f]) aendret[f]=t[f]; if(t.x!==g.x&&t.x<g.x) aendret.x=t.x; if(t.y!==g.y&&t.y<g.y) aendret.y=t.y; if(Object.keys(aendret).length) await updateDoc(doc(db,"tokens",id),aendret); }
+    }
+    for(const id of Object.keys(tok)) if(!ny[id]) await deleteDoc(doc(db,"tokens",id));
+    if(JSON.stringify(nyskj)!==JSON.stringify(skj)) await setDoc(doc(db,"dm","mapskjult"),{t:nyskj});
+  }).catch(e=>console.warn("Kampkortet blev ikke opdateret:",e.message));
+  return kortKoe;
+}
+async function kortVis(paa){
+  const cfg=(await getDoc(doc(db,"dm","map"))).data();
+  if(paa){
+    await setDoc(doc(db,"live","mapimg"),{img:(await getDoc(doc(db,"dm","mapimg"))).data().img,iid:cfg.iid});
+    await setDoc(doc(db,"live","map"),{on:true,cols:cfg.cols,ratio:cfg.ratio,iid:cfg.iid});
+  } else { await setDoc(doc(db,"live","map"),{on:false}); await deleteDoc(doc(db,"live","mapimg")); }
+  await setDoc(doc(db,"dm","map"),{...cfg,on:paa});
+}
+const brikInd=t=>t.kind==="pc"?(PORTRAETTER[t.char]?`<img src="${PORTRAETTER[t.char]}" alt="">`:`<b>${esc(t.name[0])}</b>`):`<b>${esc(t.name.split(" ").filter(w=>!/^\d+$/.test(w)).map(w=>w[0]).join("").slice(0,2))}${esc((t.name.match(/\d+$/)||[""])[0])}</b>`;
+const maaFlytte=t=>isDm()||(!!myChar()&&t.char===myChar());
+function kortTegn(){
+  const el=$("#kbane"); if(!el||!K) return;
+  const c=K.cfg;
+  if(!c||!c.iid||!K.img){ el.innerHTML=""; return; }
+  const rows=kortRows(c), alle={...K.tok,...K.skj}, nu=K.live?.order?.find(o=>o.id===K.live.turnId), ti=nu?(nu.kind==="pc"?nu.char:nu.id):"";
+  const sel=alle[K.sel];
+  el.innerHTML=`<h3>Kampkort</h3><div class="row kzoom">${[1,2,3].map(z=>`<button class="b small ${K.zoom===z?"":"red"}" data-zoom="${z}">${z}×</button>`).join("")}<span class="subtle" role="status">${sel?`Valgt: ${esc(sel.name)}. Tryk på et felt for at flytte.`:esc(K.msg||(isDm()?"Tryk på en brik for at flytte den.":"Tryk på din brik for at flytte den."))}</span>${sel&&isDm()?`<button class="b small" data-str="1">Større</button><button class="b small" data-str="-1">Mindre</button>`:""}</div>
+  <div class="kscroll"><div class="kbane" style="width:${K.zoom*100}%;aspect-ratio:${c.cols}/${rows}"><img src="${K.img}" alt="Kampkort"><div class="gitter" style="background-size:${100/c.cols}% ${100/rows}%"></div>${Object.entries(alle).map(([id,t])=>`<button type="button" class="brik ${t.kind} ${t.dead?"dead":""} ${K.skj[id]?"hid":""} ${K.sel===id?"sel":""} ${id===ti?"tur":""} ${maaFlytte(t)?"egen":""}" data-tok="${id}" title="${esc(t.name)}" aria-label="${esc(t.name)}" style="left:${t.x/c.cols*100}%;top:${t.y/rows*100}%;width:${(t.size||1)/c.cols*100}%;height:${(t.size||1)/rows*100}%">${brikInd(t)}</button>`).join("")}</div></div>`;
+}
+async function kortGem(id,aendret){
+  if(K.skj[id]){ K.skj[id]={...K.skj[id],...aendret}; await setDoc(doc(db,"dm","mapskjult"),{t:K.skj}); }
+  else { K.tok[id]={...K.tok[id],...aendret}; await updateDoc(doc(db,"tokens",id),aendret); }
+  kortTegn();
+}
+async function kortStyrTegn(){
+  const el=$("#kstyr"); if(!el) return;
+  const c=K.cfg, hs=(await docs(collection(db,"handouts"))).filter(h=>h.hasImg);
+  const skaerm=(await getDoc(doc(db,"dm","screen"))).data()||{}, adv=skaerm.adv?(await getDoc(doc(db,"adventures",skaerm.adv))).data():null;
+  const kilder=hs.map(h=>[`handoutImgs/${h.id}`,h.title]).concat((adv?.maps||[]).filter(m=>!m.dm).map(m=>[`adventureImgs/${skaerm.adv}__${m.key}`,`${adv.title}: ${m.title||m.key}`]));
+  el.innerHTML=`<details class="add" id="kstyrd" ${K.styrOpen?"open":""}><summary>${c&&c.iid?"Kampkort: opsætning":"+ Kampkort"}</summary><form class="f" id="kf">
+    <label for="kkilde">Billede fra biblioteket</label><select id="kkilde"><option value="">${c&&c.iid?"Behold det nuværende":"Vælg …"}</option>${kilder.map(([v,l])=>`<option value="${esc(v)}">${esc(l)}</option>`).join("")}</select>
+    <label for="kfil">eller upload et billede</label><input type="file" id="kfil" accept="image/*">
+    <label for="kcols">Felter i bredden (1 felt = 1,5 m)</label><input type="number" id="kcols" min="5" max="100" value="${c?.cols||24}" style="width:90px">
+    <div class="row"><button class="b" type="submit">Gem kortet</button>${c&&c.iid?`<button class="b red" type="button" data-kvis="${c.on?"":"1"}">${c.on?"Skjul for spillerne":"Vis for spillerne"}</button><button class="b small red" type="button" data-kfjern>Fjern kortet</button>`:""}</div><div class="err" id="kerr" role="status"></div></form></details>${c&&c.iid?`<p class="subtle">${c.on?"Spillerne kan se kortet.":"Kun du kan se kortet."}</p>`:""}`;
+}
+// Starter lytterne og returnerer en funktion, der stopper dem igen
+function bindKort(dm){
+  K={cfg:null,tok:{},skj:{},img:"",iid:"",sel:null,zoom:K?.zoom||1,msg:"",live:null,styrOpen:false};
+  const stop=[]; let brikStop=null;
+  const fejl=e=>console.warn("Kampkort:",e.message);
+  const hentImg=async(sti,iid)=>{ if(K.iid===iid) return; K.iid=iid; const d=await getDoc(doc(db,...sti)); K.img=d.exists()?d.data().img:""; kortTegn(); };
+  const lytBrikker=()=>onSnapshot(collection(db,"tokens"),s=>{ K.tok={}; s.docs.forEach(d=>K.tok[d.id]=d.data()); kortTegn(); },fejl);
+  stop.push(onSnapshot(doc(db,"live","current"),s=>{ K.live=s.exists()?s.data():null; kortTegn(); },fejl));
+  if(dm){
+    stop.push(onSnapshot(doc(db,"dm","map"),s=>{ K.cfg=s.exists()?s.data():null; if(K.cfg?.iid) hentImg(["dm","mapimg"],K.cfg.iid).catch(fejl); else { K.img=""; K.iid=""; } kortTegn(); kortStyrTegn().catch(fejl); },fejl));
+    stop.push(onSnapshot(doc(db,"dm","mapskjult"),s=>{ K.skj=(s.exists()&&s.data().t)||{}; kortTegn(); },fejl), lytBrikker());
+  } else {
+    stop.push(onSnapshot(doc(db,"live","map"),s=>{
+      K.cfg=s.exists()&&s.data().on?s.data():null;
+      if(K.cfg){ brikStop=brikStop||lytBrikker(); hentImg(["live","mapimg"],K.cfg.iid).catch(fejl); }
+      else { brikStop?.(); brikStop=null; K.tok={}; K.img=""; K.iid=""; K.sel=null; }
+      kortTegn();
+    },fejl));
+  }
+  const root=$("#kort");
+  root.addEventListener("toggle",e=>{ if(e.target.id==="kstyrd") K.styrOpen=e.target.open; },true);
+  root.addEventListener("click",async e=>{
+    const b=e.target.closest("button"), bane=e.target.closest(".kbane"), d=b?b.dataset:{}, alle={...K.tok,...K.skj};
+    try{
+      if(d.zoom){ K.zoom=Number(d.zoom); return kortTegn(); }
+      if(d.kvis!==undefined){ await kortSync(); return await kortVis(!!d.kvis); }
+      if(d.kfjern!==undefined){ if(!confirm("Fjerne kampkortet og alle brikker?")) return; await kortVis(false);
+        for(const id of Object.keys(K.tok)) await deleteDoc(doc(db,"tokens",id));
+        await setDoc(doc(db,"dm","mapskjult"),{t:{}}); await deleteDoc(doc(db,"dm","mapimg")); await deleteDoc(doc(db,"dm","map")); return; }
+      if(d.str&&alle[K.sel]){ const t=alle[K.sel], size=Math.max(1,Math.min(4,(t.size||1)+Number(d.str))); return await kortGem(K.sel,{size,x:kortClamp(t.x,K.cfg.cols,size),y:kortClamp(t.y,kortRows(K.cfg),size)}); }
+      if(d.tok&&maaFlytte(alle[d.tok])){ K.sel=K.sel===d.tok?null:d.tok; K.msg=""; return kortTegn(); }
+      const t=alle[K.sel];
+      if(bane&&t){
+        const r=bane.getBoundingClientRect(), rows=kortRows(K.cfg), size=t.size||1;
+        const x=kortClamp(Math.floor((e.clientX-r.left)/r.width*K.cfg.cols),K.cfg.cols,size), y=kortClamp(Math.floor((e.clientY-r.top)/r.height*rows),rows,size), n=kortFelter(t,{x,y}), id=K.sel;
+        K.sel=null; K.msg=n?`${t.name} flyttet ${n} ${n===1?"felt":"felter"} (${String(n*1.5).replace(".",",")} m).`:"";
+        return await kortGem(id,{x,y});
+      }
+    }catch(err){ K.msg="Kunne ikke gemme: "+err.message; K.sel=null; kortTegn(); }
+  });
+  root.addEventListener("submit",async e=>{
+    e.preventDefault(); if(e.target.id!=="kf") return;
+    const sti=$("#kkilde").value, f=$("#kfil").files[0], cols=Math.max(5,Math.min(100,Number($("#kcols").value)||24)), knap=e.target.querySelector("button[type=submit]");
+    try{
+      knap.disabled=true;
+      let img=f?(await packImage(f)).full:sti?(await getDoc(doc(db,...sti.split("/")))).data().img:"";
+      if(!img&&!K.cfg?.iid){ $("#kerr").textContent="Vælg et billede først."; knap.disabled=false; return; }
+      let ratio=K.cfg?.ratio, iid=K.cfg?.iid;
+      if(img){ const i=new Image(); i.src=img; await i.decode(); ratio=i.naturalHeight/i.naturalWidth; iid=trId(); await setDoc(doc(db,"dm","mapimg"),{img}); }
+      await setDoc(doc(db,"dm","map"),{on:!!K.cfg?.on,cols,ratio,iid});
+      await kortSync(); if(K.cfg?.on) await kortVis(true);
+      knap.disabled=false;
+    }catch(err){ $("#kerr").textContent="Kunne ikke gemme: "+err.message; knap.disabled=false; }
+  });
+  return ()=>{ stop.forEach(f=>f()); brikStop?.(); };
+}
+
 // Spillernes live-visning (og DM's forhåndsvisning)
 function liveHtml(L,me=myChar()){
   if(!L||!L.active) return `<div class="box">Ingen kamp i gang.</div>`;
@@ -1271,11 +1419,12 @@ function liveHtml(L,me=myChar()){
     (yours?`<div class="turnbox">${portraet(me,"mid")}Det er din tur!</div>`:cur?`<p class="subtle">Tur nu: ${esc(cur.name)}</p>`:"")+
     `<div class="trw live"><table><tr><th></th><th>Init</th><th>Navn</th><th>Helbred</th><th>Tilstande</th></tr>${rows}</table></div>`;
 }
-VIEWS.kamp=async()=>`<h2>Kamp</h2>${dmPicker()}<p class="subtle">Rækkefølgen opdateres live, mens din DM styrer kampen.</p><div id="live"><div class="box">Indlæser ...</div></div><h3>Gruppens slag</h3>${slagHtml()}`;
+VIEWS.kamp=async()=>`<h2>Kamp</h2>${dmPicker()}<p class="subtle">Rækkefølgen opdateres live, mens din DM styrer kampen.</p><div id="kort"><div id="kbane"></div></div><div id="live"><div class="box">Indlæser ...</div></div><h3>Gruppens slag</h3>${slagHtml()}`;
 bind.kamp=()=>{
   bindPicker();
-  unsub=onSnapshot(doc(db,"live","current"),s=>{ const el=$("#live"); if(el) el.innerHTML=liveHtml(s.exists()?s.data():null); },
+  const kortStop=bindKort(false), liveStop=onSnapshot(doc(db,"live","current"),s=>{ const el=$("#live"); if(el) el.innerHTML=liveHtml(s.exists()?s.data():null); },
     e=>{ const el=$("#live"); if(el) el.innerHTML=`<div class="box">Kunne ikke hente kampen: ${esc(e.message)}</div>`; });
+  unsub=()=>{ liveStop(); kortStop(); };
 };
 
 // ---------- Terninger, hurtigreference og DM-noter (vises på Spilbordet) ----------
