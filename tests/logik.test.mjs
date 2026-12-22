@@ -39,3 +39,12 @@ test("Ret sheet gemmer kun ændrede felter",()=>{
   assert.deepEqual(aendredeFelter(foer,{...foer}),{});
   assert.deepEqual(aendredeFelter(foer,{...foer,name:"Dorrin",ab:{str:18}}),{name:"Dorrin",ab:{str:18}});
 });
+test("3D-terningerne får de samme tal som slaget",()=>{
+  const {terningNotation,rollExpr,rollAdv,d20Slag}=blok("dice","terningNotation,rollExpr,rollAdv,d20Slag");
+  assert.equal(terningNotation(d20Slag(5,"",0,()=>.8).text),"1d20@17");
+  assert.equal(terningNotation("d20 4 | 17 (fordel) + 5"),"2d20@4,17");
+  assert.equal(terningNotation(rollAdv("d20","adv",()=>.8).text),"1d20@17");
+  assert.equal(terningNotation(rollExpr("2d6+1d8+3",()=>0).text),"2d6+1d8@1,1,1");
+  assert.equal(terningNotation("1d100 [55]"),"");
+  assert.equal(terningNotation("fejler automatisk (Lammet)"),"");
+});

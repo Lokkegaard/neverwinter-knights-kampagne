@@ -367,6 +367,8 @@
   @keyframes braek-v{0%{transform:scale(.6);opacity:0}25%,55%{transform:scale(1);opacity:1}100%{transform:translate(-90px,40px) rotate(-24deg);opacity:0}}
   @keyframes braek-h{0%{transform:scale(.6);opacity:0}25%,55%{transform:scale(1);opacity:1}100%{transform:translate(90px,40px) rotate(24deg);opacity:0}}
   #hov.forsegl .in{animation:frem .5s .7s ease both}
+  #bord3d{position:fixed;inset:0;pointer-events:none;z-index:55;opacity:0;visibility:hidden;transition:opacity .4s,visibility .4s}
+  #bord3d.vis{opacity:1;visibility:visible}
   @media (prefers-reduced-motion:reduce){ .gloed i,.segl,.gnist,#blink{display:none} .gloed::before,#main.skift>*,.flaske.skvulp,.flaske.lav,#slag li,#slag li.fumble,#hov.forsegl .in{animation:none} }
 </style>
 </head>
@@ -1698,6 +1700,14 @@ function rollAdv(s,mode,rnd=Math.random){
   const pick=(mode==="adv")===(a.total>=b.total)?a:b;
   return {total:pick.total,nat:pick.nat,text:`${mode==="adv"?"Fordel":"Ulempe"}: ${a.total} | ${b.total} (${pick.text})`};
 }
+// Terningerne i et slags tekst, som 3D-bordet forstår dem: "2d6+1d8@3,4,5". Tom, hvis der intet er at vise.
+function terningNotation(text){
+  const t=String(text||""), d20=t.match(/d20 (\d+)(?: \| (\d+))?(?![\d\]])/);
+  if(d20&&!t.includes("[")) return d20[2]?`2d20@${d20[1]},${d20[2]}`:`1d20@${d20[1]}`;
+  const led=[...t.matchAll(/(\d+)d(\d+) \[([\d, ]+)\]/g)], tal=led.flatMap(m=>m[3].split(",").map(Number));
+  if(!led.length||tal.length>20||led.some(m=>![4,6,8,10,12,20].includes(Number(m[2])))) return "";
+  return led.map(m=>`${m[1]}d${m[2]}`).join("+")+"@"+tal.join(",");
+}
 // d20 med bonus, fordel/ulempe og Udmattelse (-2 pr. trin). nat er terningen, der talte.
 function d20Slag(bonus,mode,udm,rnd=Math.random){
   const a=1+Math.floor(rnd()*20), b=mode?1+Math.floor(rnd()*20):a, nat=mode==="adv"?Math.max(a,b):mode==="dis"?Math.min(a,b):a, straf=2*(udm||0);
@@ -1736,7 +1746,29 @@ const slagLinje=r=>`<li class="${r.nat===20?"crit":r.nat===1?"fumble":""}"><b>${
 const slagHtml=()=>`<ul class="slaglist">${slagliste.length?slagliste.map(slagLinje).join(""):`<li class="subtle">Ingen slag endnu.</li>`}</ul>`;
 const tegnSlag=()=>document.querySelectorAll(".slaglist").forEach(e=>e.outerHTML=slagHtml());
 let slagTimer=null;
-function visSlag(r){
+// 3D-terninger: hentes ved første slag. Siden har allerede slået; terningerne lander blot på de tal.
+let bord3d=null, kastNr=0, kastTimer=null;
+async function lavBord3d(){
+  const {default:DiceBox}=await import("./lib/dice-box-threejs.js");
+  const el=document.createElement("div"); el.id="bord3d"; el.setAttribute("aria-hidden","true"); document.body.appendChild(el);
+  const box=new DiceBox("#bord3d",{theme_customColorset:{name:"kro",foreground:"#ffe9b0",background:"#7a2626",outline:"#2b1608",texture:"none",material:"glass"},light_intensity:.9,gravity_multiplier:600,strength:1.6,baseScale:innerWidth<600?70:90});
+  await box.initialize(); return box;
+}
+async function kast3d(text){
+  const notation=terningNotation(text); if(!notation||rolig()||document.hidden) return;
+  const nr=++kastNr;
+  try{
+    const box=await (bord3d||=lavBord3d()); if(nr!==kastNr) return;
+    clearTimeout(kastTimer); $("#bord3d").classList.add("vis");
+    await Promise.race([box.roll(notation),new Promise(r=>setTimeout(r,4000))]);
+    kastTimer=setTimeout(()=>{ $("#bord3d").classList.remove("vis"); box.clearDice(); },2500);
+  }catch(e){ console.warn("Ingen 3D-terninger:",e.message); $("#bord3d")?.remove(); bord3d=null; }
+}
+let visNr=0;
+async function visSlag(r){
+  const nr=++visNr; $("#slag")?.remove();
+  await Promise.race([kast3d(r.text),new Promise(o=>setTimeout(o,4500))]);   // resultatet vises, når terningerne ligger
+  if(nr!==visNr) return;
   let el=$("#slag"); if(!el){ el=document.createElement("ul"); el.id="slag"; el.setAttribute("role","status"); document.body.appendChild(el); }
   el.innerHTML=slagLinje(r); clearTimeout(slagTimer); slagTimer=setTimeout(()=>el.remove(),7000);
   if(r.nat===20){ const b=el.getBoundingClientRect(); gnister(b.left+b.width/2,b.top+b.height/2); }
@@ -2090,8 +2122,8 @@ bind.bord=()=>{
         await deleteDoc(doc(db,"handoutImgs",id)); await deleteDoc(doc(db,"handouts",id)); render(); }); }
     if(d.ldrop!==undefined) return advRun(async()=>{ await logChange(l=>l.filter(x=>String(x.created)!==d.ldrop)); await drawSession(); });
     if(d.bryd!==undefined) return advRun(async()=>{ const alle=await docs(collection(db,"rolls")); await Promise.all(alle.map(r=>deleteDoc(doc(db,"rolls",r.id)))); });
-    if(d.bd!==undefined){ DLOG.unshift({...rollAdv("d20",d.bd),label:"d20"}); DLOG.length=Math.min(DLOG.length,15); return dice(); }
-    if(d.bq!==undefined){ const x="d"+d.bq; DLOG.unshift({...rollExpr(x),label:x}); DLOG.length=Math.min(DLOG.length,15); return dice(); }
+    if(d.bd!==undefined){ DLOG.unshift({...rollAdv("d20",d.bd),label:"d20"}); DLOG.length=Math.min(DLOG.length,15); kast3d(DLOG[0].text); return dice(); }
+    if(d.bq!==undefined){ const x="d"+d.bq; DLOG.unshift({...rollExpr(x),label:x}); DLOG.length=Math.min(DLOG.length,15); kast3d(DLOG[0].text); return dice(); }
     if(d.phit!==undefined||d.pheal!==undefined) return advRun(async()=>{
       const k=d.phit!==undefined?d.phit:d.pheal, inp=$(`[data-pamt="${k}"]`), n=Math.abs(Number(inp.value)||0); if(!n) return;
       const p=party[k], mx=Number(p.hpmax)||Infinity, hp=Math.max(0,Math.min(mx,(Number(p.hpcur)||0)+(d.phit!==undefined?-n:n)));
