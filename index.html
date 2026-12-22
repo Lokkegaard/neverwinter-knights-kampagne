@@ -176,6 +176,7 @@
   #spelld{width:min(560px,94vw);max-height:88vh;box-sizing:border-box;background:url(img/pergament.jpg);border:3px double var(--gold);border-radius:8px;color:var(--ink,#2b1d10);padding:16px}
   #spelld::backdrop{background:rgba(20,10,5,.6)} #spelld form{float:right;margin:0} #spelld .pre{white-space:pre-wrap} #spelld input{width:100%;box-sizing:border-box}
   .spm{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin:8px 0} .spm dt{font-weight:bold} .spm dd{margin:0}
+  .tilst{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center;margin:8px 0} .tilst p{flex-basis:100%;text-align:center;margin:0}
   .box.session{margin-bottom:10px} .session .row{align-items:center} .strin{margin-bottom:8px} .session table{width:100%}
   .box.svaer{text-align:center} .xpbar{height:10px;border:1px solid var(--gold);border-radius:6px;overflow:hidden;margin:6px auto;max-width:420px} .xpbar i{display:block;height:100%;background:var(--gold)} .xpbar.over i{background:var(--mar-d)}
   details.stat .pre{white-space:pre-wrap}
@@ -650,6 +651,38 @@ function doedsHtml(d){
   const stand=ds.f>=3?"Død.":ds.s>=3?"Stabil.":"";
   return `<div class="box doed"><h4>Dødssaves</h4><div class="row">${prik("s","Succes")}${prik("f","Fejl")}${stand?"":`<button class="b small" type="button" id="dsroll">Slå dødssave</button>`}</div><div role="status"><b>${stand}</b> ${esc(dsMsg)}</div></div>`;
 }
+// ---------- Tilstande på sheetet: trackerens (live/current) plus spillerens egne (sd.cond) ----------
+let KAMP=null;
+const kampCond=char=>(KAMP?.active&&KAMP.order?.find(o=>o.kind==="pc"&&o.char===char)?.cond)||[];
+const alleCond=(char,d)=>[...new Set([...kampCond(char),...((d&&d.cond)||[])])];
+function tilstChips(char,d){
+  const k=kampCond(char), egne=(d.cond||[]).filter(x=>!k.includes(x)), tekst=tilstandTekst(alleCond(char,d));
+  return `${k.map(x=>`<span class="chip" title="Sat i kampen">${esc(x)}</span>`).join("")}${egne.map(x=>`<span class="chip">${esc(x)}<button type="button" data-fjern="${esc(x)}" aria-label="Fjern ${esc(x)}">×</button></span>`).join("")}
+  <select id="nytcond" aria-label="Tilføj tilstand" style="width:auto"><option value="">+ tilstand</option>${CONDS.filter(x=>x!=="Udmattet"&&!k.includes(x)&&!egne.includes(x)).map(x=>`<option>${x}</option>`).join("")}</select>${tekst?`<p class="subtle" role="status">${esc(tekst)}</p>`:""}`;
+}
+let tilstGem=null;
+function tegnTilst(d){
+  const el=$("#tilst"); if(!el) return; if(d) el._sd=d; const sd=el._sd; if(!sd) return;
+  el.innerHTML=tilstChips(el.dataset.char,sd);
+}
+function bindTilst(load,save){
+  const el=$("#tilst"); if(!el) return;
+  load().then(tegnTilst).catch(e=>console.warn("Tilstande:",e.message));
+  const gem=async f=>{ const d=await load(), ny={...d,cond:f(d.cond||[])}; await save(ny); tegnTilst(ny); };
+  el.onchange=e=>{ if(e.target.id==="nytcond"&&e.target.value){ const v=e.target.value; gem(c=>[...c,v]); } };
+  el.onclick=e=>{ const v=e.target.dataset.fjern; if(v) gem(c=>c.filter(x=>x!==v)); };
+}
+function watchKamp(){
+  badgeUnsubs.push(onSnapshot(doc(db,"live","current"),s=>{ KAMP=s.exists()?s.data():null; tegnTilst(); },()=>{}));
+}
+// Ét d20-slag for en helt, hvor tilstande og udmattelse er regnet med. Deles med gruppen.
+async function heltSlag(char,label,bonus,type,d){
+  const e=tilstandEffekt(alleCond(char,d),type,slagMode); slagMode=""; const m=$("#smode"); if(m) m.value="";
+  const r=e.fejl.length?{total:0,nat:0,text:`fejler automatisk (${e.fejl.join(", ")})`}:d20Slag(bonus,e.mode,Number(d.udm)||0);
+  if(!e.fejl.length&&e.grund.length) r.text+=` · ${e.grund.join(", ")}`;
+  if(char) await sendSlag(char,label,r);
+  return r;
+}
 // ---------- Spells fra SRD 5.2.1 ----------
 let SPELLS=null;
 const findSpell=n=>(SPELLS||[]).find(x=>x.n.toLowerCase()===String(n).replace(/\(.*?\)/g,"").trim().toLowerCase());
@@ -672,18 +705,19 @@ async function visSpell(navn,load){
   el.onclick=async e=>{
     const b=e.target.closest("[data-mr],[data-mb],[data-spatk]"); if(!b) return;
     const navnet=$("#spx h3")?.textContent||"Spell";
-    const [label,r]=b.dataset.mr!==undefined?[`${navnet}: ${b.dataset.mr}`,rollExpr(b.dataset.mr)]:[`${navnet}: spell attack`,d20Slag(Number(b.dataset.spatk??b.dataset.mb),slagMode,Number(d.udm)||0)];
+    const angreb=b.dataset.mr===undefined, label=`${navnet}: ${angreb?"spell attack":b.dataset.mr}`, r=angreb?await heltSlag(who,label,Number(b.dataset.spatk??b.dataset.mb),"angreb",d):rollExpr(b.dataset.mr);
     if(!r) return; $("#spres").innerHTML=`<p class="box">${esc(label)}: <b>${r.total}</b> <span class="subtle">${esc(r.text)}</span></p>`;
-    if(who) await sendSlag(who,label,{total:r.total,text:r.text,nat:r.nat||0});
+    if(who&&!angreb) await sendSlag(who,label,{total:r.total,text:r.text,nat:0});
   };
   if(!el.open) el.showModal();
 }
 function bindArk(load,save){
+  bindTilst(load,save);
   document.querySelectorAll("[data-spell]").forEach(b=>b.onclick=()=>visSpell(b.dataset.spell,load));
   const m=$("#smode"); if(m) m.onchange=()=>slagMode=m.value;
-  document.querySelectorAll("[data-slag]").forEach(b=>b.onclick=async()=>{ const d=await load(), r=d20Slag(Number(b.dataset.bonus),slagMode,Number(d.udm)||0);
-    slagMode=""; if(m) m.value=""; if(b.dataset.angreb!==undefined) kritKlar=r.nat===20?myChar()+b.dataset.angreb:"";
-    await sendSlag(myChar(),b.dataset.slag,r); });
+  document.querySelectorAll("[data-slag]").forEach(b=>b.onclick=async()=>{ const d=await load(), navn=b.dataset.slag;
+    const evne=ABS.find(([k,n])=>navn===n+" save"), type=b.dataset.angreb!==undefined?"angreb":evne?"save:"+evne[0]:navn==="Initiativ"?"init":"check";
+    const r=await heltSlag(myChar(),navn,Number(b.dataset.bonus),type,d); if(b.dataset.angreb!==undefined) kritKlar=r.nat===20?myChar()+b.dataset.angreb:""; });
   document.querySelectorAll("[data-skade]").forEach(b=>b.onclick=async()=>{ const krit=kritKlar===myChar()+b.dataset.vaaben, r=rollExpr(skadeUdtryk(b.dataset.skade,krit)); if(!r) return;
     kritKlar=""; await sendSlag(myChar(),`${b.dataset.vaaben}: skade${krit?" (kritisk)":""}`,{total:Math.max(0,r.total),text:r.text,nat:0}); });
   document.querySelectorAll("[data-prep]").forEach(c=>c.onchange=async()=>{ const d=await load(), set=new Set(forberedte(d)); c.checked?set.add(c.dataset.prep):set.delete(c.dataset.prep); await save({...d,prep:[...set]}); render(); });
@@ -721,6 +755,7 @@ function sheetView(d){
   ${doedsHtml(d)}
   ${hvilHtml(d)}
   ${tilstandHtml(d)}
+  <div class="tilst" id="tilst" data-char="${esc(myChar())}"></div>
   <div class="box terning"><div class="row"><label for="smode">Næste d20-slag</label><select id="smode" style="width:auto">${[["","Normalt"],["adv","Fordel"],["dis","Ulempe"]].map(([v,l])=>`<option value="${v}" ${v===slagMode?"selected":""}>${l}</option>`).join("")}</select></div>
     <p class="subtle">Tryk på en evne, et save, en færdighed eller et angreb for at slå. Hele gruppen ser slaget.</p>${slagHtml()}</div>
   <div class="medaljer">${abil}</div>
@@ -1498,6 +1533,28 @@ function d20Slag(bonus,mode,udm,rnd=Math.random){
 // Terningudtrykket i en skadetekst, fx "1d8+3 hug". Ved kritisk træffer fordobles terningerne.
 const skadeUdtryk=(t,krit)=>{ const m=String(t||"").replace(/\s+/g,"").match(/\d*d\d+([+-](\d*d\d+|\d+))*/i); if(!m) return "";
   return krit?m[0].replace(/(\d*)d(\d+)/gi,(x,n,f)=>`${2*(Number(n)||1)}d${f}`):m[0]; };
+// Tilstande (5.5E) og hvad de gør ved ens egne d20-slag. type: check, init, angreb eller save:<evne>
+const ULEMPE={angreb:["Bange","Blind","Fastholdt","Forgiftet","Liggende"],check:["Bange","Forgiftet"],init:["Bange","Forgiftet","Uarbejdsdygtig","Lammet","Forstenet","Bedøvet","Bevidstløs"],"save:dex":["Fastholdt"]};
+const FORDEL={angreb:["Usynlig"],init:["Usynlig"]};
+const AUTOFEJL=["Lammet","Forstenet","Bedøvet","Bevidstløs"];
+function tilstandEffekt(cond,type,valgt){
+  const c=cond||[], fejl=(type==="save:str"||type==="save:dex")?c.filter(x=>AUTOFEJL.includes(x)):[];
+  const ned=c.filter(x=>(ULEMPE[type]||[]).includes(x)), op=c.filter(x=>(FORDEL[type]||[]).includes(x));
+  const adv=valgt==="adv"||op.length>0, dis=valgt==="dis"||ned.length>0;
+  return {fejl,mode:adv===dis?"":adv?"adv":"dis",grund:[...op,...ned]};
+}
+function tilstandTekst(cond){
+  const c=cond||[], har=l=>c.some(x=>l.includes(x)), ud=[];
+  if(har(AUTOFEJL)) ud.push("Styrke- og Smidigheds-saves fejler automatisk.","Du kan ikke handle.");
+  else if(c.includes("Uarbejdsdygtig")) ud.push("Du kan ikke handle.");
+  const ned=[[ULEMPE.angreb,"angreb"],[ULEMPE.check,"evnetjek"],[["Fastholdt"],"Dex-saves"]].filter(([l])=>har(l)).map(x=>x[1]);
+  if(ned.length) ud.push("Ulempe på "+ned.join(", ")+".");
+  if(c.includes("Usynlig")) ud.push("Fordel på angreb og initiativ.");
+  if(har(["Grebet","Fastholdt","Lammet","Forstenet","Bevidstløs"])) ud.push("Din fart er 0.");
+  if(c.includes("Liggende")) ud.push("Det koster halv fart at rejse sig.");
+  if(c.includes("Charmeret")) ud.push("Du kan ikke angribe den, der har charmeret dig.");
+  return ud.join(" ");
+}
 // </dice-logic>
 // ---------- Gruppens slag: rolls/{id} = {who,label,total,text,nat,created} ----------
 let slagliste=[], slagSet=null, slagMode="", kritKlar="";
@@ -1720,7 +1777,7 @@ function drawParty(){
     const hp=Number(d.hpcur)||0, mx=Number(d.hpmax)||0, pct=mx?Math.max(0,Math.min(1,hp/mx)):0;
     const slots=lines(d.slots).map(l=>l.split("|").map(x=>x.trim())).filter(a=>Number(a[1])>0).map(a=>`${esc(a[0])}: ${Math.max(0,Number(a[1])-(Number(a[2])||0))}/${esc(a[1])}`).join(" · ");
     return `<div class="bpc">${portraet(k,"mini")}<b>${esc(CHARS[k])}</b> <span style="float:right">${hp} / ${mx} HP</span><div class="hpbar"><i style="width:${pct*100}%;background:${hpColor(pct)}"></i></div>
-    <div class="subtle">AC ${esc(d.ac)} · Pass. Perc. ${passive(d,"perception","wis")} · Insight ${passive(d,"insight","wis")} · Invest. ${passive(d,"investigation","int")}${d.spdc?" · Spell DC "+esc(d.spdc):""}${slots?" · Slots "+slots:""}</div>
+    <div class="subtle">AC ${esc(d.ac)} · Pass. Perc. ${passive(d,"perception","wis")} · Insight ${passive(d,"insight","wis")} · Invest. ${passive(d,"investigation","int")}${d.spdc?" · Spell DC "+esc(d.spdc):""}${slots?" · Slots "+slots:""}${alleCond(k,d).length?" · <b>"+alleCond(k,d).map(esc).join(", ")+"</b>":""}</div>
     <div class="row"><input type="number" data-pamt="${k}" placeholder="±" value="${esc(typed[k]||"")}"><button class="b small red" data-phit="${k}">Skade</button><button class="b small" data-pheal="${k}">Helbred</button></div></div>`;
   }).join("");
 }
@@ -2165,7 +2222,7 @@ const mySide=()=>isDm()?"dm":"player";
 const unread=c=>(chat[c]||[]).filter(m=>!m.read && m.from!==mySide()).length;
 function stopBadges(){ badgeUnsubs.forEach(u=>u()); badgeUnsubs=[]; slagliste=[]; slagSet=null; kritKlar=""; $("#slag")?.remove(); aften=null; svar={}; aftenFejl=""; drawAften(); nuTekst={}; frisk.historie.clear(); frisk.skatte.clear(); chat={}; lvlPending=false; chatErr=""; }
 function watchBadges(){
-  stopBadges(); watchAften(); watchSlag();
+  stopBadges(); watchAften(); watchSlag(); watchKamp();
   const chars=isDm()?Object.keys(CHARS):(profile.character?[profile.character]:[]);
   chars.forEach(c=>badgeUnsubs.push(onSnapshot(collection(db,"chats",c,"messages"),
     s=>{ chat[c]=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.created-b.created); drawChat(); drawBadges(); },
