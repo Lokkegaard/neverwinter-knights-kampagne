@@ -1795,30 +1795,34 @@ bind.beskeder=()=>{
   drawChat();
 };
 
-// ---------- Level up (D&D 5e, 2014-reglerne) ----------
+// ---------- Level up (D&D 5.5E, 2024-reglerne) ----------
 // DM sætter characters/{char}.levelup, og spilleren går guiden igennem på sit sheet. Multiclass rettes manuelt.
 // <levelup-logic>
-const CLASSES={barbarian:{n:"Barbarian",die:12},bard:{n:"Bard",die:8,cast:"cha",slots:"full",cantrip:1},cleric:{n:"Cleric",die:8,cast:"wis",slots:"full",cantrip:1},druid:{n:"Druid",die:8,cast:"wis",slots:"full",cantrip:1},fighter:{n:"Fighter",die:10},monk:{n:"Monk",die:8},paladin:{n:"Paladin",die:10,cast:"cha",slots:"half"},ranger:{n:"Ranger",die:10,cast:"wis",slots:"half"},rogue:{n:"Rogue",die:8},sorcerer:{n:"Sorcerer",die:6,cast:"cha",slots:"full",cantrip:1},warlock:{n:"Warlock",die:8,cast:"cha",slots:"pact",cantrip:1},wizard:{n:"Wizard",die:6,cast:"int",slots:"full",cantrip:1}};
+const CLASSES={barbarian:{n:"Barbarian",die:12},bard:{n:"Bard",die:8,cast:"cha",slots:"full",cantrip:2},cleric:{n:"Cleric",die:8,cast:"wis",slots:"full",cantrip:3},druid:{n:"Druid",die:8,cast:"wis",slots:"full",cantrip:2},fighter:{n:"Fighter",die:10},monk:{n:"Monk",die:8},paladin:{n:"Paladin",die:10,cast:"cha",slots:"half"},ranger:{n:"Ranger",die:10,cast:"wis",slots:"half"},rogue:{n:"Rogue",die:8},sorcerer:{n:"Sorcerer",die:6,cast:"cha",slots:"full",cantrip:4},warlock:{n:"Warlock",die:8,cast:"cha",slots:"pact",cantrip:2},wizard:{n:"Wizard",die:6,cast:"int",slots:"full",cantrip:3}};
 const FEATS={
-  barbarian:{2:"Reckless Attack, Danger Sense",3:"Primal Path",5:"Extra Attack, Fast Movement",6:"Path-egenskab",7:"Feral Instinct",9:"Brutal Critical",10:"Path-egenskab",11:"Relentless Rage",13:"Brutal Critical (2 terninger)",14:"Path-egenskab",15:"Persistent Rage",17:"Brutal Critical (3 terninger)",18:"Indomitable Might",20:"Primal Champion"},
-  bard:{2:"Jack of All Trades, Song of Rest (d6)",3:"Bard College, Expertise",5:"Bardic Inspiration (d8), Font of Inspiration",6:"Countercharm, College-egenskab",9:"Song of Rest (d8)",10:"Bardic Inspiration (d10), Expertise, Magical Secrets",13:"Song of Rest (d10)",14:"Magical Secrets, College-egenskab",15:"Bardic Inspiration (d12)",17:"Song of Rest (d12)",18:"Magical Secrets",20:"Superior Inspiration"},
-  cleric:{2:"Channel Divinity, Domain-egenskab",5:"Destroy Undead (CR 1/2)",6:"Channel Divinity (2 pr. rest), Domain-egenskab",8:"Destroy Undead (CR 1), Domain-egenskab",10:"Divine Intervention",11:"Destroy Undead (CR 2)",14:"Destroy Undead (CR 3)",17:"Destroy Undead (CR 4), Domain-egenskab",18:"Channel Divinity (3 pr. rest)",20:"Divine Intervention lykkes altid"},
-  druid:{2:"Wild Shape, Druid Circle",4:"Wild Shape forbedret",6:"Circle-egenskab",8:"Wild Shape forbedret",10:"Circle-egenskab",14:"Circle-egenskab",18:"Timeless Body, Beast Spells",20:"Archdruid"},
-  fighter:{2:"Action Surge",3:"Martial Archetype",5:"Extra Attack",7:"Archetype-egenskab",9:"Indomitable",10:"Archetype-egenskab",11:"Extra Attack (2)",13:"Indomitable (2)",15:"Archetype-egenskab",17:"Action Surge (2), Indomitable (3)",18:"Archetype-egenskab",20:"Extra Attack (3)"},
-  monk:{2:"Ki, Unarmored Movement",3:"Monastic Tradition, Deflect Missiles",4:"Slow Fall",5:"Extra Attack, Stunning Strike",6:"Ki-Empowered Strikes, Tradition-egenskab",7:"Evasion, Stillness of Mind",10:"Purity of Body",11:"Tradition-egenskab",13:"Tongue of the Sun and Moon",14:"Diamond Soul",15:"Timeless Body",17:"Tradition-egenskab",18:"Empty Body",20:"Perfect Self"},
-  paladin:{2:"Fighting Style, Spellcasting, Divine Smite",3:"Divine Health, Sacred Oath",5:"Extra Attack",6:"Aura of Protection",7:"Oath-egenskab",10:"Aura of Courage",11:"Improved Divine Smite",14:"Cleansing Touch",15:"Oath-egenskab",18:"Auraerne rækker 30 ft.",20:"Oath-egenskab"},
-  ranger:{2:"Fighting Style, Spellcasting",3:"Ranger Archetype, Primeval Awareness",5:"Extra Attack",6:"Favored Enemy og Natural Explorer forbedret",7:"Archetype-egenskab",8:"Land's Stride",10:"Hide in Plain Sight",11:"Archetype-egenskab",14:"Vanish",15:"Archetype-egenskab",18:"Feral Senses",20:"Foe Slayer"},
-  rogue:{2:"Cunning Action",3:"Sneak Attack 2d6, Roguish Archetype",5:"Sneak Attack 3d6, Uncanny Dodge",6:"Expertise",7:"Sneak Attack 4d6, Evasion",9:"Sneak Attack 5d6, Archetype-egenskab",11:"Sneak Attack 6d6, Reliable Talent",13:"Sneak Attack 7d6, Archetype-egenskab",14:"Blindsense",15:"Sneak Attack 8d6, Slippery Mind",17:"Sneak Attack 9d6, Archetype-egenskab",18:"Elusive",19:"Sneak Attack 10d6",20:"Stroke of Luck"},
-  sorcerer:{2:"Font of Magic",3:"Metamagic",6:"Origin-egenskab",10:"Metamagic",14:"Origin-egenskab",17:"Metamagic",18:"Origin-egenskab",20:"Sorcerous Restoration"},
-  warlock:{2:"Eldritch Invocations",3:"Pact Boon",6:"Patron-egenskab",10:"Patron-egenskab",11:"Mystic Arcanum (niveau 6)",13:"Mystic Arcanum (niveau 7)",14:"Patron-egenskab",15:"Mystic Arcanum (niveau 8)",17:"Mystic Arcanum (niveau 9)",20:"Eldritch Master"},
-  wizard:{2:"Arcane Tradition",6:"Tradition-egenskab",10:"Tradition-egenskab",14:"Tradition-egenskab",18:"Spell Mastery",20:"Signature Spells"}};
+  barbarian:{2:"Danger Sense, Reckless Attack",3:"Subclass, Primal Knowledge",4:"Ability Score Improvement",5:"Extra Attack, Fast Movement",6:"Subclass-egenskab",7:"Feral Instinct, Instinctive Pounce",8:"Ability Score Improvement",9:"Brutal Strike",10:"Subclass-egenskab",11:"Relentless Rage",12:"Ability Score Improvement",13:"Improved Brutal Strike",14:"Subclass-egenskab",15:"Persistent Rage",16:"Ability Score Improvement",17:"Improved Brutal Strike",18:"Indomitable Might",19:"Epic Boon",20:"Primal Champion (+4 Styrke og Konstitution)"},
+  bard:{2:"Expertise, Jack of All Trades",3:"Subclass",4:"Ability Score Improvement",5:"Font of Inspiration, Bardic Inspiration (d8)",6:"Subclass-egenskab",7:"Countercharm",8:"Ability Score Improvement",9:"Expertise",10:"Magical Secrets, Bardic Inspiration (d10)",12:"Ability Score Improvement",14:"Subclass-egenskab",15:"Bardic Inspiration (d12)",16:"Ability Score Improvement",18:"Superior Inspiration",19:"Epic Boon",20:"Words of Creation"},
+  cleric:{2:"Channel Divinity",3:"Subclass",4:"Ability Score Improvement",5:"Sear Undead",6:"Subclass-egenskab",7:"Blessed Strikes",8:"Ability Score Improvement",10:"Divine Intervention",12:"Ability Score Improvement",14:"Improved Blessed Strikes",16:"Ability Score Improvement",17:"Subclass-egenskab",19:"Epic Boon",20:"Greater Divine Intervention"},
+  druid:{2:"Wild Shape, Wild Companion",3:"Subclass",4:"Ability Score Improvement",5:"Wild Resurgence",6:"Subclass-egenskab",7:"Elemental Fury",8:"Ability Score Improvement",10:"Subclass-egenskab",12:"Ability Score Improvement",14:"Subclass-egenskab",15:"Improved Elemental Fury",16:"Ability Score Improvement",18:"Beast Spells",19:"Epic Boon",20:"Archdruid"},
+  fighter:{2:"Action Surge, Tactical Mind",3:"Subclass",4:"Ability Score Improvement",5:"Extra Attack, Tactical Shift",6:"Ability Score Improvement",7:"Subclass-egenskab",8:"Ability Score Improvement",9:"Indomitable, Tactical Master",10:"Subclass-egenskab",11:"Two Extra Attacks",12:"Ability Score Improvement",13:"Indomitable (2), Studied Attacks",14:"Ability Score Improvement",15:"Subclass-egenskab",16:"Ability Score Improvement",17:"Action Surge (2), Indomitable (3)",18:"Subclass-egenskab",19:"Epic Boon",20:"Three Extra Attacks"},
+  monk:{2:"Monk's Focus, Unarmored Movement, Uncanny Metabolism",3:"Deflect Attacks, Subclass",4:"Ability Score Improvement, Slow Fall",5:"Extra Attack, Stunning Strike",6:"Empowered Strikes, Subclass-egenskab",7:"Evasion",8:"Ability Score Improvement",9:"Acrobatic Movement",10:"Heightened Focus, Self-Restoration",11:"Subclass-egenskab",12:"Ability Score Improvement",13:"Deflect Energy",14:"Disciplined Survivor",15:"Perfect Focus",16:"Ability Score Improvement",17:"Subclass-egenskab",18:"Superior Defense",19:"Epic Boon",20:"Body and Mind"},
+  paladin:{2:"Fighting Style, Paladin's Smite",3:"Channel Divinity, Subclass",4:"Ability Score Improvement",5:"Extra Attack, Faithful Steed",6:"Aura of Protection",7:"Subclass-egenskab",8:"Ability Score Improvement",9:"Abjure Foes",10:"Aura of Courage",11:"Radiant Strikes",12:"Ability Score Improvement",14:"Restoring Touch",15:"Subclass-egenskab",16:"Ability Score Improvement",18:"Aura Expansion",19:"Epic Boon",20:"Subclass-egenskab"},
+  ranger:{2:"Deft Explorer, Fighting Style",3:"Subclass",4:"Ability Score Improvement",5:"Extra Attack",6:"Roving",7:"Subclass-egenskab",8:"Ability Score Improvement",9:"Expertise",10:"Tireless",11:"Subclass-egenskab",12:"Ability Score Improvement",13:"Relentless Hunter",14:"Nature's Veil",15:"Subclass-egenskab",16:"Ability Score Improvement",17:"Precise Hunter",18:"Feral Senses",19:"Epic Boon",20:"Foe Slayer"},
+  rogue:{2:"Cunning Action",3:"Sneak Attack 2d6, Subclass, Steady Aim",4:"Ability Score Improvement",5:"Sneak Attack 3d6, Cunning Strike, Uncanny Dodge",6:"Expertise",7:"Sneak Attack 4d6, Evasion, Reliable Talent",8:"Ability Score Improvement",9:"Sneak Attack 5d6, Subclass-egenskab",10:"Ability Score Improvement",11:"Sneak Attack 6d6, Improved Cunning Strike",12:"Ability Score Improvement",13:"Sneak Attack 7d6, Subclass-egenskab",14:"Devious Strikes",15:"Sneak Attack 8d6, Slippery Mind",16:"Ability Score Improvement",17:"Sneak Attack 9d6, Subclass-egenskab",18:"Elusive",19:"Epic Boon, Sneak Attack 10d6",20:"Stroke of Luck"},
+  sorcerer:{2:"Font of Magic, Metamagic",3:"Subclass",4:"Ability Score Improvement",5:"Sorcerous Restoration",6:"Subclass-egenskab",7:"Sorcery Incarnate",8:"Ability Score Improvement",10:"Metamagic",12:"Ability Score Improvement",14:"Subclass-egenskab",16:"Ability Score Improvement",17:"Metamagic",18:"Subclass-egenskab",19:"Epic Boon",20:"Arcane Apotheosis"},
+  warlock:{2:"Magical Cunning",3:"Subclass",4:"Ability Score Improvement",6:"Subclass-egenskab",8:"Ability Score Improvement",9:"Contact Patron",10:"Subclass-egenskab",11:"Mystic Arcanum (niveau 6)",12:"Ability Score Improvement",13:"Mystic Arcanum (niveau 7)",14:"Subclass-egenskab",15:"Mystic Arcanum (niveau 8)",16:"Ability Score Improvement",17:"Mystic Arcanum (niveau 9)",19:"Epic Boon",20:"Eldritch Master"},
+  wizard:{2:"Scholar",3:"Subclass",4:"Ability Score Improvement",5:"Memorize Spell",6:"Subclass-egenskab",8:"Ability Score Improvement",10:"Subclass-egenskab",12:"Ability Score Improvement",14:"Subclass-egenskab",16:"Ability Score Improvement",18:"Spell Mastery",19:"Epic Boon",20:"Signature Spells"}};
 const FULL=[[],[2],[3],[4,2],[4,3],[4,3,2],[4,3,3],[4,3,3,1],[4,3,3,2],[4,3,3,3,1],[4,3,3,3,2],[4,3,3,3,2,1],[4,3,3,3,2,1],[4,3,3,3,2,1,1],[4,3,3,3,2,1,1],[4,3,3,3,2,1,1,1],[4,3,3,3,2,1,1,1],[4,3,3,3,2,1,1,1,1],[4,3,3,3,3,1,1,1,1],[4,3,3,3,3,2,1,1,1],[4,3,3,3,3,2,2,1,1]];
+// Antal forberedte spells pr. level (index = level)
+const PF=[0,4,5,6,7,9,10,11,12,14,15,16,16,17,17,18,18,19,20,21,22], HALV=[0,2,3,4,5,6,6,7,7,9,9,10,10,11,11,12,12,14,14,15,15];
+const PREP={bard:PF,cleric:PF,druid:PF,sorcerer:[0,2,4,...PF.slice(3)],wizard:[...PF.slice(0,14),18,19,21,22,23,24,25],paladin:HALV,ranger:HALV,warlock:[0,2,3,4,5,6,7,8,9,10,10,11,11,12,12,13,13,14,14,15,15]};
+const antalCantrips=(cls,l)=>CLASSES[cls].cantrip?CLASSES[cls].cantrip+(l>=4?1:0)+(l>=10?1:0):0;
 const pbFor=l=>2+Math.floor((l-1)/4);
 const asiAt=(c,l)=>[4,8,12,16,19].includes(l)||(c==="fighter"&&(l===6||l===14))||(c==="rogue"&&l===10);
 function slotTable(cls,l){ // {spellniveau: antal}
   const k=CLASSES[cls].slots, o={};
   if(k==="pact"){ o[Math.min(5,Math.ceil(l/2))]=l>=17?4:l>=11?3:l>=2?2:1; return o; }
-  const row=k==="full"?FULL[l]:k==="half"&&l>=2?FULL[Math.ceil(l/2)]:[];
+  const row=k==="full"?FULL[l]:k==="half"?FULL[Math.ceil(l/2)]:[];
   row.forEach((n,i)=>o[i+1]=n); return o;
 }
 function parseCls(t){
@@ -1828,7 +1832,8 @@ function parseCls(t){
 // o: {cls, from, die (terningens resultat), asi:{evne:+n}, feat, features, spells, atk}
 function levelUp(d,o){
   const C=CLASSES[o.cls], n=o.from+1, ab={...(d.ab||{})}, old=d.ab||{};
-  for(const k in (o.asi||{})) ab[k]=Math.max(Number(ab[k]||10),Math.min(20,Number(ab[k]||10)+o.asi[k]));
+  const loft=o.from+1>=19&&o.feat?30:20;   // Epic Boon må gå over 20
+  for(const k in (o.asi||{})) ab[k]=Math.max(Number(ab[k]||10),Math.min(loft,Number(ab[k]||10)+o.asi[k]));
   const diff=k=>amod(ab[k])-amod(old[k]);
   const pbOld=Number(d.prof)||pbFor(o.from), pb=pbOld+pbFor(n)-pbFor(o.from);
   const gain=Math.max(1,o.die+amod(ab.con))+diff("con")*o.from;
@@ -1840,7 +1845,7 @@ function levelUp(d,o){
     const before=slotTable(o.cls,o.from), after=slotTable(o.cls,n), have={}, other=[];
     lines(d.slots).forEach(l=>{ const a=l.split("|").map(s=>s.trim()); if(/^\d+$/.test(a[0])) have[a[0]]={total:Number(a[1])||0,used:Number(a[2])||0}; else other.push(l); });
     if(C.slots==="pact") for(const k in before) delete have[k];
-    for(const k in after){ const h=have[k]||{total:0,used:0}; const total=C.slots==="pact"?after[k]:Math.max(0,h.total+after[k]-(before[k]||0)); have[k]={total,used:Math.min(h.used,total)}; }
+    for(const k in after){ const h=have[k]||{total:0,used:0}; const total=C.slots==="pact"||!have[k]?after[k]:Math.max(0,h.total+after[k]-(before[k]||0)); have[k]={total,used:Math.min(h.used,total)}; }
     out.slots=Object.keys(have).sort((a,b)=>a-b).map(k=>`${k} | ${have[k].total} | ${have[k].used}`).concat(other).join("\n");
     const gotNow=Object.keys(after).length>0;
     const delta=pb-pbOld+diff(C.cast);
@@ -1853,6 +1858,7 @@ function levelUp(d,o){
   if(add) out.feat=(String(d.feat||"").trim()?String(d.feat).trim()+"\n\n":"")+"Level "+n+":\n"+add;
   if(o.spells!==undefined) out.spells=o.spells;
   if(o.atk!==undefined) out.atk=o.atk;
+  const res=manglerRes(out); if(res!==null) out.res=res;
   return out;
 }
 // </levelup-logic>
@@ -1863,13 +1869,11 @@ function lvlForm(d){
   if(from>=20) return `<div class="box">Du er allerede level 20. <button class="b small red" id="lv_cancel">Tilbage</button></div>`;
   const hints=[];
   if(pbFor(n)>pbFor(from)) hints.push("Din færdighedsbonus stiger. Læg +1 til de angreb, du er proficient med.");
-  if(C.cantrip && (n===4||n===10)) hints.push("Du lærer en ny cantrip.");
-  if(cls==="wizard") hints.push("Skriv 2 nye wizard-spells ind.");
-  else if(cls==="paladin") hints.push(`Du kan forberede Karisma-modifier + ${Math.floor(n/2)} spells. Lay on Hands: ${5*n} HP pr. long rest.`);
-  else if(cls==="cleric"||cls==="druid") hints.push(`Du kan forberede Visdom-modifier + ${n} spells.`);
-  else if(C.slots) hints.push("Se klassens tabel for nye spells. Du må også bytte én ud.");
-  if(cls==="monk") hints.push(`Du har nu ${n} ki points.`);
-  if(cls==="sorcerer") hints.push(`Du har nu ${n} sorcery points.`);
+  if(antalCantrips(cls,n)>antalCantrips(cls,from)) hints.push(`Du lærer en ny cantrip (${antalCantrips(cls,n)} i alt).`);
+  if(PREP[cls]) hints.push(`Du har nu ${PREP[cls][n]} forberedte spells (før ${PREP[cls][from]}).`);
+  if(cls==="wizard") hints.push("Skriv 2 nye spells ind i din spellbook.");
+  if(n===3) hints.push("Vælg din subclass, og skriv dens navn og egenskaber ind.");
+  if(n===19) hints.push("Vælg en Epic Boon (eller et andet feat). En boon kan hæve en evne over 20.");
   const opts=`<option value="">Vælg ...</option>`+ABS.map(([k,l])=>`<option value="${k}">${l} (${esc((d.ab||{})[k])})</option>`).join("");
   return `<form class="f lvl" id="lvlf"><h3>Level ${from} → ${n} ${esc(C.n)}</h3>
   ${p?"":`<div class="row"><div><label>Klasse</label><select id="lv_cls">${Object.keys(CLASSES).map(k=>`<option value="${k}" ${k===cls?"selected":""}>${CLASSES[k].n}</option>`).join("")}</select></div><div><label>Nuværende level</label><input type="number" id="lv_from" min="1" max="19" value="${from}"></div></div>`}
@@ -1879,8 +1883,9 @@ function lvlForm(d){
   <div class="row"><input type="number" id="lv_roll" min="1" max="${C.die}" placeholder="1-${C.die}" style="width:100px"><button class="b small" type="button" id="lv_dice">Kast d${C.die}</button></div>
   ${asiAt(cls,n)?`<h4>Ability score improvement</h4><label class="chk"><input type="radio" name="lv_mode" value="asi" checked> +1 til to evner (vælg samme to gange for +2, højst 20)</label>
   <div class="row"><select id="lv_a1" style="width:auto">${opts}</select><select id="lv_a2" style="width:auto">${opts}</select></div>
-  <label class="chk"><input type="radio" name="lv_mode" value="feat"> Tag et feat i stedet</label><input id="lv_featname" placeholder="Navn på feat og hvad det gør">`:""}
-  <h4>Nye egenskaber</h4><label>Føjes til dine egenskaber. Ret eller tilføj efter behov.</label><textarea id="lv_features">${esc((FEATS[cls][n]||""))}</textarea>
+  <label class="chk"><input type="radio" name="lv_mode" value="feat"> Tag et feat i stedet</label><input id="lv_featname" placeholder="Navn på feat og hvad det gør">
+  <label for="lv_fa">Giver dit feat +1 til en evne?</label><select id="lv_fa" style="width:auto">${opts.replace("Vælg ...","Nej")}</select>`:""}
+  <h4>Nye egenskaber</h4><label>Føjes til dine egenskaber. Ret eller tilføj efter behov.</label><textarea id="lv_features">${esc((FEATS[cls][n]||"").split(", ").filter(x=>x!=="Ability Score Improvement"&&x!=="Epic Boon").join(", "))}</textarea>
   ${hints.length?`<ul class="hints">${hints.map(h=>`<li>${esc(h)}</li>`).join("")}</ul>`:""}
   ${C.slots?`<h4>Besværgelser</h4><label>Én linje pr. niveau, fx "1: Shield, Sleep"</label><textarea id="lv_spells" style="min-height:130px">${esc(d.spells||"")}</textarea>`:""}
   <h4>Angreb</h4><label>Én pr. linje: Navn | bonus | skade</label><textarea id="lv_atk">${esc(d.atk||"")}</textarea>
@@ -1892,7 +1897,7 @@ function lvlRead(){
   const pick=name=>{const e=document.querySelector(`input[name="${name}"]:checked`); return e?e.value:"";};
   const asi={}; let feat="", err="";
   if(pick("lv_mode")==="asi"){ const a=[v("lv_a1"),v("lv_a2")]; if(a.some(x=>!x)) err="Vælg to evner (eller tag et feat)."; a.filter(Boolean).forEach(k=>asi[k]=(asi[k]||0)+1); }
-  else if(pick("lv_mode")==="feat"){ feat=v("lv_featname").trim(); if(!feat) err="Skriv hvilket feat du tager."; }
+  else if(pick("lv_mode")==="feat"){ feat=v("lv_featname").trim(); if(!feat) err="Skriv hvilket feat du tager."; const k=v("lv_fa"); if(k) asi[k]=1; }
   let roll=die/2+1;
   if(pick("lv_hp")==="roll"){ roll=Number(v("lv_roll")); if(!Number.isInteger(roll)||roll<1||roll>die){ err=err||`Skriv dit terningslag (1-${die}).`; roll=0; } }
   return {err,o:{cls,from,die:roll,asi,feat,features:v("lv_features"),spells:v("lv_spells"),atk:v("lv_atk")}};
