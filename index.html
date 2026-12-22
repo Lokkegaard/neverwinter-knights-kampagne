@@ -529,8 +529,28 @@ let hvil=null, hvilMsg="";   // hvil = den helt, hvis korte hvile er åben
 const hitDice=d=>{ const m=String(d.hd||"").match(/(\d+)\s*d\s*(\d+)/i); if(!m) return null;
   const total=+m[1], brugt=Math.max(0,Math.min(total,Number(d.hdbrugt)||0)); return {total,die:+m[2],brugt,rest:total-brugt}; };
 const nulSlots=t=>lines(t).map(l=>{ const a=l.split("|").map(s=>s.trim()); if(a.length>1) a[2]="0"; return a.join(" | "); }).join("\n");
+// Klasseressourcer i sd.res, én pr. linje: navn | total | brugt | kort/lang (hvilken hvile fylder op)
+const resRaekker=t=>lines(t).map(l=>{ const a=l.split("|").map(x=>x.trim()); return {navn:a[0],total:Number(a[1])||0,brugt:Number(a[2])||0,hvile:/^kort/i.test(a[3]||"")?"kort":"lang"}; });
+const resTekst=r=>r.map(x=>`${x.navn} | ${x.total} | ${x.brugt} | ${x.hvile}`).join("\n");
+const nulRes=(t,kunKort)=>resTekst(resRaekker(t).map(x=>!kunKort||x.hvile==="kort"?{...x,brugt:0}:x));
+const klasseRes=(cls,n,cha)=>{ const r=[], add=(navn,total,hvile)=>r.push({navn,total,brugt:0,hvile});
+  if(cls==="barbarian") add("Rage",n>=17?6:n>=12?5:n>=6?4:n>=3?3:2,"lang");
+  if(cls==="bard") add("Bardic Inspiration",Math.max(1,cha),n>=5?"kort":"lang");
+  if(cls==="cleric"&&n>=2) add("Channel Divinity",n>=18?3:n>=6?2:1,"kort");
+  if(cls==="druid"&&n>=2&&n<20) add("Wild Shape",2,"kort");
+  if(cls==="fighter"){ add("Second Wind",1,"kort"); if(n>=2) add("Action Surge",n>=17?2:1,"kort"); }
+  if(cls==="monk"&&n>=2) add("Ki",n,"kort");
+  if(cls==="paladin"){ add("Divine Sense",Math.max(0,1+cha),"lang"); add("Lay on Hands (HP)",5*n,"lang"); if(n>=3) add("Channel Divinity",1,"kort"); }
+  if(cls==="sorcerer"&&n>=2) add("Sorcery Points",n,"lang");
+  return r; };
+// Lægger klassens ressourcer ind: retter total og hvile, beholder forbrug og egne linjer. null = intet at ændre.
+const manglerRes=d=>{ const p=parseCls(d.cls); if(!p) return null;
+  const har=resRaekker(d.res); let aendret=false;
+  klasseRes(p.cls,p.level,amod((d.ab||{}).cha)).forEach(k=>{ const x=har.find(y=>y.navn.toLowerCase()===k.navn.toLowerCase());
+    if(!x){ har.push(k); aendret=true; } else if(x.total!==k.total||x.hvile!==k.hvile){ x.total=k.total; x.hvile=k.hvile; x.brugt=Math.min(x.brugt,k.total); aendret=true; } });
+  return aendret?resTekst(har):null; };
 const langHvile=d=>{ const h=hitDice(d), max=Number(d.hpmax)||0;
-  return {...d,hpcur:max||d.hpcur,hptemp:0,slots:nulSlots(d.slots),...(h?{hdbrugt:Math.max(0,h.brugt-Math.max(1,Math.floor(h.total/2)))}:{})}; };
+  return {...d,hpcur:max||d.hpcur,hptemp:0,slots:nulSlots(d.slots),...(d.res?{res:nulRes(d.res)}:{}),...(h?{hdbrugt:Math.max(0,h.brugt-Math.max(1,Math.floor(h.total/2)))}:{})}; };
 const brugHitDie=(d,slag)=>{ const h=hitDice(d), cur=Number(d.hpcur)||0, max=Number(d.hpmax)||0;
   const hp=Math.min(Math.max(max,cur),cur+Math.max(0,slag+amod((d.ab||{}).con)));
   return {sd:{...d,hpcur:hp,hdbrugt:h.brugt+1},fik:hp-cur}; };
@@ -556,8 +576,9 @@ function bindHvil(load,save){
       if(!Number.isInteger(v)||v<1||v>h.die){ hvilMsg=`Skriv et slag fra 1 til ${h.die}, eller tryk Slå.`; return render(); }
       const r=brugHitDie(d,v); await save(r.sd); hvilMsg=`Du fik ${r.fik} HP.`; render(); };
   }
-  const done=$("#hv_done"); if(done) done.onclick=async()=>{ const d=await load();
-    if(erPagt(d)){ await save({...d,slots:nulSlots(d.slots)}); hvilMsg="Dine pact slots er tilbage."; } else hvilMsg="";
+  const done=$("#hv_done"); if(done) done.onclick=async()=>{ const d=await load(), pagt=erPagt(d), kort=resRaekker(d.res).filter(x=>x.hvile==="kort");
+    if(pagt||kort.length) await save({...d,...(pagt?{slots:nulSlots(d.slots)}:{}),...(d.res?{res:nulRes(d.res,true)}:{})});
+    hvilMsg=[pagt?"Dine pact slots er tilbage.":"",kort.length?kort.map(x=>x.navn).join(", ")+" er klar igen.":""].filter(Boolean).join(" ");
     hvil=null; render(); };
 }
 function sheetView(d){
@@ -570,6 +591,7 @@ function sheetView(d){
   const pp=10+amod(ab.wis)+(sk.includes("perception")?pb:0);
   const atk=lines(d.atk).map(l=>l.split("|").map(s=>s.trim())).map(a=>`<tr><td>${esc(a[0])}</td><td>${esc(a[1]||"")}</td><td>${esc(a[2]||"")}</td></tr>`).join("");
   const slots=lines(d.slots).map(l=>l.split("|").map(s=>s.trim())).map((a,i)=>`<li><span>Niveau ${esc(a[0])}</span><span><input type="number" class="slotu" data-i="${i}" value="${esc(a[2]||0)}" style="width:60px;display:inline-block"> brugt af ${esc(a[1])}</span></li>`).join("");
+  const res=resRaekker(d.res).map((x,i)=>`<li><span>${esc(x.navn)} <small>(${x.hvile} hvile)</small></span><span><input type="number" class="resu" data-i="${i}" min="0" max="${x.total}" value="${x.brugt}" style="width:60px;display:inline-block" aria-label="${esc(x.navn)} brugt"> brugt af ${x.total}</span></li>`).join("");
   const spells=lines(d.spells).map(l=>{const i=l.indexOf(":");return `<h4>${i<0?"":(l.slice(0,i).trim()==="0"?"Cantrips":"Niveau "+esc(l.slice(0,i).trim()))}</h4><div class="pre">${esc(i<0?l:l.slice(i+1).trim())}</div>`}).join("");
   return `<div class="cs">
   <div class="top">
@@ -587,7 +609,7 @@ function sheetView(d){
   ${hvilHtml(d)}
   <div class="medaljer">${abil}</div>
   <div class="cols"><div><h4>Saving throws</h4><ul>${saves}</ul><h4>Færdigheder</h4><ul>${skills}</ul></div>
-  <div><h4>Angreb</h4>${atk?`<div class="tw"><table><tr><th>Navn</th><th>Bonus</th><th>Skade</th></tr>${atk}</table></div>`:"<div class=subtle>Ingen</div>"}<h4>Egenskaber</h4><div class="pre">${esc(d.feat)}</div><h4>Sprog og øvrige færdigheder</h4><div class="pre">${esc(d.langs)}</div></div>
+  <div>${res?`<h4>Ressourcer</h4><ul>${res}</ul>`:""}${manglerRes(d)!==null?`<div class="row" style="margin-bottom:8px"><button class="b small" type="button" id="hentres">${res?"Opdatér klassens ressourcer":"Tilføj klassens ressourcer"}</button></div>`:""}<h4>Angreb</h4>${atk?`<div class="tw"><table><tr><th>Navn</th><th>Bonus</th><th>Skade</th></tr>${atk}</table></div>`:"<div class=subtle>Ingen</div>"}<h4>Egenskaber</h4><div class="pre">${esc(d.feat)}</div><h4>Sprog og øvrige færdigheder</h4><div class="pre">${esc(d.langs)}</div></div>
   <div><h4>Udstyr</h4><div class="pre">${esc(d.equip)}</div>
   <h4>Besværgelser (${esc(d.spab||"")}, DC ${esc(d.spdc||"")}, angreb ${esc(d.spatk||"")})</h4>${slots?`<ul>${slots}</ul>`:""}${spells}</div></div></div>`;
 }
@@ -622,7 +644,7 @@ function sheetForm(d){
   <label>Færdigheder (kryds = færdighed)</label><div class="ed">${SKILLS.map(([k,n])=>`<label class="chk"><input type="checkbox" id="sk_${k}" ${sk.includes(k)?"checked":""}> ${n}</label>`).join("")}</div>
   ${ta("atk","Angreb",d.atk,"én pr. linje: Navn | bonus | skade")}${ta("feat","Egenskaber",d.feat)}${ta("langs","Sprog og øvrige færdigheder",d.langs)}${ta("equip","Udstyr",d.equip)}
   <div class="ed">${f("spab","Spellcasting-evne",d.spab)}${f("spdc","Spell save DC",d.spdc)}${f("spatk","Spell attack",d.spatk)}</div>
-  ${ta("slots","Spell slots",d.slots,"én pr. linje: niveau | total | brugt")}${ta("spells","Besværgelser",d.spells,"én pr. linje: 0: cantrip1, cantrip2")}
+  ${ta("res","Ressourcer",d.res,"én pr. linje: navn | total | brugt | kort eller lang")}${ta("slots","Spell slots",d.slots,"én pr. linje: niveau | total | brugt")}${ta("spells","Besværgelser",d.spells,"én pr. linje: 0: cantrip1, cantrip2")}
   <div class="row"><button class="b" type="submit">Gem sheet</button><button class="b red" type="button" id="scancel">Annuller</button></div><div class="err" id="ser"></div></form>`;
 }
 function sheetCollect(){
@@ -631,7 +653,7 @@ function sheetCollect(){
   const ab={}; ABS.forEach(([k])=>ab[k]=n("ab_"+k));
   return {name:g("name"),cls:g("cls"),race:g("race"),bg:g("bg"),align:g("align"),prof:n("prof"),ac:n("ac"),init:g("init"),speed:g("speed"),hpmax:n("hpmax"),hpcur:n("hpcur"),hptemp:n("hptemp"),hd:g("hd"),ab,
     sv:ABS.map(([k])=>k).filter(k=>document.getElementById("sv_"+k).checked), sk:SKILLS.map(([k])=>k).filter(k=>document.getElementById("sk_"+k).checked),
-    atk:g("atk"),feat:g("feat"),langs:g("langs"),equip:g("equip"),spab:g("spab"),spdc:g("spdc"),spatk:g("spatk"),slots:g("slots"),spells:g("spells")};
+    atk:g("atk"),feat:g("feat"),langs:g("langs"),equip:g("equip"),spab:g("spab"),spdc:g("spdc"),spatk:g("spatk"),res:g("res"),slots:g("slots"),spells:g("spells")};
 }
 
 // ---------- Views ----------
@@ -743,6 +765,8 @@ bind.helt=()=>{
     try{ await setDoc(ref(),{sd:sheetCollect()},{merge:true}); sheetEdit=false; render(); }catch(x){ $("#ser").textContent="Fejl: "+x.message; } };
   const hp=$("#hpc"); if(hp) hp.onchange=async()=>{ const d=await load(); d.hpcur=Number(hp.value); await setDoc(ref(),{sd:d},{merge:true}); };
   const ht=$("#hpt"); if(ht) ht.onchange=async()=>{ const d=await load(); d.hptemp=Number(ht.value); await setDoc(ref(),{sd:d},{merge:true}); };
+  const hr=$("#hentres"); if(hr) hr.onclick=async()=>{ const d=await load(), t=manglerRes(d); if(t!==null) await setDoc(ref(),{sd:{...d,res:t}},{merge:true}); render(); };
+  document.querySelectorAll(".resu").forEach(i=>i.onchange=async()=>{ const d=await load(), r=resRaekker(d.res), x=r[Number(i.dataset.i)]; x.brugt=Math.max(0,Math.min(x.total,Math.round(Number(i.value)||0))); i.value=x.brugt; await setDoc(ref(),{sd:{...d,res:resTekst(r)}},{merge:true}); });
   document.querySelectorAll(".slotu").forEach(i=>i.onchange=async()=>{ const d=await load(); const L=lines(d.slots).map(l=>l.split("|").map(s=>s.trim())); L[Number(i.dataset.i)][2]=i.value; d.slots=L.map(a=>a.join(" | ")).join("\n"); await setDoc(ref(),{sd:d},{merge:true}); });
 };
 
