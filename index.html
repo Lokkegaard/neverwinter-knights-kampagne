@@ -253,8 +253,8 @@
   /* ---------- Faner, undersider og foldede formularer ---------- */
   #sub{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding:12px 12px 0}
   #sub:empty{display:none}
-  #sub button{background:none;border:10px solid transparent;border-image:url(img/knap-pergament.webp) 44 fill/10px stretch;border-radius:0;padding:1px 10px;color:var(--ink);cursor:pointer;font-size:.98rem;filter:drop-shadow(0 2px 2px rgba(50,25,5,.35))}
-  #sub button.on{border-image-source:url(img/knap.webp);color:#fbeecb;text-shadow:0 1px 1px rgba(0,0,0,.6)}
+  #sub button,.arkfaner button{background:none;border:10px solid transparent;border-image:url(img/knap-pergament.webp) 44 fill/10px stretch;border-radius:0;padding:1px 10px;color:var(--ink);cursor:pointer;font-size:.98rem;filter:drop-shadow(0 2px 2px rgba(50,25,5,.35))}
+  #sub button.on,.arkfaner button.on{border-image-source:url(img/knap.webp);color:#fbeecb;text-shadow:0 1px 1px rgba(0,0,0,.6)}
   details.add{margin:10px 0}
   details.add>summary{display:inline-block;list-style:none;cursor:pointer;font-family:inherit;font-size:.95rem;padding:4px 16px;border-radius:18px;border:1px solid #4a1210;background:radial-gradient(circle at 35% 28%,#c4524a,#8a2a26 55%,#651c1a);color:#f7e8c8;text-shadow:0 1px 1px rgba(0,0,0,.5)}
   details.add>summary::-webkit-details-marker{display:none}
@@ -271,6 +271,9 @@
     .tw th{overflow-wrap:normal}
     .tw button.b.small{padding:0 5px;font-size:.75rem}
   }
+  .arkfaner{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin:12px 0}
+  @media(max-width:600px){ .arkfaner{gap:2px;flex-wrap:nowrap} .arkfaner button{flex:auto;min-width:0;padding:1px 0;border-width:7px;border-image-width:7px;font-size:.88rem} }
+  .cs>.row.terning{justify-content:center;margin:8px 0}
   /* Character sheet */
   .cs .top{display:flex;align-items:center;gap:22px;margin:0 0 20px}
   .portraet{position:relative;display:inline-block;vertical-align:middle;flex:none;width:156px;aspect-ratio:4/5}
@@ -902,6 +905,15 @@ function bindArk(load,save){
     await sendSlag(myChar(),"Dødssave",{total:n-straf,text:`d20 ${n}${straf?` - ${straf} udmattelse`:""}${fysisk()?" · fysisk":""}`,nat:n});
     dsMsg=`Du slog ${n}.${x.hp?" Du vågner med 1 HP.":""}`; await save({...d,ds:x.ds,...(x.hp?{hpcur:x.hp}:{})}); render(); };
 }
+// Sheetet er delt i faner. Alt ligger i siden, så fanerne kun viser og skjuler.
+let arkFane="kamp";
+function arkHtml(dele){
+  const med=dele.filter(x=>x[2]), nu=med.some(x=>x[0]===arkFane)?arkFane:med[0][0];
+  return `<div class="arkfaner">${med.map(([k,n])=>`<button type="button" class="${k===nu?"on":""}" data-ark="${k}" aria-pressed="${k===nu}">${n}</button>`).join("")}</div>${med.map(([k,,h])=>`<div data-arkdel="${k}" ${k===nu?"":"hidden"}>${h}</div>`).join("")}`;
+}
+document.addEventListener("click",e=>{ const b=e.target.closest("[data-ark]"); if(!b) return; arkFane=b.dataset.ark;
+  document.querySelectorAll("[data-ark]").forEach(x=>{ x.classList.toggle("on",x===b); x.setAttribute("aria-pressed",x===b); });
+  document.querySelectorAll("[data-arkdel]").forEach(x=>x.hidden=x.dataset.arkdel!==arkFane); });
 function sheetView(d){
   const ab=d.ab||{}, pb=Number(d.prof||2), sv=d.sv||[], sk=d.sk||[];
   const skilt=(l,v)=>`<div class="skilt"><b>${esc(v)}</b><span>${l}</span></div>`;
@@ -929,17 +941,17 @@ function sheetView(d){
     <div class="skilte">${skilt("Færdigheds&shy;bonus",sg(pb))}${/^[+-]?\d+$/.test(String(d.init??"").trim())?rk("Initiativ",Number(d.init),skilt("Initiativ",d.init)):skilt("Initiativ",d.init)}${skilt("Fart",d.speed)}${skilt("Passiv Perception",pp)}${skilt("Hit Dice",(h=>h?`${h.rest}/${h.total} d${h.die}`:d.hd)(hitDice(d)))}</div>
   </div>
   ${doedsHtml(d)}
-  ${hvilHtml(d)}
   ${tilstandHtml(d)}
-  <div id="gods"></div>
   <div class="tilst" id="tilst" data-char="${esc(myChar())}"></div>
-  <div class="box terning"><div class="row"><label for="smode">Næste d20-slag</label><select id="smode" style="width:auto">${[["","Normalt"],["adv","Fordel"],["dis","Ulempe"]].map(([v,l])=>`<option value="${v}" ${v===slagMode?"selected":""}>${l}</option>`).join("")}</select></div>
-    <p class="subtle">Tryk på en evne, et save, en færdighed eller et angreb for at slå. Hele gruppen ser slaget.</p>${slagHtml()}</div>
-  <div class="medaljer">${abil}</div>
-  <div class="cols"><div><h4>Saving throws</h4><ul>${saves}</ul><h4>Færdigheder</h4><ul>${skills}</ul></div>
-  <div>${res?`<h4>Ressourcer</h4><ul>${res}</ul>`:""}${manglerRes(d)!==null?`<div class="row" style="margin-bottom:8px"><button class="b small" type="button" id="hentres">${res?"Opdatér klassens ressourcer":"Tilføj klassens ressourcer"}</button></div>`:""}<h4>Angreb</h4>${atk?`<div class="tw"><table><tr><th>Navn</th><th>Bonus</th><th>Skade</th></tr>${atk}</table></div>`:"<div class=subtle>Ingen</div>"}${mestringHtml(d)}${feats?`<h4>Feats</h4><ul class="mst">${feats}</ul>`:""}<h4>Egenskaber</h4><div class="pre">${esc(d.feat)}</div><h4>Sprog og øvrige færdigheder</h4><div class="pre">${esc(d.langs)}</div></div>
-  <div><h4>Udstyr</h4><div class="pre">${esc(d.equip)}</div>
-  <h4>Besværgelser (${esc(d.spab||"")}, DC ${esc(d.spdc||"")}, angreb ${esc(d.spatk||"")})</h4>${slots?`<ul>${slots}</ul>`:""}${spellsHtml(d)}</div></div></div>`;
+  <div class="row terning"><label for="smode">Næste d20-slag</label><select id="smode" style="width:auto">${[["","Normalt"],["adv","Fordel"],["dis","Ulempe"]].map(([v,l])=>`<option value="${v}" ${v===slagMode?"selected":""}>${l}</option>`).join("")}</select></div>
+  ${arkHtml([
+    ["kamp","Kamp",`<div class="cols"><div><h4>Angreb</h4>${atk?`<div class="tw"><table><tr><th>Navn</th><th>Bonus</th><th>Skade</th></tr>${atk}</table></div>`:"<div class=subtle>Ingen</div>"}${mestringHtml(d)}</div>
+      <div>${res?`<h4>Ressourcer</h4><ul>${res}</ul>`:""}${manglerRes(d)!==null?`<div class="row" style="margin-bottom:8px"><button class="b small" type="button" id="hentres">${res?"Opdatér klassens ressourcer":"Tilføj klassens ressourcer"}</button></div>`:""}${hvilHtml(d)}</div></div>
+      <div class="box terning"><p class="subtle">Tryk på en evne, et save, en færdighed eller et angreb for at slå. Hele gruppen ser slaget.</p>${slagHtml()}</div>`],
+    ["faerd","Færdigheder",`<div class="medaljer">${abil}</div><div class="cols"><div><h4>Saving throws</h4><ul>${saves}</ul><h4>Færdigheder</h4><ul>${skills}</ul></div>
+      <div>${feats?`<h4>Feats</h4><ul class="mst">${feats}</ul>`:""}<h4>Egenskaber</h4><div class="pre">${esc(d.feat)}</div><h4>Sprog og øvrige færdigheder</h4><div class="pre">${esc(d.langs)}</div></div></div>`],
+    ["magi","Magi",slots||lines(d.spells).length||d.spab?`<h4>Besværgelser${(t=>t?` (${t})`:"")([d.spab&&esc(d.spab),d.spdc&&"DC "+esc(d.spdc),d.spatk&&"angreb "+esc(d.spatk)].filter(Boolean).join(", "))}</h4>${slots?`<ul>${slots}</ul>`:""}${spellsHtml(d)}`:""],
+    ["udstyr","Udstyr",`<div id="gods"></div><h4>Udstyr</h4><div class="pre">${esc(d.equip)}</div>`]])}</div>`;
 }
 document.addEventListener("input",e=>{
   if(e.target.id!=="hpc") return;

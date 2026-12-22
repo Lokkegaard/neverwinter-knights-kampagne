@@ -22,6 +22,7 @@ Siden går efter D&D 5.5E (2024-reglerne). Hvile, ressourcer og hurtigreference 
 ## Menu (hold den enkel)
 - DM: Spilbord (Bordet, Kamp; her kører scener, vises kort og handouts for spillerne, og advarsler står øverst), Eventyr (Historiekort, Bibliotek: import og valg af eventyr), Historien, Gruppen (Sheets med level up, Spillere med én adgangs-dropdown pr. konto), Skatte, Noter, Beskeder.
 - Spillere: Historien, Min helt, Skatte, Noter, Beskeder, Kamp.
+- Sheetet har fanerne Kamp, Færdigheder, Magi og Udstyr (`arkHtml`). Portræt, AC, HP, tilstande og fordel/ulempe står over fanerne.
 - Nye funktioner lægges ind i en eksisterende side, ikke i en ny fane. Formularer foldes bag en "+"-knap (`fold()`).
 - Noter: "Kun mig" gemmes i `diaries`, alt andet i `notes`. Flyttes en note fra "Kun mig" til delt, skal spilleren bekræfte.
 
