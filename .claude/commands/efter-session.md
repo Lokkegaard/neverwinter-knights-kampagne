@@ -22,7 +22,7 @@ await F.addDoc(F.collection(db,"journal"),{sort:N,title:"...",status:"I gang",bo
 await F.addDoc(F.collection(db,"journal"),{sort:N,title:"Fortsættelse: ...",status:"I gang",body:["..."],published:false,draft:true,target:"<id>"});
 ```
 
-Nye åbne tråde gemmes på samme måde: `threads` med `{text, published:false, draft:true}`.
+Nye åbne tråde gemmes i `threads` med `{text}`. Kun DM kan se dem.
 
 ## 3. Foreslå resten, og vent på ja
 Vis Henrik en kort liste med forslag til: tråde, der kan lukkes, loot, der skal tilføjes, fordeles eller markeres solgt/brugt, HP og forbrug på sheets og status på journalindlæg. Udfør først efter hans ja. Skriv aldrig DM-viden i loot-noter (spillerne kan se dem).
@@ -36,4 +36,4 @@ await F.setDoc(F.doc(db,"dm","log_"+new Date().toISOString().slice(0,10)),log);
 await F.setDoc(F.doc(db,"dm","log"),{entries:[]});
 ```
 
-Mind Henrik om, at udkastene udgives med knappen "Udgiv" under Journal og Åbne tråde.
+Mind Henrik om, at journaludkastene udgives med knappen "Udgiv" under Historien.

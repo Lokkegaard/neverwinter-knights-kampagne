@@ -6,8 +6,8 @@ import fs from "node:fs";
 
 let env;
 const DM_KUN=["encounters/current","adventures/eventyr","adventureImgs/eventyr__kort","dm/screen","dm/plan","dm/log","dm/session","dm/map","handouts/h1","handoutImgs/h1"];
-const FAELLES=["journal/vist","threads/vist","lore/vist","aften/next","rolls/r1","brug/b1","live/current","live/map","live/show","tokens/t1","loot/faelles","loot/ufordelt","purse/faelles","notes/alle","notes/tildig"];
-const ANDRES=["characters/rosilys","journal/skjult","threads/skjult","lore/skjult","loot/andens","loot/skjult","loot/solgt","purse/rosilys","notes/privat","chats/rosilys/messages/m1","diaries/rosi/entries/d1","users/rosi"];
+const FAELLES=["journal/vist","lore/vist","aften/next","rolls/r1","brug/b1","live/current","live/map","live/show","tokens/t1","loot/faelles","loot/ufordelt","purse/faelles","notes/alle","notes/tildig"];
+const ANDRES=["characters/rosilys","journal/skjult","threads/vist","threads/skjult","lore/skjult","loot/andens","loot/skjult","loot/solgt","purse/rosilys","notes/privat","chats/rosilys/messages/m1","diaries/rosi/entries/d1","users/rosi"];
 const EGNE=["characters/dorin","loot/egen","purse/dorin","notes/egen","chats/dorin/messages/m1","diaries/pd/entries/d1","users/pd"];
 
 before(async()=>{
@@ -41,7 +41,7 @@ test("hele samlinger kan ikke hentes udenom filtrene",async()=>{
   await ja(getDocs(query(collection(db("pd"),"loot"),where("owner","in",["faelles","ufordelt"]))));
 });
 test("en spiller kan ikke rette DM's eller andres ting",async()=>{
-  for(const p of [...DM_KUN,...ANDRES,"journal/vist","threads/vist","lore/vist","aften/next","live/current","live/show","live/map","users/pd","loot/egen","loot/faelles"]) await nej(setDoc(doc(db("pd"),p),{x:2},{merge:true}));
+  for(const p of [...DM_KUN,...ANDRES,"journal/vist","lore/vist","aften/next","live/current","live/show","live/map","users/pd","loot/egen","loot/faelles"]) await nej(setDoc(doc(db("pd"),p),{x:2},{merge:true}));
 });
 test("en spiller kan ikke udgive sig for en anden",async()=>{
   const d=db("pd");

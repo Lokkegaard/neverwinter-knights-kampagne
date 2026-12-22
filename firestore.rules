@@ -22,8 +22,7 @@ service cloud.firestore {
       allow write: if isDm();
     }
     match /threads/{id} {
-      allow read: if isDm() || (member() && resource.data.published == true);
-      allow write: if isDm();
+      allow read, write: if isDm();
     }
     // NPC'er og steder: spillerne ser kun dem, DM har vist
     match /lore/{id} {

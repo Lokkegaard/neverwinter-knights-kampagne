@@ -36,8 +36,8 @@ Siden går efter D&D 5.5E (2024-reglerne). Hvile, ressourcer og hurtigreference 
 
 ## Datamodel (Firestore)
 - `users/{uid}`: `{role: pending|player|dm, character: ''|dorin|rosilys|saelos, email}`. Nye brugere oprettes selv som `pending`. DM tildeler rolle og karakter under Gruppen, Spillere. Karakter-nøglen `dorin` vises som "Dorrin".
-- `journal`: `{sort, title, status: Afsluttet|I gang|Planlagt, body: string[], published, draft?, target?}`. `draft:true` får knappen Udgiv (med `target` føjes teksten til det indlæg). `threads` kan også have `draft`.
-- `threads`: `{text, published}` (åbne tråde).
+- `journal`: `{sort, title, status: Afsluttet|I gang|Planlagt, body: string[], published, draft?, target?}`. `draft:true` får knappen Udgiv (med `target` føjes teksten til det indlæg).
+- `threads`: `{text}` (åbne tråde). Kun DM kan se og rette dem.
 - `aften/next`: `{dato, tid, sted}` (DM sætter den på Spilbordet; vises øverst, til datoen er passeret). `aften/{helt}`: `{svar: ja|nej, dato}`, spillerens svar, synligt for alle medlemmer.
 - `rolls/{id}`: `{who, label, total, text, nat, created}`, gruppens terningslag fra sheetet. DM's slag på Spilbordet deles ikke. Et slag med label `Initiativ` overføres af DM's side til trackeren (`initFraSlag`; spillerne har også knappen under Kamp).
 - Kampkort (under Kamp): `tokens/{id}` `{name, kind, char, size, dead, x, y}` (kun synlige brikker; id er heltenøglen eller trackerens væsen-id), `dm/mapskjult` `{t}` (skjulte brikker), `dm/map` `{on, cols, ratio, iid}` + `dm/mapimg` (DM's opsætning) og `live/map` + `live/mapimg` (det spillerne ser; kun udfyldt, når kortet er vist). Spillere må kun ændre `x`,`y` på egen brik. Brikkerne følger trackeren (`kortSync` fra `trSave`).

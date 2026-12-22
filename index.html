@@ -541,7 +541,6 @@ function tjekNyt(v,aabnet){
 function holdOejeMedNyt(){
   const me=profile.character, felter=a=>a.map(x=>x??"").join("|");
   const dele={historie:[[query(collection(db,"journal"),where("published","==",true)),"j",d=>felter([d.title,...(d.body||[])])],
-      [query(collection(db,"threads"),where("published","==",true)),"t",d=>felter([d.text])],
       [query(collection(db,"lore"),where("published","==",true)),"n",d=>felter([d.name,d.text])]],
     skatte:[...(me?[query(collection(db,"loot"),where("owner","==",me))]:[]),query(collection(db,"loot"),where("owner","in",SHARED))]
       .map((q,i)=>[q,"l"+i,d=>felter([d.owner,d.item,d.qty,d.note])])};
@@ -994,14 +993,15 @@ const VIEWS={}, bind={};
 // ---------- Historien: journal og åbne tråde ----------
 VIEWS.historie=async()=>{
   const q=c=>isDm()?collection(db,c):query(collection(db,c),where("published","==",true));
-  const [jl,th,lore]=await Promise.all([docs(q("journal")),docs(q("threads")),docs(q("lore"))]);
-  const list=jl.sort((a,b)=>a.sort-b.sort), drafts=th.filter(t=>t.draft).length;
-  const threads=`<details class="ref" ${isDm()&&drafts?"open":""}><summary>Åbne tråde (${th.length})${isDm()&&drafts?` <span class="subtle">${drafts} udkast</span>`:""}</summary>
-    ${th.map(t=>`<div class="entry ${t.published?"":"draft"}" data-nid="t:${t.id}"><p>${esc(t.text)}</p>${isDm()&&t.draft?`<button class="b small" data-tpub="${t.id}">Udgiv</button> `:""}${isDm()?`<button class="b small red" data-tdel="${t.id}">Slet</button>`:""}</div>`).join("")||`<p class="subtle">Ingen åbne tråde.</p>`}
-    ${isDm()?fold("+ Ny tråd",`<form class="f" id="tf"><label>Ny tråd</label><input id="tt" required><label><input type="checkbox" id="tp" checked> Synlig for spillere</label><div class="row"><button class="b" type="submit">Tilføj</button></div></form>`):""}</details>`;
+  const [jl,th,lore]=await Promise.all([docs(q("journal")),isDm()?docs(collection(db,"threads")):[],docs(q("lore"))]);
+  const list=jl.sort((a,b)=>a.sort-b.sort);
+  // Åbne tråde er DM's egne; spillerne hverken ser eller kan hente dem
+  const threads=isDm()?`<details class="ref"><summary>Åbne tråde (${th.length}) <span class="subtle">kun DM</span></summary>
+    ${th.map(t=>`<div class="entry" data-nid="t:${t.id}"><p>${esc(t.text)}</p><button class="b small red" data-tdel="${t.id}">Slet</button></div>`).join("")||`<p class="subtle">Ingen åbne tråde.</p>`}
+    ${fold("+ Ny tråd",`<form class="f" id="tf"><label>Ny tråd</label><input id="tt" required><div class="row"><button class="b" type="submit">Tilføj</button></div></form>`)}</details>`:"";
   const entries=list.map(e=>`<div class="entry jr ${e.published?"":"draft"}" data-nid="j:${e.id}"><div class="head"><h3>${esc(e.title)}</h3><span class="badge ${e.published?(e.status==="I gang"?"ongoing":""):"draft"}">${e.published?esc(e.status):e.draft?"Udkast":"Skjult for spillere"}</span></div>${(e.body||[]).map(p=>`<p>${esc(p)}</p>`).join("")}${isDm()&&e.draft?`${e.target?`<p class="subtle">Tilføjes til "${esc((list.find(x=>x.id===e.target)||{}).title||"?")}", når du udgiver.</p>`:""}<button class="b small" data-pub="${e.id}">Udgiv</button> `:""}${isDm()?`<button class="b small" data-edit="${e.id}">Ret</button> <button class="b small red" data-del="${e.id}">Slet</button>`:""}</div>`).join("")||`<div class="box">Ingen indlæg endnu.</div>`;
   const form=isDm()?`<div id="jadd">${fold("+ Nyt indlæg",`<form class="f" id="jf"><input type="hidden" id="jid"><label>Titel</label><input id="jt" required><label>Sortering (tal)</label><input id="js" type="number" value="${list.length+1}"><label>Status</label><select id="jst"><option>Afsluttet</option><option>I gang</option><option>Planlagt</option></select><label>Tekst (tom linje = nyt afsnit)</label><textarea id="jb" style="min-height:220px"></textarea><label><input type="checkbox" id="jp" checked> Synlig for spillere (fjern flueben for planlagte eventyr)</label><div class="row"><button class="b" type="submit">Gem</button></div></form>`)}</div>`:"";
-  return `<h2>Historien</h2><div class="soeg"><input type="search" id="soeg" placeholder="Søg i historien, tråde, personer og steder" aria-label="Søg i Historien"><div class="subtle" id="soegst" role="status"></div></div>${threads}${loreHtml(lore)}${entries}${form}`;
+  return `<h2>Historien</h2><div class="soeg"><input type="search" id="soeg" placeholder="Søg i historien, ${isDm()?"tråde, ":""}personer og steder" aria-label="Søg i Historien"><div class="subtle" id="soegst" role="status"></div></div>${threads}${loreHtml(lore)}${entries}${form}`;
 };
 // NPC'er og steder: lore/{id} = {type: npc|sted, name, text, published}. Skjult, til DM viser den.
 const LORETYPER=[["npc","Personer"],["sted","Steder"]];
@@ -1057,9 +1057,8 @@ bind.historie=()=>{
   const f=$("#jf"); if(f) f.onsubmit=async ev=>{ev.preventDefault();
     const d={title:$("#jt").value,sort:Number($("#js").value),status:$("#jst").value,body:$("#jb").value.split(/\n\s*\n/).map(s=>s.trim()).filter(Boolean),published:$("#jp").checked};
     const id=$("#jid").value; id? await setDoc(doc(db,"journal",id),d,{merge:true}) : await addDoc(collection(db,"journal"),d); render();};
-  document.querySelectorAll("[data-tpub]").forEach(b=>b.onclick=async()=>{await updateDoc(doc(db,"threads",b.dataset.tpub),{published:true,draft:false});render();});
   document.querySelectorAll("[data-tdel]").forEach(b=>b.onclick=async()=>{if(confirm("Slette tråden?")){await deleteDoc(doc(db,"threads",b.dataset.tdel));render();}});
-  const tf=$("#tf"); if(tf) tf.onsubmit=async e=>{e.preventDefault();await addDoc(collection(db,"threads"),{text:$("#tt").value,published:$("#tp").checked});render();};
+  const tf=$("#tf"); if(tf) tf.onsubmit=async e=>{e.preventDefault();await addDoc(collection(db,"threads"),{text:$("#tt").value});render();};
 };
 
 // ---------- Min helt (DM: Sheets): character sheet, baggrundshistorie og DM's spørgsmål ----------
