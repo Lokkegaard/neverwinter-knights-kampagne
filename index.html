@@ -735,7 +735,13 @@ const opslagNoegle=n=>String(n).toLowerCase().replace(/\(.*?\)|\[.*?\]/g,"").rep
 function findOpslag(liste,navn){
   let k=opslagNoegle(navn); if(!k) return undefined;
   if(/potions? of (\w+ )?healing/.test(String(navn).toLowerCase().replace(/[()]/g,""))) k="potions of healing";
-  return liste.find(x=>x.n.toLowerCase()===String(navn).trim().toLowerCase())||liste.find(x=>opslagNoegle(x.n)===k);
+  const find=q=>liste.find(x=>opslagNoegle(x.n)===q);
+  let hit=liste.find(x=>x.n.toLowerCase()===String(navn).trim().toLowerCase())||find(k);
+  // SRD udelader troldmændenes navne ("Tasha's Hideous Laughter" hedder "Hideous Laughter")
+  if(!hit) hit=find(k.replace(/^(bigby|drawmij|evard|leomund|melf|mordenkainen|nystul|otiluke|otto|rary|tasha|tenser)['’]s /,""));
+  // magiske våben, fx "Relmars +1 Longsword"
+  if(!hit&&/\+[123]\b/.test(navn)&&/sword|axe|bow|dagger|mace|hammer|spear|staff|flail|pike|halberd|rapier|scimitar/i.test(navn)) hit=find("weapon");
+  return hit;
 }
 // </opslag-logic>
 const opslagListe=()=>[...(SPELLS||[]),...(REGLER?.ting||[]),...(REGLER?.regler||[])];
