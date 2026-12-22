@@ -1215,6 +1215,12 @@ function trSvaerhed(cs,levels,bib){
   }
   return {xp,ukendt,budget:b,ord:!xp?"":xp<=b[0]?"Lav":xp<=b[1]?"Moderat":xp<=b[2]?"Høj":"Over budget"};
 }
+// Heltenes egne initiativslag (rolls) til trackeren: nyeste slag pr. helt, højst 15 minutter gammelt og ikke brugt før
+function trInitSlag(T,slag,nu,helte){
+  const ud={};
+  for(const r of slag) if(r.label==="Initiativ"&&helte.includes(r.who)&&nu-r.created<9e5&&r.created>((T.initBrugt||{})[r.who]||0)&&!(ud[r.who]?.created>r.created)) ud[r.who]=r;
+  return Object.values(ud);
+}
 // </tracker-logic>
 
 let T=null;
@@ -1271,7 +1277,23 @@ const dsTekst=k=>{ const ds=party[k]?.ds||{s:0,f:0}, p=n=>"●".repeat(n)+"○".
 const koncHtml=()=>(trNote?`<div class="box konc" role="status">${esc(trNote)} <button class="b small" data-noteok>OK</button></div>`:"")+T.cs.filter(c=>c.konc).map(c=>`<div class="box konc" role="status"><b>${esc(c.name)}</b>: Constitution save DC ${c.konc} for at holde koncentrationen. <button class="b small" data-konc="ok" data-kid="${c.id}">Holdt</button> <button class="b small red" data-konc="mist" data-kid="${c.id}">Mistet</button></div>`).join("");
 const trPreview=()=>liveHtml(trPublic(T),"-");
 function trDraw(){ $("#tr").innerHTML=trHtml(); const p=$("#trprev"); if(p) p.innerHTML=trPreview(); }
-async function trCommit(){ trDraw(); try{ await trSave(); $("#trerr").textContent=""; }catch(e){ $("#trerr").textContent="Kunne ikke gemme: "+e.message; } }
+async function trCommit(){ trDraw(); try{ await trSave(); $("#trerr").textContent=""; }catch(e){ $("#trerr").textContent="Kunne ikke gemme: "+e.message; } initFraSlag(); }
+// Kun DM. En helt, der ikke er i trackeren, kommer med, når der er monstre klar. Under en kamp overskrives et initiativ ikke.
+let initIgang=false;
+async function initFraSlag(){
+  if(!isDm()||initIgang) return; initIgang=true;
+  try{
+    await trLoad(); let nyt=false;
+    for(const r of trInitSlag(T,slagliste,Date.now(),Object.keys(CHARS))){
+      let c=T.cs.find(x=>x.kind==="pc"&&x.char===r.who);
+      if(!c){ if(!T.cs.some(x=>x.kind==="monster")) continue; await trAddPc(r.who); c=T.cs[T.cs.length-1]; }
+      if(T.active&&c.init!=null) continue;
+      c.init=r.total; T.initBrugt={...T.initBrugt,[r.who]:r.created}; nyt=true;
+    }
+    if(nyt){ await trSave(); if($("#tr")) trDraw(); else drawCombat(); }
+  }catch(e){ console.warn("Initiativ ikke overført:",e.message); }
+  finally{ initIgang=false; }
+}
 async function trAddPc(k){
   const s=await getDoc(doc(db,"characters",k)); const sd=(s.exists()&&s.data().sd)||{};
   const m=String(sd.init??"").match(/[-+]?\d+/);
@@ -1539,9 +1561,14 @@ function liveHtml(L,me=myChar()){
     (yours?`<div class="turnbox">${portraet(me,"mid")}Det er din tur!</div>`:cur?`<p class="subtle">Tur nu: ${esc(cur.name)}</p>`:"")+
     `<div class="trw live"><table><tr><th></th><th>Init</th><th>Navn</th><th>Helbred</th><th>Tilstande</th></tr>${rows}</table></div>`;
 }
-VIEWS.kamp=async()=>`<h2>Kamp</h2>${dmPicker()}<p class="subtle">Rækkefølgen opdateres live, mens din DM styrer kampen.</p><div id="kort"><div id="kbane"></div></div><div id="live"><div class="box">Indlæser ...</div></div><h3>Gruppens slag</h3>${slagHtml()}`;
+VIEWS.kamp=async()=>`<h2>Kamp</h2>${dmPicker()}<p class="subtle">Rækkefølgen opdateres live, mens din DM styrer kampen.</p>${myChar()?`<div class="row" style="margin-bottom:10px"><button type="button" class="b red" id="slaginit">Slå initiativ</button> <span id="initsvar" role="status" class="subtle"></span></div>`:""}<div id="kort"><div id="kbane"></div></div><div id="live"><div class="box">Indlæser ...</div></div><h3>Gruppens slag</h3>${slagHtml()}`;
 bind.kamp=()=>{
   bindPicker();
+  const ib=$("#slaginit"); if(ib) ib.onclick=async()=>{ ib.disabled=true;
+    try{ const snap=await getDoc(doc(db,"characters",myChar())), d=(snap.exists()&&snap.data().sd)||{}, m=String(d.init??"").match(/[-+]?\d+/);
+      const r=await heltSlag(myChar(),"Initiativ",m?Number(m[0]):amod((d.ab||{}).dex),"init",d); $("#initsvar").textContent=`Du slog ${r.total}.`; }
+    catch(e){ $("#initsvar").textContent="Kunne ikke slå: "+e.message; }
+    ib.disabled=false; };
   const kortStop=bindKort(false), liveStop=onSnapshot(doc(db,"live","current"),s=>{ const el=$("#live"); if(el) el.innerHTML=liveHtml(s.exists()?s.data():null); },
     e=>{ const el=$("#live"); if(el) el.innerHTML=`<div class="box">Kunne ikke hente kampen: ${esc(e.message)}</div>`; });
   unsub=()=>{ liveStop(); kortStop(); };
@@ -1616,7 +1643,7 @@ function visSlag(r){
 function watchSlag(){
   slagSet=null;
   badgeUnsubs.push(onSnapshot(query(collection(db,"rolls"),orderBy("created","desc"),limit(8)),s=>{
-    slagliste=s.docs.map(d=>({id:d.id,...d.data()})); tegnSlag();
+    slagliste=s.docs.map(d=>({id:d.id,...d.data()})); tegnSlag(); initFraSlag();
     const ny=slagSet&&slagliste.find(r=>!slagSet.has(r.id)); if(ny) visSlag(ny);
     slagSet=new Set([...(slagSet||[]),...slagliste.map(r=>r.id)]);
   },()=>{}));
