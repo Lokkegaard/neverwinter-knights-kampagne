@@ -55,3 +55,23 @@ test("Fysiske terninger: siden lægger bonus til og ruller dem ikke igen",()=>{
   for(let v=1;v<=20;v++) assert.equal(d20Slag(0,"",0,()=>(v-.5)/20).nat,v);
   assert.equal(terningNotation("d20 17 + 5 · fysisk"),"");
 });
+
+test("heltebyggeren laver et 5.5E-sheet",()=>{
+  const udsnit=(a,b)=>html.slice(html.indexOf(a),html.indexOf(b));
+  const linje=n=>html.match(new RegExp("^const "+n+"=.*$","m"))[0];
+  const kode=["ABS","amod","sg","lines","SKILLS","antalMestring"].map(linje).join("\n")+"\n"+udsnit("// Klasseressourcer i sd.res","const erPagt")+udsnit("// <levelup-logic>","// </levelup-logic>")+udsnit("// <byg-logic>","// </byg-logic>");
+  const M=new Function(kode+"\nreturn {BYG,VAABEN,nytByg,bygSheet,bygMangler,altidSpells,parseCls};")();
+  const info=n=>["Light","Fire Bolt"].includes(n)?0:1;
+  const v={...M.nytByg(),cls:"paladin",level:3,sub:"Oath of Devotion",stil:"Defense",art:"human",artSk:"perception",artFeat:"Alert",bg:"soldier",plus2:"str",plus1:"con",
+    ab:{str:15,dex:10,con:13,int:8,wis:12,cha:14},sk:["insight","persuasion"],rustning:"Chain Mail",skjold:true,vaaben:["Longsword","Javelin"],mestring:["Longsword","Javelin"],spells:["Bless","Cure Wounds","Command","Heroism"],navn:"Dorrin"};
+  for(const t of ["klasse","oprindelse","evner","faerdigheder"]) assert.equal(M.bygMangler(v,t),"",t);
+  const sd=M.bygSheet(v,info);
+  assert.equal(sd.cls,"Paladin 3"); assert.equal(sd.ac,19); assert.equal(sd.hpmax,28); assert.equal(sd.ab.str,17); assert.equal(sd.spdc,"12");
+  assert.match(sd.atk,/Longsword \| \+5 \| 1d8\+3 slashing/); assert.equal(sd.mestring,"Longsword | Sap\nJavelin | Slow");
+  assert.equal(sd.slots,"1 | 3 | 0"); assert.match(sd.res,/Lay on Hands \(HP\) \| 15/); assert.ok(sd.prep.includes("Divine Smite")&&sd.prep.includes("Shield of Faith"));
+  assert.equal(sd.init,"+2"); assert.deepEqual(sd.sk.sort(),["athletics","insight","intimidation","perception","persuasion"]);
+  // alle klasser kan bygges på alle level uden fejl
+  for(const cls in M.BYG) for(let level=1;level<=20;level++) assert.ok(M.bygSheet({...v,cls,level,sub:M.BYG[cls].sub},info).hpmax>0,cls+level);
+  for(const b of Object.values(M.BYG)) for(const n of b.std) assert.ok(n>=8&&n<=15);
+  assert.equal(Object.keys(M.VAABEN).length,35);
+});
