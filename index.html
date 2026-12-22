@@ -154,6 +154,9 @@
   .velkomst img{width:72px;height:72px}
   #aften:not(:empty){margin:10px 12px 0;padding:8px 12px;text-align:center;background:url(img/pergament.jpg);border:3px double var(--gold);border-radius:6px}
   #aften p{margin:2px 0} #aften .hvem span{display:inline-block;margin:0 8px} #aften .row{justify-content:center}
+  .cs ul.mst li{display:block} .cs ul.mst small{display:block;color:var(--muted,#6b5b47)}
+  .cs .prep{display:flex;flex-wrap:wrap;gap:4px 14px}
+  .cs .doed{text-align:center} .cs .doed .row{justify-content:center;gap:16px}
   nav button .n{font-style:normal;display:inline-block;min-width:20px;margin-left:6px;padding:0 5px;border-radius:10px;background:radial-gradient(circle at 35% 28%,#e0665c,#8a2a26 70%);color:#fff;font-size:.8rem;line-height:20px;text-shadow:none;box-shadow:0 1px 3px #000}
   .cs h4,.lvl h4{font-family:'MedievalSharp',serif;font-weight:normal;letter-spacing:.06em;font-size:.95rem;border-bottom:3px double var(--gold-l)}
   .lvl h4{margin:10px 0 0;color:var(--mar-d);text-transform:uppercase}
@@ -558,10 +561,10 @@ const manglerRes=d=>{ const p=parseCls(d.cls); if(!p) return null;
     if(!x){ har.push(k); aendret=true; } else if(x.total!==k.total||x.hvile!==k.hvile){ x.total=k.total; x.hvile=k.hvile; x.brugt=Math.min(x.brugt,k.total); aendret=true; } });
   return aendret?resTekst(har):null; };
 const langHvile=d=>{ const h=hitDice(d), max=Number(d.hpmax)||0;
-  return {...d,hpcur:max||d.hpcur,hptemp:0,slots:nulSlots(d.slots),...(d.res?{res:nulRes(d.res)}:{}),...(h?{hdbrugt:0}:{}),udm:Math.max(0,(Number(d.udm)||0)-1)}; };
+  return {...d,hpcur:max||d.hpcur,hptemp:0,ds:{s:0,f:0},slots:nulSlots(d.slots),...(d.res?{res:nulRes(d.res)}:{}),...(h?{hdbrugt:0}:{}),udm:Math.max(0,(Number(d.udm)||0)-1)}; };
 const brugHitDie=(d,slag)=>{ const h=hitDice(d), cur=Number(d.hpcur)||0, max=Number(d.hpmax)||0;
   const hp=Math.min(Math.max(max,cur),cur+Math.max(0,slag+amod((d.ab||{}).con)));
-  return {sd:{...d,hpcur:hp,hdbrugt:h.brugt+1},fik:hp-cur}; };
+  return {sd:{...d,hpcur:hp,hdbrugt:h.brugt+1,...(hp>0?{ds:{s:0,f:0}}:{})},fik:hp-cur}; };
 const erPagt=d=>{ const p=parseCls(d.cls); return !!p && CLASSES[p.cls].slots==="pact"; };
 function hvilHtml(d){
   const h=hitDice(d), con=amod((d.ab||{}).con), aaben=hvil===myChar();
@@ -596,6 +599,36 @@ function tilstandHtml(d){
     <label for="udm">Udmattelse</label><select id="udm" style="width:auto">${[0,1,2,3,4,5,6].map(n=>`<option ${n===u?"selected":""}>${n}</option>`).join("")}</select>
     <span class="subtle">${u>=6?"Død.":u?`-${2*u} på alle d20-slag, fart -${String(1.5*u).replace(".",",")} m.`:""}</span></div>`;
 }
+// ---------- Weapon Mastery, feats, forberedte spells og dødssaves (5.5E) ----------
+const antalMestring=(cls,l)=>cls==="barbarian"?(l>=10?4:l>=4?3:2):cls==="fighter"?(l>=16?6:l>=10?5:l>=4?4:3):["paladin","ranger","rogue"].includes(cls)?2:0;
+const spellLinjer=t=>lines(t).map(l=>{ const i=l.indexOf(":"); return {niveau:i<0?"":l.slice(0,i).trim(),navne:(i<0?l:l.slice(i+1)).split(",").map(x=>x.trim()).filter(Boolean)}; });
+// ét dødssave-slag: nat 20 giver 1 HP, nat 1 tæller to fejl
+const doedsSlag=(ds,n)=>n===20?{hp:1,ds:{s:0,f:0}}:{ds:{s:Math.min(3,(ds?.s||0)+(n>=10?1:0)),f:Math.min(3,(ds?.f||0)+(n===1?2:n<10?1:0))}};
+let dsMsg="";
+function mestringHtml(d){
+  const p=parseCls(d.cls), max=p?antalMestring(p.cls,p.level):0, l=lines(d.mestring);
+  if(!l.length && !max) return "";
+  const hvad=Object.fromEntries(REF["Weapon Mastery"].map(([k,t])=>[k.toLowerCase(),t]));
+  return `<h4>Weapon Mastery${max?` (${l.length} af ${max})`:""}</h4>${l.length?`<ul class="mst">${l.map(x=>{ const [vaaben,m=""]=x.split("|").map(y=>y.trim()); return `<li><b>${esc(vaaben)}</b>${m?" · "+esc(m):""}<small>${esc(hvad[m.toLowerCase()]||"")}</small></li>`; }).join("")}</ul>`:`<div class="subtle">Skriv dine våben ind under Ret sheet.</div>`}`;
+}
+function spellsHtml(d){
+  const p=parseCls(d.cls), max=p&&PREP[p.cls]?PREP[p.cls][p.level]:0, prep=d.prep||[], L=spellLinjer(d.spells);
+  const valgt=L.filter(x=>x.niveau!=="0").flatMap(x=>x.navne).filter(n=>prep.includes(n)).length;
+  const tal=max&&L.some(x=>x.niveau!=="0")?`<div class="subtle">Forberedt: <b>${valgt} af ${max}</b>${valgt>max?" (for mange)":""}. Sæt flueben ved dem, du har forberedt.</div>`:"";
+  return tal+L.map(x=>`<h4>${x.niveau==="0"?"Cantrips":x.niveau?"Niveau "+esc(x.niveau):""}</h4>${x.niveau==="0"||!x.niveau?`<div class="pre">${esc(x.navne.join(", "))}</div>`:`<div class="prep">${x.navne.map(n=>`<label class="chk"><input type="checkbox" data-prep="${esc(n)}" ${prep.includes(n)?"checked":""}> ${esc(n)}</label>`).join("")}</div>`}`).join("");
+}
+function doedsHtml(d){
+  if(d.hpcur===""||d.hpcur===undefined||Number(d.hpcur)>0) return "";
+  const ds=d.ds||{s:0,f:0}, prik=(k,navn)=>`<span>${navn} ${[1,2,3].map(n=>`<input type="checkbox" data-ds="${k}" data-n="${n}" ${(ds[k]||0)>=n?"checked":""} aria-label="${navn} ${n}">`).join("")}</span>`;
+  const stand=ds.f>=3?"Død.":ds.s>=3?"Stabil.":"";
+  return `<div class="box doed"><h4>Dødssaves</h4><div class="row">${prik("s","Succes")}${prik("f","Fejl")}${stand?"":`<button class="b small" type="button" id="dsroll">Slå dødssave</button>`}</div><div role="status"><b>${stand}</b> ${esc(dsMsg)}</div></div>`;
+}
+function bindArk(load,save){
+  document.querySelectorAll("[data-prep]").forEach(c=>c.onchange=async()=>{ const d=await load(), set=new Set(d.prep||[]); c.checked?set.add(c.dataset.prep):set.delete(c.dataset.prep); await save({...d,prep:[...set]}); render(); });
+  document.querySelectorAll("[data-ds]").forEach(c=>c.onchange=async()=>{ const d=await load(), n=Number(c.dataset.n); dsMsg=""; await save({...d,ds:{...(d.ds||{s:0,f:0}),[c.dataset.ds]:c.checked?n:n-1}}); render(); });
+  const r=$("#dsroll"); if(r) r.onclick=async()=>{ r.disabled=true; const d=await load(), n=1+Math.floor(Math.random()*20), x=doedsSlag(d.ds,n);
+    dsMsg=`Du slog ${n}.${x.hp?" Du vågner med 1 HP.":""}`; await save({...d,ds:x.ds,...(x.hp?{hpcur:x.hp}:{})}); render(); };
+}
 function sheetView(d){
   const ab=d.ab||{}, pb=Number(d.prof||2), sv=d.sv||[], sk=d.sk||[];
   const skilt=(l,v)=>`<div class="skilt"><b>${esc(v)}</b><span>${l}</span></div>`;
@@ -607,7 +640,7 @@ function sheetView(d){
   const atk=lines(d.atk).map(l=>l.split("|").map(s=>s.trim())).map(a=>`<tr><td>${esc(a[0])}</td><td>${esc(a[1]||"")}</td><td>${esc(a[2]||"")}</td></tr>`).join("");
   const slots=lines(d.slots).map(l=>l.split("|").map(s=>s.trim())).map((a,i)=>`<li><span>Niveau ${esc(a[0])}</span><span><input type="number" class="slotu" data-i="${i}" value="${esc(a[2]||0)}" style="width:60px;display:inline-block"> brugt af ${esc(a[1])}</span></li>`).join("");
   const res=resRaekker(d.res).map((x,i)=>`<li><span>${esc(x.navn)} <small>(${HVILENAVN[x.hvile]})</small></span><span><input type="number" class="resu" data-i="${i}" min="0" max="${x.total}" value="${x.brugt}" style="width:60px;display:inline-block" aria-label="${esc(x.navn)} brugt"> brugt af ${x.total}</span></li>`).join("");
-  const spells=lines(d.spells).map(l=>{const i=l.indexOf(":");return `<h4>${i<0?"":(l.slice(0,i).trim()==="0"?"Cantrips":"Niveau "+esc(l.slice(0,i).trim()))}</h4><div class="pre">${esc(i<0?l:l.slice(i+1).trim())}</div>`}).join("");
+  const feats=lines(d.feats).map(l=>`<li>${esc(l)}</li>`).join("");
   return `<div class="cs">
   <div class="top">
     ${portraet(myChar())}
@@ -621,13 +654,14 @@ function sheetView(d){
       <div class="hpmidl"><span>Midlertidig</span><input type="number" id="hpt" value="${esc(d.hptemp||0)}" aria-label="Midlertidig HP"></div></div>
     <div class="skilte">${skilt("Færdigheds&shy;bonus",sg(pb))}${skilt("Initiativ",d.init)}${skilt("Fart",d.speed)}${skilt("Passiv Perception",pp)}${skilt("Hit Dice",(h=>h?`${h.rest}/${h.total} d${h.die}`:d.hd)(hitDice(d)))}</div>
   </div>
+  ${doedsHtml(d)}
   ${hvilHtml(d)}
   ${tilstandHtml(d)}
   <div class="medaljer">${abil}</div>
   <div class="cols"><div><h4>Saving throws</h4><ul>${saves}</ul><h4>Færdigheder</h4><ul>${skills}</ul></div>
-  <div>${res?`<h4>Ressourcer</h4><ul>${res}</ul>`:""}${manglerRes(d)!==null?`<div class="row" style="margin-bottom:8px"><button class="b small" type="button" id="hentres">${res?"Opdatér klassens ressourcer":"Tilføj klassens ressourcer"}</button></div>`:""}<h4>Angreb</h4>${atk?`<div class="tw"><table><tr><th>Navn</th><th>Bonus</th><th>Skade</th></tr>${atk}</table></div>`:"<div class=subtle>Ingen</div>"}<h4>Egenskaber</h4><div class="pre">${esc(d.feat)}</div><h4>Sprog og øvrige færdigheder</h4><div class="pre">${esc(d.langs)}</div></div>
+  <div>${res?`<h4>Ressourcer</h4><ul>${res}</ul>`:""}${manglerRes(d)!==null?`<div class="row" style="margin-bottom:8px"><button class="b small" type="button" id="hentres">${res?"Opdatér klassens ressourcer":"Tilføj klassens ressourcer"}</button></div>`:""}<h4>Angreb</h4>${atk?`<div class="tw"><table><tr><th>Navn</th><th>Bonus</th><th>Skade</th></tr>${atk}</table></div>`:"<div class=subtle>Ingen</div>"}${mestringHtml(d)}${feats?`<h4>Feats</h4><ul class="mst">${feats}</ul>`:""}<h4>Egenskaber</h4><div class="pre">${esc(d.feat)}</div><h4>Sprog og øvrige færdigheder</h4><div class="pre">${esc(d.langs)}</div></div>
   <div><h4>Udstyr</h4><div class="pre">${esc(d.equip)}</div>
-  <h4>Besværgelser (${esc(d.spab||"")}, DC ${esc(d.spdc||"")}, angreb ${esc(d.spatk||"")})</h4>${slots?`<ul>${slots}</ul>`:""}${spells}</div></div></div>`;
+  <h4>Besværgelser (${esc(d.spab||"")}, DC ${esc(d.spdc||"")}, angreb ${esc(d.spatk||"")})</h4>${slots?`<ul>${slots}</ul>`:""}${spellsHtml(d)}</div></div></div>`;
 }
 document.addEventListener("input",e=>{
   if(e.target.id!=="hpc") return;
@@ -658,7 +692,7 @@ function sheetForm(d){
   <label>Egenskabsscores</label><div class="ed">${ABS.map(([k,n])=>f("ab_"+k,n,ab[k],"number")).join("")}</div>
   <label>Saving throws (kryds = færdighed)</label><div class="ed">${ABS.map(([k,n])=>`<label class="chk"><input type="checkbox" id="sv_${k}" ${sv.includes(k)?"checked":""}> ${n}</label>`).join("")}</div>
   <label>Færdigheder (kryds = færdighed)</label><div class="ed">${SKILLS.map(([k,n])=>`<label class="chk"><input type="checkbox" id="sk_${k}" ${sk.includes(k)?"checked":""}> ${n}</label>`).join("")}</div>
-  ${ta("atk","Angreb",d.atk,"én pr. linje: Navn | bonus | skade")}${ta("feat","Egenskaber",d.feat)}${ta("langs","Sprog og øvrige færdigheder",d.langs)}${ta("equip","Udstyr",d.equip)}
+  ${ta("atk","Angreb",d.atk,"én pr. linje: Navn | bonus | skade")}${ta("mestring","Weapon Mastery",d.mestring,"én pr. linje: Våben | egenskab, fx Longsword | Sap")}${ta("feats","Feats",d.feats,"én pr. linje: Navn: hvad det gør")}${ta("feat","Egenskaber",d.feat)}${ta("langs","Sprog og øvrige færdigheder",d.langs)}${ta("equip","Udstyr",d.equip)}
   <div class="ed">${f("spab","Spellcasting-evne",d.spab)}${f("spdc","Spell save DC",d.spdc)}${f("spatk","Spell attack",d.spatk)}</div>
   ${ta("res","Ressourcer",d.res,"én pr. linje: navn | total | brugt | lang, kort eller kort1")}${ta("slots","Spell slots",d.slots,"én pr. linje: niveau | total | brugt")}${ta("spells","Besværgelser",d.spells,"én pr. linje: 0: cantrip1, cantrip2")}
   <div class="row"><button class="b" type="submit">Gem sheet</button><button class="b red" type="button" id="scancel">Annuller</button></div><div class="err" id="ser"></div></form>`;
@@ -669,7 +703,7 @@ function sheetCollect(){
   const ab={}; ABS.forEach(([k])=>ab[k]=n("ab_"+k));
   return {name:g("name"),cls:g("cls"),race:g("race"),bg:g("bg"),align:g("align"),prof:n("prof"),ac:n("ac"),init:g("init"),speed:g("speed"),hpmax:n("hpmax"),hpcur:n("hpcur"),hptemp:n("hptemp"),hd:g("hd"),ab,
     sv:ABS.map(([k])=>k).filter(k=>document.getElementById("sv_"+k).checked), sk:SKILLS.map(([k])=>k).filter(k=>document.getElementById("sk_"+k).checked),
-    atk:g("atk"),feat:g("feat"),langs:g("langs"),equip:g("equip"),spab:g("spab"),spdc:g("spdc"),spatk:g("spatk"),res:g("res"),slots:g("slots"),spells:g("spells")};
+    atk:g("atk"),mestring:g("mestring"),feats:g("feats"),feat:g("feat"),langs:g("langs"),equip:g("equip"),spab:g("spab"),spdc:g("spdc"),spatk:g("spatk"),res:g("res"),slots:g("slots"),spells:g("spells")};
 }
 
 // ---------- Views ----------
@@ -772,6 +806,7 @@ bind.helt=()=>{
   const gl=$("#glvl"); if(gl) gl.onclick=async()=>{ await setDoc(ref(),{levelup:!!gl.dataset.on},{merge:true}); render(); };
   bindLvl();
   bindHvil(load,d=>setDoc(ref(),{sd:d},{merge:true}));
+  bindArk(load,d=>setDoc(ref(),{sd:d},{merge:true}));
   const bf=$("#bf"); if(bf) bf.onsubmit=async ev=>{ev.preventDefault(); await setDoc(ref(),{bio:$("#bt").value},{merge:true}); render();};
   const qs=async()=>{const s=await getDoc(ref()); return (s.exists()&&s.data().qs)||[];};
   const qf=$("#qf"); if(qf) qf.onsubmit=async ev=>{ev.preventDefault(); const q=await qs(); q.push({t:$("#qt").value,a:""}); await setDoc(ref(),{qs:q},{merge:true}); render();};
@@ -779,7 +814,7 @@ bind.helt=()=>{
   const c=$("#scancel"); if(c) c.onclick=()=>{sheetEdit=false;render();};
   const f=$("#sheetf"); if(f) f.onsubmit=async ev=>{ev.preventDefault();
     try{ await setDoc(ref(),{sd:sheetCollect()},{merge:true}); sheetEdit=false; render(); }catch(x){ $("#ser").textContent="Fejl: "+x.message; } };
-  const hp=$("#hpc"); if(hp) hp.onchange=async()=>{ const d=await load(); d.hpcur=Number(hp.value); await setDoc(ref(),{sd:d},{merge:true}); };
+  const hp=$("#hpc"); if(hp) hp.onchange=async()=>{ const d=await load(), foer=Number(d.hpcur)||0; d.hpcur=Number(hp.value); if(d.hpcur>0) d.ds={s:0,f:0}; dsMsg=""; await setDoc(ref(),{sd:d},{merge:true}); if((foer<=0)!==(d.hpcur<=0)) render(); };
   const ht=$("#hpt"); if(ht) ht.onchange=async()=>{ const d=await load(); d.hptemp=Number(ht.value); await setDoc(ref(),{sd:d},{merge:true}); };
   const felt=async(k,v)=>{ const d=await load(); await setDoc(ref(),{sd:{...d,[k]:v}},{merge:true}); render(); };
   const insp=$("#insp"); if(insp) insp.onchange=()=>felt("insp",insp.checked);
@@ -1074,7 +1109,7 @@ function trEnd(){
 function pcToSheet(c){
   if(c.kind!=="pc"||!c.char||!party[c.char]) return;
   const hp=Number(c.hp)||0; if(Number(party[c.char].hpcur)===hp) return;
-  setDoc(doc(db,"characters",c.char),{sd:{hpcur:hp}},{merge:true}).catch(e=>alert("Kunne ikke gemme HP på sheetet: "+e.message));
+  setDoc(doc(db,"characters",c.char),{sd:{hpcur:hp,...(hp>0?{ds:{s:0,f:0}}:{})}},{merge:true}).catch(e=>alert("Kunne ikke gemme HP på sheetet: "+e.message));
 }
 VIEWS.encounter=async()=>{
   await trLoad();
@@ -1854,7 +1889,8 @@ function levelUp(d,o){
     if(String(d.spatk??"").trim()!=="" && !isNaN(Number(d.spatk))) out.spatk=sg(Number(d.spatk)+delta);
     else if(gotNow) out.spatk=sg(pb+amod(ab[C.cast]));
   }
-  const add=[o.features,o.feat?"Feat: "+o.feat:""].map(x=>String(x||"").trim()).filter(Boolean).join("\n");
+  if(o.feat) out.feats=[String(d.feats||"").trim(),o.feat].filter(Boolean).join("\n");
+  const add=[o.features].map(x=>String(x||"").trim()).filter(Boolean).join("\n");
   if(add) out.feat=(String(d.feat||"").trim()?String(d.feat).trim()+"\n\n":"")+"Level "+n+":\n"+add;
   if(o.spells!==undefined) out.spells=o.spells;
   if(o.atk!==undefined) out.atk=o.atk;
