@@ -3042,7 +3042,7 @@ function bygMagiTrin(v){
   }
   bygFeats(v).filter(f=>f.startsWith("Magic Initiate")).forEach(f=>{ const liste_=f.match(/\((\w+)\)/)?.[1]||"Wizard", valgt=v.mi[f]||[], c=valgt.filter(n=>bygInfo(n)===0), s=valgt.filter(n=>bygInfo(n)===1);
     ud.push(`<h4>${esc(f)}</h4><p><b>Cantrips: ${c.length} af 2</b></p>`+bSpellValg("mi:"+f,spellsFor(liste_,0),c,2)+`<p><b>Level 1: ${s.length} af 1</b></p>`+bSpellValg("mi:"+f,spellsFor(liste_,1),s,1)); });
-  return `<p class="subtle">Listen viser de frie regler. Tryk på ? for at læse. Spells fra bøgerne skriver du ind bagefter under Ret sheet.</p>`+ud.join("");
+  return `<p class="subtle">Listen viser kun de frie regler, ikke alle magier fra Player's Handbook. Mangler du en, så skriv navnet i feltet "Andre fra bøgerne" under det rigtige niveau; den tæller med i antallet. Tryk på ? for at læse.${bygFeats(v).some(f=>f.startsWith("Magic Initiate"))?" Under Magic Initiate skriver du den ind bagefter under Ret sheet.":""}</p>`+ud.join("");
 }
 function bygGemTrin(v){
   const sd=bygSheet(v,bygInfo), mangler=bygTrin(v).map(([k])=>bygMangler(v,k)).filter(Boolean);
