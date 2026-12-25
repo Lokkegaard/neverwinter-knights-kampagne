@@ -804,7 +804,7 @@ function bindTid(load,save){
     await save(x.sd);
     if((d.tid||[]).length||(d.condr||[]).length){ if(x.udlobet.length) tidMsg="Udløbet: "+x.udlobet.join(", ")+"."; render(); }
   }).catch(e=>console.warn("Runder:",e.message)); };
-  kampFoelg();
+  kampFoelg?.();
   const gem=async f=>{ const d=await load(); await save(f(d)); render(); };
   const res=f=>gem(d=>{ const r=resRaekker(d.res); f(r); return {...d,res:resTekst(r)}; });
   const nr=$("#nyrunde"); if(nr) nr.onclick=()=>gem(d=>{ const x=nyRunde(d); tidMsg=x.udlobet.length?"Udløbet: "+x.udlobet.join(", ")+".":"En runde er gået."; return x.sd; });
