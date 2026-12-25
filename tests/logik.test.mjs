@@ -29,6 +29,19 @@ test("trackerens tilstande tæller ned pr. runde og ikke dobbelt",()=>{
   trStep(T,-1); trStep(T,1); assert.equal(c.condr[0].r,1);
   assert.deepEqual(trStep(T,1),["Goblin: Forgiftet"]); assert.deepEqual(c.cond,["Liggende"]);
 });
+test("pung med platin og elektrum",()=>{
+  const {brug,delPung}=blok("purse","brug,delPung"), m=(pp,gp,ep,sp,cp)=>({pp,gp,ep,sp,cp});
+  assert.deepEqual(brug(m(1,0,0,0,0),m(0,3,0,0,0)),m(0,7,0,0,0));
+  assert.deepEqual(brug({gp:2},m(0,0,1,0,0)),m(0,1,0,5,0));
+  assert.equal(brug(m(0,1,0,0,0),m(1,0,0,0,0)),null);
+  assert.deepEqual(delPung(m(1,0,1,0,0),3),{del:m(0,3,0,5,0),rest:m(0,0,0,0,0)});
+});
+test("skade tager midlertidig HP først, og helbredelse stopper ved max",()=>{
+  const {hpAendring,acNu}=blok("hp","hpAendring,acNu"), d={hpcur:20,hpmax:25,hptemp:5};
+  const a=hpAendring(d,8,true); assert.equal(a.hpcur,17); assert.equal(a.hptemp,0);
+  assert.equal(hpAendring(a,100,true).hpcur,0); assert.equal(hpAendring(a,100,false).hpcur,25);
+  assert.equal(acNu({ac:16,actemp:2}),18); assert.equal(acNu({ac:""}),"");
+});
 test("sværhed efter XP-budget",()=>{
   const {trSvaerhed}=blok("tracker","trSvaerhed"), m=xp=>({kind:"monster",name:"x",xp});
   assert.equal(trSvaerhed([m(400)],[3,3,3]).ord,"Lav"); assert.equal(trSvaerhed([m(600)],[3,3,3]).ord,"Moderat"); assert.equal(trSvaerhed([m(1100)],[3,3,3]).ord,"Høj");

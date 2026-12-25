@@ -127,7 +127,8 @@ service cloud.firestore {
       function egen() { return member() && (id == 'faelles' || id == myChar()); }
       function gyldig() {
         let p = request.resource.data;
-        return id in ['faelles','dorin','rosilys','saelos'] && p.keys().hasOnly(['gp','sp','cp'])
+        return id in ['faelles','dorin','rosilys','saelos'] && p.keys().hasOnly(['pp','gp','ep','sp','cp'])
+          && (!('pp' in p) || (p.pp is int && p.pp >= 0)) && (!('ep' in p) || (p.ep is int && p.ep >= 0))
           && p.gp is int && p.gp >= 0 && p.sp is int && p.sp >= 0 && p.cp is int && p.cp >= 0;
       }
       allow read: if isDm() || egen();

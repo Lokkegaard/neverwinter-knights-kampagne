@@ -52,4 +52,8 @@ test("en spiller kan ikke udgive sig for en anden",async()=>{
   await nej(setDoc(doc(d,"aften/rosilys"),{svar:"ja",dato:"2027-01-02"}));
   await nej(setDoc(doc(d,"chats/dorin/messages/falsk"),{from:"dm",body:"x",created:1,read:false}));
   await nej(deleteDoc(doc(d,"notes/alle")));
+  await ja(setDoc(doc(d,"purse/dorin"),{pp:1,gp:2,ep:3,sp:0,cp:0}));
+  await ja(setDoc(doc(d,"purse/dorin"),{gp:2,sp:0,cp:0}));
+  await nej(setDoc(doc(d,"purse/dorin"),{pp:-1,gp:2,ep:0,sp:0,cp:0}));
+  await nej(setDoc(doc(d,"purse/rosilys"),{pp:1,gp:2,ep:3,sp:0,cp:0}));
 });
