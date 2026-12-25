@@ -1723,6 +1723,18 @@ async function kortVis(paa){
   } else { await setDoc(doc(db,"live","map"),{on:false}); await deleteDoc(doc(db,"live","mapimg")); }
   await setDoc(doc(db,"dm","map"),{...cfg,on:paa});
 }
+async function kortGemBillede(img){
+  const i=new Image(); i.src=img; await i.decode(); await setDoc(doc(db,"dm","mapimg"),{img});
+  return {ratio:i.naturalHeight/i.naturalWidth,iid:trId()};
+}
+// Et eventyrkort bliver til kampkort. Det er skjult for spillerne, til DM viser det.
+async function kortNytBillede(img){
+  const gammel=(await getDoc(doc(db,"dm","map"))).data();
+  if(gammel?.on) await kortVis(false);
+  const {ratio,iid}=await kortGemBillede(img);
+  await setDoc(doc(db,"dm","map"),{on:false,cols:gammel?.cols||24,ratio,iid});
+  await kortSync();
+}
 const brikInd=t=>t.kind==="pc"?(PORTRAETTER[t.char]?`<img src="${PORTRAETTER[t.char]}" alt="">`:`<b>${esc(t.name[0])}</b>`):`<b>${esc(t.name.split(" ").filter(w=>!/^\d+$/.test(w)).map(w=>w[0]).join("").slice(0,2))}${esc((t.name.match(/\d+$/)||[""])[0])}</b>`;
 const maaFlytte=t=>isDm()||(!!myChar()&&t.char===myChar());
 function kortTegn(){
@@ -1748,7 +1760,7 @@ async function kortStyrTegn(){
     <label for="kkilde">Billede fra biblioteket</label><select id="kkilde"><option value="">${c&&c.iid?"Behold det nuværende":"Vælg …"}</option>${kilder.map(([v,l])=>`<option value="${esc(v)}">${esc(l)}</option>`).join("")}</select>
     <label for="kfil">eller upload et billede</label><input type="file" id="kfil" accept="image/*">
     <label for="kcols">Felter i bredden (1 felt = 1,5 m)</label><input type="number" id="kcols" min="5" max="100" value="${c?.cols||24}" style="width:90px">
-    <div class="row"><button class="b" type="submit">Gem kortet</button>${c&&c.iid?`<button class="b red" type="button" data-kvis="${c.on?"":"1"}">${c.on?"Skjul for spillerne":"Vis for spillerne"}</button><button class="b small red" type="button" data-kfjern>Fjern kortet</button>`:""}</div><div class="err" id="kerr" role="status"></div></form></details>${c&&c.iid?`<p class="subtle">${c.on?"Spillerne kan se kortet.":"Kun du kan se kortet."}</p>`:""}`;
+    <div class="row"><button class="b" type="submit">Gem kortet</button>${c&&c.iid?`<button class="b small red" type="button" data-kfjern>Fjern kortet</button>`:""}</div><div class="err" id="kerr" role="status"></div></form></details>${c&&c.iid?`<div class="row"><button class="b${c.on?" red":""}" type="button" data-kvis="${c.on?"":"1"}">${c.on?"Skjul for spillerne":"Vis for spillerne"}</button><span class="subtle">${c.on?"Spillerne kan se kortet.":"Kun du kan se kortet."}</span></div>`:""}`;
 }
 // Starter lytterne og returnerer en funktion, der stopper dem igen
 function bindKort(dm){
@@ -1798,7 +1810,7 @@ function bindKort(dm){
       let img=f?(await packImage(f)).full:sti?(await getDoc(doc(db,...sti.split("/")))).data().img:"";
       if(!img&&!K.cfg?.iid){ $("#kerr").textContent="Vælg et billede først."; knap.disabled=false; return; }
       let ratio=K.cfg?.ratio, iid=K.cfg?.iid;
-      if(img){ const i=new Image(); i.src=img; await i.decode(); ratio=i.naturalHeight/i.naturalWidth; iid=trId(); await setDoc(doc(db,"dm","mapimg"),{img}); }
+      if(img){ ({ratio,iid}=await kortGemBillede(img)); }
       await setDoc(doc(db,"dm","map"),{on:!!K.cfg?.on,cols,ratio,iid});
       await kortSync(); if(K.cfg?.on) await kortVis(true);
       knap.disabled=false;
@@ -2038,7 +2050,7 @@ function advSceneHtml(sc){
   const checks=(sc.checks||[]).length?`<h4>Checks</h4><table><tr><th>DC</th><th>Check</th></tr>${sc.checks.map(c=>`<tr><td>${esc(c.dc)}</td><td>${esc(c.t)}</td></tr>`).join("")}</table>`:"";
   const encs=(sc.encounters||[]).map((en,i)=>`<div class="entry"><div class="head"><h3>${esc(en.name)}</h3><button class="b small" data-aenc="${i}">Send til kamp</button></div>${en.tactics?`<p>${esc(en.tactics)}</p>`:""}<div class="trw"><table><tr><th>Væsen</th><th>Antal</th><th>HP</th><th>AC</th><th>Init</th><th>Angreb og særtræk</th></tr>${(en.monsters||[]).map(m=>`<tr><td>${esc(m.name)}</td><td>${esc(m.count||1)}</td><td>${esc(m.hp)}</td><td>${esc(m.ac)}</td><td>${sg(Number(m.bonus)||0)}</td><td style="white-space:normal">${esc(m.stat||"")}</td></tr>`).join("")}</table></div></div>`).join("");
   const loot=(sc.loot||[]).length?`<h4>Fund</h4><table><tr><th>Genstand</th><th>Antal</th><th>Note</th><th></th></tr>${sc.loot.map((l,i)=>`<tr><td>${esc(l.item)}</td><td>${esc(l.qty||1)}</td><td>${esc(l.note||"")}</td><td>${given[sc.id+":"+i]?`<span class="subtle">Tilføjet</span>`:`<button class="b small" data-aloot="${i}">Giv til gruppen</button>`}</td></tr>`).join("")}</table>`:"";
-  const maps=(sc.maps||[]).map(k=>(A.maps||[]).find(m=>m.key===k)).filter(Boolean).map(m=>`<div class="hc"><div class="th"><img src="${esc(m.th)}" alt=""></div><h4>${esc(m.title)}</h4><div class="row"><button class="b small" data-aview="${esc(m.key)}">Se kort</button>${m.dm?`<span class="subtle">Kun DM</span>`:`<button class="b small" data-amap="${esc(m.key)}">Vis for spillerne</button>`}</div></div>`).join("");
+  const maps=(sc.maps||[]).map(k=>(A.maps||[]).find(m=>m.key===k)).filter(Boolean).map(m=>`<div class="hc"><div class="th"><img src="${esc(m.th)}" alt=""></div><h4>${esc(m.title)}</h4><div class="row"><button class="b small" data-aview="${esc(m.key)}">Se kort</button>${m.dm?`<span class="subtle">Kun DM</span>`:`<button class="b small" data-amap="${esc(m.key)}">Vis for spillerne</button><button class="b small" data-akamp="${esc(m.key)}">Brug som kampkort</button>`}</div></div>`).join("");
   return `<div class="head"><h3>${esc(sc.title)}</h3><label class="subtle"><input type="checkbox" data-adone ${done?"checked":""}> Overstået</label></div><div class="subtle">${esc(sc.group||"")}</div>
   ${reads}${advParas(sc.dm)}${checks}${encs}${loot}${maps?`<h4>Kort</h4><div class="hcards">${maps}</div>`:""}`;
 }
@@ -2087,6 +2099,7 @@ function advAct(t,redraw){
   if(d.ahide!==undefined) return advRun(async()=>{ await hideShow(); advSay("Spillerne ser ikke længere noget."); });
   if(d.aread!==undefined) return advRun(async()=>{ const r=scene().reads[Number(d.aread)]; await advShow(scene().title,"handout",r.t,""); advSay("Vist for spillerne: "+scene().title); });
   if(d.amap!==undefined) return advRun(async()=>{ const m=A.maps.find(x=>x.key===d.amap); await advShow(m.title,"kort","",await advMapImg(m.key)); advSay("Vist for spillerne: "+m.title); });
+  if(d.akamp!==undefined) return advRun(async()=>{ await kortNytBillede(await advMapImg(d.akamp)); view="encounter"; render(); });
   if(d.aview!==undefined) return advRun(async()=>{ const img=await advMapImg(d.aview), o=document.createElement("div"); o.id="dmov"; o.innerHTML=`<img src="${esc(img)}" alt="">`; o.onclick=()=>o.remove(); document.body.appendChild(o); });
   if(d.aenc!==undefined) return advRun(async()=>{ const en=scene().encounters[Number(d.aenc)]; const n=await advSend(en); advSay(`${n} væsener lagt i trackeren (spillerne ser intet, før du starter kampen).`); drawCombat(); });
   if(d.aloot!==undefined) return advRun(async()=>{ const i=Number(d.aloot), sc=scene(), l=sc.loot[i];
