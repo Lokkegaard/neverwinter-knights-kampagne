@@ -128,6 +128,7 @@
   footer{text-align:center;padding:12px 10px 2px;font-size:.78rem;color:#bfa476}
   /* ---------- Rustik finish ---------- */
   ::selection{background:#d9b25f;color:#2b2016}
+  #somspiller{position:fixed;left:0;right:0;bottom:0;z-index:55;padding:8px 12px;text-align:center;background:#2b1c10;color:#fbeecb;border-top:3px solid var(--gold)} #somspiller a{color:#ffd98a;margin-left:6px}
   html{scrollbar-color:#8a6434 #24170c}
   input,select,textarea{accent-color:var(--mar)}
   .entry,.hc,.gc,details.ref,form.f,table,.box,.readbox{background:var(--card)}
@@ -404,7 +405,7 @@
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendPasswordResetEmail,signOut} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import {getFirestore,collection,doc,getDoc,setDoc,addDoc,updateDoc,deleteDoc,query,where,getDocs,onSnapshot,runTransaction,orderBy,limit} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import {getFirestore,collection,doc,getDoc,setDoc as fsSet,addDoc as fsAdd,updateDoc as fsUpdate,deleteDoc as fsDelete,query,where,getDocs,onSnapshot,runTransaction as fsTransaktion,orderBy,limit} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 const app = initializeApp({
   apiKey:"AIzaSyBq-UH7dJLt28Q9FPZbjpky9sEAxNbRzZo",
@@ -427,6 +428,10 @@ let user=null, profile=null, view="historie", asChar=null;
 const $ = s => document.querySelector(s);
 const esc = s => String(s??"").replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const isDm = () => profile && profile.role==="dm";
+// "Vis som spiller": DM ser siden som en helt (?som=dorin). Intet skrives til databasen imens.
+let somSpiller="";
+const skriv=f=>(...a)=>somSpiller?Promise.resolve({id:"vis"}):f(...a);
+const setDoc=skriv(fsSet), addDoc=skriv(fsAdd), updateDoc=skriv(fsUpdate), deleteDoc=skriv(fsDelete), runTransaction=skriv(fsTransaktion);
 const myChar = () => isDm() ? asChar : profile.character;
 const docs = async q => (await getDocs(q)).docs.map(d=>({id:d.id,...d.data()}));
 
@@ -461,12 +466,17 @@ onAuthStateChanged(auth, async u=>{
     const ref=doc(db,"users",u.uid); let s=await getDoc(ref);
     if(!s.exists()){ await setDoc(ref,{role:"pending",character:"",email:u.email}); s=await getDoc(ref); }
     profile=s.data();
+    const som=new URLSearchParams(location.search).get("som");
+    somSpiller=profile.role==="dm"&&CHARS[som]?som:"";
+    if(somSpiller) profile={...profile,role:"player",character:somSpiller};
   }catch(e){ return $("#main").innerHTML=`<div class="box">Fejl: ${esc(e.message)}</div>`; }
   start();
 });
 
 function start(){
-  $("#who").innerHTML = `<details class="menu"><summary class="b small">Menu</summary><div><p>${esc(user.email)} ${isDm()?"(DM)":profile.character?"("+esc(CHARS[profile.character])+")":""}</p><label class="chk"><input type="checkbox" id="fys" ${fysisk()?"checked":""}> Jeg slår selv terningerne</label><button type="button" class="b small" id="out">Log ud</button></div></details>`;
+  $("#who").innerHTML = `<details class="menu"><summary class="b small">Menu</summary><div><p>${esc(user.email)} ${isDm()?"(DM)":profile.character?"("+esc(CHARS[profile.character])+")":""}</p><label class="chk"><input type="checkbox" id="fys" ${fysisk()?"checked":""}> Jeg slår selv terningerne</label>${isDm()?`<p>Vis som spiller:<br>${Object.keys(CHARS).map(k=>`<a href="?som=${k}">${esc(CHARS[k])}</a>`).join(" · ")}</p>`:""}<button type="button" class="b small" id="out">Log ud</button></div></details>`;
+  $("#somspiller")?.remove();
+  if(somSpiller) document.body.insertAdjacentHTML("beforeend",`<div id="somspiller" role="status">Du ser siden som ${esc(CHARS[somSpiller])}. Intet bliver gemt. <a href="${esc(location.pathname)}">Tilbage til DM</a></div>`);
   $("#fys").onchange=e=>{ try{ localStorage.setItem("fysisk",e.target.checked?"1":""); }catch{} };
   $("#out").onclick=()=>signOut(auth);
   if(profile.role==="pending"){
@@ -491,7 +501,7 @@ function start(){
   $("#sub").onclick=e=>{const b=e.target.closest("button[data-v]"); if(b) go(b.dataset.v);};
   render();
   const spoerg=()=>{ if(!isDm() && profile.character) askQuestions(); };
-  if(profile.role==="player" && !velkomstSet()) velkomst(spoerg); else spoerg();
+  if(profile.role==="player" && !somSpiller && !velkomstSet()) velkomst(spoerg); else spoerg();
   if(profile.role==="player") watchShow();
   watchBadges();
   drawLogPill();
@@ -1295,7 +1305,7 @@ VIEWS.noter=async()=>{
   const me=isDm()?"":profile.character||"";
   if(isDm()) noteList=(await docs(collection(db,"notes"))).map(n=>({...n,src:"delt"}));
   else{
-    const [own,...r]=await Promise.all([docs(diary()),...(me?[
+    const [own,...r]=await Promise.all([somSpiller?[]:docs(diary()),...(me?[
       docs(query(collection(db,"notes"),where("author","==",me))),
       docs(query(collection(db,"notes"),where("visibility","==","all"))),
       docs(query(collection(db,"notes"),where("visibility","==","shared"),where("sharedWith","array-contains",me)))]:[])]);

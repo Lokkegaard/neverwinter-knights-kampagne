@@ -26,6 +26,8 @@ Siden går efter D&D 5.5E (2024-reglerne). Hvile, ressourcer og hurtigreference 
 - Nye funktioner lægges ind i en eksisterende side, ikke i en ny fane. Formularer foldes bag en "+"-knap (`fold()`).
 - Noter: "Kun mig" gemmes i `diaries`, alt andet i `notes`. Flyttes en note fra "Kun mig" til delt, skal spilleren bekræfte.
 
+- "Vis som spiller" (DM's menu, `?som={helt}`): siden kører med spillerens rolle og forespørgsler, og alle skrivninger er slået fra (`skriv()`). Nye skrivninger skal bruge `setDoc`/`addDoc`/`updateDoc`/`deleteDoc`/`runTransaction`-omslagene, ikke `fs*` direkte.
+
 ## Regler for indhold (vigtigt)
 - Al tekst på dansk, med korrekte æ, ø, å. Ingen lange tankestreger (em dashes).
 - Journalindlæg skrives som dagbog i datid med "jeg" og "vi", uden at sige hvilken karakter der skriver.
