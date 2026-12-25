@@ -29,6 +29,13 @@ test("trackerens tilstande tæller ned pr. runde og ikke dobbelt",()=>{
   trStep(T,-1); trStep(T,1); assert.equal(c.condr[0].r,1);
   assert.deepEqual(trStep(T,1),["Goblin: Forgiftet"]); assert.deepEqual(c.cond,["Liggende"]);
 });
+test("kortets tern findes og fyldes ud til hele felter",()=>{
+  const {findGitter,gitterTilpas}=blok("gitter","findGitter,gitterTilpas"), w=600, h=400, L=new Float32Array(w*h).fill(180);
+  for(let y=0;y<h;y++) for(let x=0;x<w;x++) if(x%40===10||y%40===10) L[y*w+x]=120;
+  const t=gitterTilpas(findGitter(L,w,h),w,h);
+  assert.ok(Math.abs(t.s-40)<.5); assert.equal(t.cols,16); assert.equal(t.rows,11); assert.ok(Math.abs(t.dx-30)<1.5);
+  assert.equal(gitterTilpas(findGitter(new Float32Array(w*h).fill(180),w,h),w,h),null);
+});
 test("pung med platin og elektrum",()=>{
   const {brug,delPung}=blok("purse","brug,delPung"), m=(pp,gp,ep,sp,cp)=>({pp,gp,ep,sp,cp});
   assert.deepEqual(brug(m(1,0,0,0,0),m(0,3,0,0,0)),m(0,7,0,0,0));

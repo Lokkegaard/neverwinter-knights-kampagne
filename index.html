@@ -1723,16 +1723,70 @@ async function kortVis(paa){
   } else { await setDoc(doc(db,"live","map"),{on:false}); await deleteDoc(doc(db,"live","mapimg")); }
   await setDoc(doc(db,"dm","map"),{...cfg,on:paa});
 }
+// <gitter-logic>
+// Finder gitteret i et kort: tynde, mørke streger med fast afstand. L = gråtoner (w*h).
+function gitterProfil(L,w,h,lodret){
+  const n=lodret?w:h, m=lodret?h:w, p=new Float64Array(n);
+  for(let i=2;i<n-2;i++){ let s=0;
+    for(let j=0;j<m;j++){ const k=lodret?j*w+i:i*w+j, d=lodret?2:2*w, v=(L[k-d]+L[k+d])/2-L[k]; if(v>2) s+=Math.min(v,40); }
+    p[i]=s/m; }
+  return p;
+}
+function gitterFase(p,s){
+  let bedst={v:-1,o:0};
+  for(let o=0;o<s;o+=.5){ let sum=0,n=0;
+    for(let x=o;x<p.length-1;x+=s){ const i=Math.round(x); sum+=Math.max(p[i-1]||0,p[i],p[i+1]||0); n++; }
+    if(n>2&&sum/n>bedst.v) bedst={v:sum/n,o}; }
+  return bedst;
+}
+function findGitter(L,w,h){
+  const px=gitterProfil(L,w,h,true), py=gitterProfil(L,w,h,false);
+  // baggrunden er det, man ville ramme tilfældigt (bedste af tre nabopunkter)
+  const bund=p=>{ let s=0; for(let i=1;i<p.length-1;i++) s+=Math.max(p[i-1],p[i],p[i+1]); return s/(p.length-2); };
+  const bx=bund(px)||1, by=bund(py)||1, alle=[];
+  for(let s=Math.max(12,w/100);s<=w/8;s+=.1){ const x=gitterFase(px,s), y=gitterFase(py,s); alle.push({s,ox:x.o,oy:y.o,styrke:(x.v/bx+y.v/by)/2}); }
+  const top=Math.max(...alle.map(a=>a.styrke));
+  const gode=alle.filter(a=>a.styrke>=top*.72), foerste=gode[0];
+  const nabo=gode.filter(a=>a.s<foerste.s*1.04).sort((a,b)=>b.styrke-a.styrke)[0];
+  return nabo;
+}
+// Hvor mange felter kortet har, og hvor meget det skal skubbes, så stregerne passer med kanten. Null = intet tydeligt gitter.
+function gitterTilpas(r,w,h){
+  if(!r||r.styrke<2.9||w/r.s>80||w/r.s<5) return null;
+  const skub=o=>{ let m=o%r.s; if(m>r.s/2) m-=r.s; return Math.abs(m)<r.s*.1?0:(r.s-m)%r.s; };
+  const dx=skub(r.ox), dy=skub(r.oy);
+  return {s:r.s,dx,dy,cols:Math.ceil((w+dx)/r.s-.15),rows:Math.ceil((h+dy)/r.s-.15)};
+}
+// </gitter-logic>
+let kortBesked="";
+// Måler billedets tern og fylder ud i kanten, så der går et helt antal felter op.
+async function kortGitter(img){
+  const i=new Image(); i.src=img; await i.decode();
+  const W=i.naturalWidth, H=i.naturalHeight, f=Math.min(1,1800/W), w=Math.round(W*f), h=Math.round(H*f);
+  const c=document.createElement("canvas"), g=c.getContext("2d",{willReadFrequently:true});
+  c.width=w; c.height=h; g.drawImage(i,0,0,w,h);
+  const d=g.getImageData(0,0,w,h).data, L=new Float32Array(w*h); for(let k=0;k<w*h;k++) L[k]=.3*d[4*k]+.59*d[4*k+1]+.11*d[4*k+2];
+  const t=gitterTilpas(findGitter(L,w,h),w,h);
+  if(!t||t.cols>100) return {img,ratio:H/W,cols:0};
+  const ud={img,ratio:t.rows/t.cols,cols:t.cols,rows:t.rows}, nw=Math.round(t.cols*t.s/f), nh=Math.round(t.rows*t.s/f);
+  if(t.dx||t.dy||Math.abs(nw-W)>t.s/f*.15||Math.abs(nh-H)>t.s/f*.15){
+    c.width=nw; c.height=nh; g.fillStyle="#1d1007"; g.fillRect(0,0,nw,nh); g.drawImage(i,t.dx/f,t.dy/f);
+    for(const q of [.85,.7,.55,.4]){ ud.img=c.toDataURL("image/jpeg",q); if(ud.img.length<850000) break; }
+  }
+  return ud;
+}
 async function kortGemBillede(img){
-  const i=new Image(); i.src=img; await i.decode(); await setDoc(doc(db,"dm","mapimg"),{img});
-  return {ratio:i.naturalHeight/i.naturalWidth,iid:trId()};
+  const g=await kortGitter(img); await setDoc(doc(db,"dm","mapimg"),{img:g.img});
+  kortBesked=g.cols?`Kortets tern er fundet: ${g.cols} × ${g.rows} felter.`:"Kortet har intet tydeligt gitter: tjek antallet af felter under opsætning.";
+  if(K) K.msg=kortBesked;
+  return {ratio:g.ratio,cols:g.cols,iid:trId()};
 }
 // Et eventyrkort bliver til kampkort. Det er skjult for spillerne, til DM viser det.
 async function kortNytBillede(img){
   const gammel=(await getDoc(doc(db,"dm","map"))).data();
   if(gammel?.on) await kortVis(false);
-  const {ratio,iid}=await kortGemBillede(img);
-  await setDoc(doc(db,"dm","map"),{on:false,cols:gammel?.cols||24,ratio,iid});
+  const {ratio,iid,cols}=await kortGemBillede(img);
+  await setDoc(doc(db,"dm","map"),{on:false,cols:cols||gammel?.cols||24,ratio,iid});
   await kortSync();
 }
 const brikInd=t=>t.kind==="pc"?(PORTRAETTER[t.char]?`<img src="${PORTRAETTER[t.char]}" alt="">`:`<b>${esc(t.name[0])}</b>`):`<b>${esc(t.name.split(" ").filter(w=>!/^\d+$/.test(w)).map(w=>w[0]).join("").slice(0,2))}${esc((t.name.match(/\d+$/)||[""])[0])}</b>`;
@@ -1760,11 +1814,11 @@ async function kortStyrTegn(){
     <label for="kkilde">Billede fra biblioteket</label><select id="kkilde"><option value="">${c&&c.iid?"Behold det nuværende":"Vælg …"}</option>${kilder.map(([v,l])=>`<option value="${esc(v)}">${esc(l)}</option>`).join("")}</select>
     <label for="kfil">eller upload et billede</label><input type="file" id="kfil" accept="image/*">
     <label for="kcols">Felter i bredden (1 felt = 1,5 m)</label><input type="number" id="kcols" min="5" max="100" value="${c?.cols||24}" style="width:90px">
-    <div class="row"><button class="b" type="submit">Gem kortet</button>${c&&c.iid?`<button class="b small red" type="button" data-kfjern>Fjern kortet</button>`:""}</div><div class="err" id="kerr" role="status"></div></form></details>${c&&c.iid?`<div class="row"><button class="b${c.on?" red":""}" type="button" data-kvis="${c.on?"":"1"}">${c.on?"Skjul for spillerne":"Vis for spillerne"}</button><span class="subtle">${c.on?"Spillerne kan se kortet.":"Kun du kan se kortet."}</span></div>`:""}`;
+    <div class="row"><button class="b" type="submit">Gem kortet</button>${c&&c.iid?`<button class="b small" type="button" data-kfind>Find kortets tern</button><button class="b small red" type="button" data-kfjern>Fjern kortet</button>`:""}</div><div class="err" id="kerr" role="status"></div></form></details>${c&&c.iid?`<div class="row"><button class="b${c.on?" red":""}" type="button" data-kvis="${c.on?"":"1"}">${c.on?"Skjul for spillerne":"Vis for spillerne"}</button><span class="subtle">${c.on?"Spillerne kan se kortet.":"Kun du kan se kortet."}</span></div>`:""}`;
 }
 // Starter lytterne og returnerer en funktion, der stopper dem igen
 function bindKort(dm){
-  K={cfg:null,tok:{},skj:{},img:"",iid:"",sel:null,zoom:K?.zoom||1,msg:"",live:null,styrOpen:false};
+  K={cfg:null,tok:{},skj:{},img:"",iid:"",sel:null,zoom:K?.zoom||1,msg:kortBesked,live:null,styrOpen:false};
   const stop=[]; let brikStop=null;
   const fejl=e=>console.warn("Kampkort:",e.message);
   const hentImg=async(sti,iid)=>{ if(K.iid===iid) return; K.iid=iid; const d=await getDoc(doc(db,...sti)); K.img=d.exists()?d.data().img:""; kortTegn(); };
@@ -1813,6 +1867,10 @@ function bindKort(dm){
     try{
       if(d.zoom){ K.zoom=Number(d.zoom); return kortTegn(); }
       if(d.kvis!==undefined){ await kortSync(); return await kortVis(!!d.kvis); }
+      if(d.kfind!==undefined){ b.disabled=true; const {ratio,iid,cols}=await kortGemBillede((await getDoc(doc(db,"dm","mapimg"))).data().img);
+        if(cols){ await setDoc(doc(db,"dm","map"),{...K.cfg,cols,ratio,iid}); await kortSync(); if(K.cfg?.on) await kortVis(true); }
+        else { b.disabled=false; kortTegn(); }
+        return; }
       if(d.kfjern!==undefined){ if(!confirm("Fjerne kampkortet og alle brikker?")) return; await kortVis(false);
         for(const id of Object.keys(K.tok)) await deleteDoc(doc(db,"tokens",id));
         await setDoc(doc(db,"dm","mapskjult"),{t:{}}); await deleteDoc(doc(db,"dm","mapimg")); await deleteDoc(doc(db,"dm","map")); return; }
@@ -1835,8 +1893,9 @@ function bindKort(dm){
       let img=f?(await packImage(f)).full:sti?(await getDoc(doc(db,...sti.split("/")))).data().img:"";
       if(!img&&!K.cfg?.iid){ $("#kerr").textContent="Vælg et billede først."; knap.disabled=false; return; }
       let ratio=K.cfg?.ratio, iid=K.cfg?.iid;
-      if(img){ ({ratio,iid}=await kortGemBillede(img)); }
-      await setDoc(doc(db,"dm","map"),{on:!!K.cfg?.on,cols,ratio,iid});
+      let felter=cols;
+      if(img){ const g=await kortGemBillede(img); ({ratio,iid}=g); felter=g.cols||cols; }
+      await setDoc(doc(db,"dm","map"),{on:!!K.cfg?.on,cols:felter,ratio,iid});
       await kortSync(); if(K.cfg?.on) await kortVis(true);
       knap.disabled=false;
     }catch(err){ $("#kerr").textContent="Kunne ikke gemme: "+err.message; knap.disabled=false; }
