@@ -540,6 +540,20 @@ async function askQuestions(){
 }
 
 let unsub=null, TABS=[];
+// Kort vejledning nederst på hver DM-side
+const HJAELP={
+  bord:["Før I går i gang: tryk <b>Start spilaften</b>. Så tælles XP og hændelser med.","Tryk <b>▶ Spil historien</b> for at læse op og klikke spillernes valg.","<b>Noter hændelse</b> nederst til højre gemmer noget, du vil huske til journalen.","Til sidst: <b>Afslut aftenen</b>, del XP ud, og tryk <b>Luk spilaftenen</b>."],
+  kort:["Læs teksten under <b>Læs op</b> højt. <b>Vis tekst for spillerne</b> sætter den på deres skærme.","Når spillerne har valgt, trykker du på deres valg. Så skifter kortet til næste punkt.","Gør de noget, der ikke står der, så skriv det i <b>De gør noget helt andet</b>.","<b>Send til kamp</b> lægger monstrene klar under Kamp. Tryk <b>Fortryd sidste valg</b>, hvis du klikkede forkert."],
+  encounter:["Monstre kommer hertil med <b>Send til kamp</b> fra en scene. Tryk derefter <b>Start kamp</b>.","<b>Næste tur</b> går videre. Ret HP direkte på det væsen, der bliver ramt.","Kampkort: tryk <b>Brug som kampkort</b> på en scene, og så <b>Vis for spillerne</b>. Træk brikkerne på plads.","<b>Afslut kamp</b> fjerner monstrene og lægger XP til aftenen."],
+  eventyr:["<b>Kør på Spilbordet</b> vælger det eventyr, I spiller.","Nyt eventyr: bed Claude om <b>/importer-eventyr</b>, og vælg JSON-filen og alle kort på én gang.","Historiekort til et nyt eventyr laves med <b>/forgreninger</b>."],
+  historie:["Her kan spillerne læse, hvad der er sket. Kun udgivne indlæg kan de se.","Efter spilaftenen: skriv <b>/efter-session</b> til Claude, og tryk <b>Udgiv</b> på udkastet."],
+  helt:["Vælg helten øverst. Ændringer i HP og udstyr gemmes med det samme.","Level up gives herfra eller ved afslutningen af spilaftenen. Spilleren vælger selv i guiden."],
+  admin:["Nye konti kan intet se, før du giver dem adgang og en helt her."],
+  skatte:["Fund fra eventyret lander som ufordelt. Giv dem en ejer her.","Genstande under <b>Skjult / ikke hentet</b> kan spillerne ikke se."],
+  noter:["<b>Kun mig</b> er private. Andre noter kan deles med udvalgte spillere."],
+  beskeder:["Private beskeder mellem dig og én spiller ad gangen."]
+};
+const hjaelpHtml=v=>isDm()&&HJAELP[v]?`<details class="ref hjaelp"><summary>? Sådan gør du her</summary><ul>${HJAELP[v].map(t=>`<li>${t}</li>`).join("")}</ul></details>`:"";
 // ---------- Markering af nyt: segl på Historien og Skatte (kun spillere) ----------
 // Det sete gemmes i browseren pr. konto. Første gang på en enhed regnes alt som set.
 let nuTekst={}, frisk={historie:new Set(),skatte:new Set()};
@@ -632,7 +646,7 @@ async function render(){
   $("#main").dataset.view=view;
   $("#main").classList.toggle("skift",view!==sidstVist); sidstVist=view; lavGloed();
   $("#main").innerHTML=`<div class="box">Indlæser ...</div>`;
-  try{ $("#main").innerHTML = await VIEWS[view](); bind[view]&&bind[view](); bindFolds(); }
+  try{ $("#main").innerHTML = await VIEWS[view]()+hjaelpHtml(view); bind[view]&&bind[view](); bindFolds(); }
   catch(e){ $("#main").innerHTML=`<div class="box">Kunne ikke hente data: ${esc(e.message)}</div>`; }
   Object.keys(frisk).forEach(v=>{ if(v!==view) frisk[v].clear(); else tjekNyt(v,true); });
 }
@@ -2128,15 +2142,19 @@ const notesHtml=notes=>`<details class="ref"><summary>Mine noter</summary><texta
 // JSON-skemaet står i .claude/commands/importer-eventyr.md.
 let advScene=null, A=null, advMsg="";
 const advParas=t=>String(t||"").split(/\n\s*\n/).map(p=>p.trim()).filter(Boolean).map(p=>`<p>${esc(p)}</p>`).join("");
-function advSceneHtml(sc){
-  const done=(A.done||{})[sc.id], given=A.given||{};
+function advDele(sc){
+  const given=A.given||{};
   const reads=(sc.reads||[]).map((r,i)=>`<div class="readbox">${r.label?`<b class="subtle" style="font-style:normal">${esc(r.label)}</b><br>`:""}${esc(r.t)}<div class="row" style="margin-top:6px"><button class="b small" data-aread="${i}">Vis tekst for spillerne</button></div></div>`).join("");
   const checks=(sc.checks||[]).length?`<h4>Checks</h4><table><tr><th>DC</th><th>Check</th></tr>${sc.checks.map(c=>`<tr><td>${esc(c.dc)}</td><td>${esc(c.t)}</td></tr>`).join("")}</table>`:"";
   const encs=(sc.encounters||[]).map((en,i)=>`<div class="entry"><div class="head"><h3>${esc(en.name)}</h3><button class="b small" data-aenc="${i}">Send til kamp</button></div>${en.tactics?`<p>${esc(en.tactics)}</p>`:""}<div class="trw"><table><tr><th>Væsen</th><th>Antal</th><th>HP</th><th>AC</th><th>Init</th><th>Angreb og særtræk</th></tr>${(en.monsters||[]).map(m=>`<tr><td>${esc(m.name)}</td><td>${esc(m.count||1)}</td><td>${esc(m.hp)}</td><td>${esc(m.ac)}</td><td>${sg(Number(m.bonus)||0)}</td><td style="white-space:normal">${esc(m.stat||"")}</td></tr>`).join("")}</table></div></div>`).join("");
   const loot=(sc.loot||[]).length?`<h4>Fund</h4><table><tr><th>Genstand</th><th>Antal</th><th>Note</th><th></th></tr>${sc.loot.map((l,i)=>`<tr><td>${esc(l.item)}</td><td>${esc(l.qty||1)}</td><td>${esc(l.note||"")}</td><td>${given[sc.id+":"+i]?`<span class="subtle">Tilføjet</span>`:`<button class="b small" data-aloot="${i}">Giv til gruppen</button>`}</td></tr>`).join("")}</table>`:"";
   const maps=(sc.maps||[]).map(k=>(A.maps||[]).find(m=>m.key===k)).filter(Boolean).map(m=>`<div class="hc"><div class="th"><img src="${esc(m.th)}" alt=""></div><h4>${esc(m.title)}</h4><div class="row"><button class="b small" data-aview="${esc(m.key)}">Se kort</button>${m.dm?`<span class="subtle">Kun DM</span>`:`<button class="b small" data-amap="${esc(m.key)}">Vis for spillerne</button><button class="b small" data-akamp="${esc(m.key)}">Brug som kampkort</button>`}</div></div>`).join("");
-  return `<div class="head"><h3>${esc(sc.title)}</h3><label class="subtle"><input type="checkbox" data-adone ${done?"checked":""}> Overstået</label></div><div class="subtle">${esc(sc.group||"")}</div>
-  ${reads}${advParas(sc.dm)}${checks}${encs}${loot}${maps?`<h4>Kort</h4><div class="hcards">${maps}</div>`:""}`;
+  return {reads,checks,encs,loot,maps:maps?`<h4>Kort</h4><div class="hcards">${maps}</div>`:""};
+}
+function advSceneHtml(sc){
+  const d=advDele(sc);
+  return `<div class="head"><h3>${esc(sc.title)}</h3><label class="subtle"><input type="checkbox" data-adone ${(A.done||{})[sc.id]?"checked":""}> Overstået</label></div><div class="subtle">${esc(sc.group||"")}</div>
+  ${d.reads}${advParas(sc.dm)}${d.checks}${d.encs}${d.loot}${d.maps}`;
 }
 VIEWS.eventyr=async()=>{
   const l=(await docs(collection(db,"adventures"))).sort((a,b)=>(a.title||"").localeCompare(b.title||""));
@@ -2352,7 +2370,7 @@ VIEWS.bord=async()=>{
     :`<div class="box" style="margin-bottom:8px">Ingen sessionsplan endnu. Skriv /forbered-session til Claude før næste spilaften.</div>`;
   return `<h2>Spilbord</h2>${al}<div class="box session" id="session"></div>${aftenForm()}<div id="bshow"></div><div class="err" id="amsg"></div>
   <div class="bord"><div>${plan}${notesHtml(pos)}${refHtml()}
-    <div class="row" style="margin-bottom:8px"><select id="badv" style="width:auto"><option value="">Vælg eventyr ...</option>${advs.map(a=>`<option value="${esc(a.id)}" ${A&&A.id===a.id?"selected":""}>${esc(a.title)}</option>`).join("")}</select><button class="b small red" data-bflow>Historiekort</button>
+    <div class="row" style="margin-bottom:8px"><select id="badv" style="width:auto"><option value="">Vælg eventyr ...</option>${advs.map(a=>`<option value="${esc(a.id)}" ${A&&A.id===a.id?"selected":""}>${esc(a.title)}</option>`).join("")}</select><button class="b" data-bflow>▶ Spil historien</button>
     ${A?`<select id="bsc" style="width:auto;max-width:100%">${groups.map(g=>`<optgroup label="${esc(g)}">${(A.scenes||[]).filter(s=>(s.group||"")===g).map(s=>`<option value="${esc(s.id)}" ${s.id===advScene?"selected":""}>${(A.done||{})[s.id]?"✓ ":""}${esc(s.title)}</option>`).join("")}</optgroup>`).join("")}</select>
     <button class="b small" data-bstep="-1">◀</button><button class="b small" data-bstep="1">▶</button><button class="b small" data-bnext>Overstået, næste</button>`:""}</div>
     <div id="advroot"></div></div>
@@ -2487,15 +2505,21 @@ function flowDraw(){
   const F=flowDoc, box=$("#fnow"); if(!F||!box) return;
   const by=flowBy(F), {cur,flags}=flowState(F), id=flowPeek&&by[flowPeek]?flowPeek:cur, n=by[id], peek=id!==cur, path=F.path||[];
   if(!n){ box.innerHTML=`<div class="box">Punktet findes ikke længere. <button class="b small" data-freset>Start forfra</button></div>`; return; }
-  const sc=flowScene(n);
+  const sc=flowScene(n), dele=sc?advDele(sc):null; if(sc) advScene=sc.id;
   const choices=(n.choices||[]).map((c,i)=>({c,i})).filter(x=>flowOk(x.c,flags)&&(x.c.to==="@back"||by[x.c.to]));
   const sides=(F.side||[]).map(k=>by[k]).filter(x=>x&&x.id!==cur&&!(F.side||[]).includes(cur)&&flowOk(x,flags));
   box.innerHTML=`<div class="gc fcard">
     <div class="subtle">${peek?"Du kigger på et andet punkt":path.length?"Sidste valg: "+path.slice(-3).map(p=>esc(p.t)).join(" → "):"Her starter I"}</div>
     <h3>${n.kind==="kamp"?"⚔ ":""}${esc(n.title)}</h3>${advParas(n.text)}${n.warn?`<div class="fwarn">${esc(n.warn)}</div>`:""}
+    ${dele&&dele.reads?`<h4>Læs op</h4>${dele.reads}<div class="row"><button class="b small red" data-ahide>Skjul tekst og kort for spillerne</button></div>`:""}
+    ${dele?dele.checks:""}
+    ${dele&&dele.encs?`<h4>Kamp</h4>${dele.encs}`:""}
+    <h4>${peek?"Vil du hertil?":"Hvad gør spillerne?"}</h4>
     ${peek?`<div class="row"><button class="b" data-fjump="${esc(id)}">Spring hertil</button><button class="b red" data-fback>Tilbage til nu</button></div>`
     :`<div class="fch">${choices.map(({c,i})=>{const t=flowTarget(F,c.to); return `<button data-fc="${i}"><b>${esc(c.t)}</b><small>${c.to==="@back"?"↩ ":"→ "}${esc((by[t]||{}).title||"")}</small></button>`;}).join("")||`<span class="subtle">Ingen flere valg herfra.</span>`}</div>`}
-    ${sc?`<div class="row fsc">${(sc.reads||[]).map((r,i)=>`<button class="b small" data-fread="${i}">Læs for spillerne${r.label?": "+esc(r.label):""}</button>`).join("")}${(sc.encounters||[]).map((e,i)=>`<button class="b small" data-fenc="${i}">Send til kamp: ${esc(e.name)}</button>`).join("")}<button class="b small red" data-fopen>Åbn scenen</button></div>`:""}
+    ${sc?`${sc.dm?`<details class="ref" ${dele.reads?"":"open"}><summary>Baggrund til dig (læs ikke højt)</summary>${advParas(sc.dm)}</details>`:""}
+    ${dele.loot||dele.maps?`<details class="ref"><summary>Fund og kort</summary>${dele.loot}${dele.maps}</details>`:""}
+    <div class="row fsc"><label class="subtle"><input type="checkbox" data-adone ${(A.done||{})[sc.id]?"checked":""}> Scenen er overstået</label><button class="b small red" data-fopen>Åbn på Spilbordet</button></div>`:""}
     ${!peek&&sides.length?`<div class="row fsc"><span class="subtle">Kan ske når som helst:</span>${sides.map(x=>`<button class="b small red" data-fside="${esc(x.id)}">${esc(x.title)}</button>`).join("")}</div>`:""}
     ${flags.size?`<div class="fsc">${[...flags].map(f=>`<span class="chip">${esc(f)}</span>`).join("")}</div>`:""}
     ${peek?"":`<form class="row fsc" id="fother"><input id="fotext" maxlength="60" placeholder="De gør noget helt andet ..." style="flex:1;min-width:180px;width:auto" required><button class="b small" type="submit">Tilføj gren</button></form>
@@ -2555,7 +2579,13 @@ bind.kort=()=>{
   const sel=$("#fsel"); if(sel) sel.onchange=()=>advRun(async()=>{ await setDoc(doc(db,"dm","screen"),{flow:sel.value},{merge:true}); render(); });
   $("#main").onclick=e=>{
     if(view!=="kort") return;
-    const t=e.target.closest("button"); if(!t) return;
+    const t=e.target.closest("button,input[data-adone]"); if(!t) return;
+    // scenens egne knapper virker som på Spilbordet
+    if(t.dataset.aenc!==undefined) return advRun(async()=>{ await advSend(advCur().encounters[Number(t.dataset.aenc)]); view="encounter"; render(); });
+    if(["aread","ahide","amap","akamp","aview","aloot","adone"].some(k=>t.dataset[k]!==undefined)){
+      if(t.dataset.aread!==undefined) t.textContent="✓ Vises for spillerne";
+      return advAct(t,flowDraw);
+    }
     const d=t.dataset, F=flowDoc, by=flowBy(F), {cur,flags}=flowState(F), shown=by[flowPeek||cur];
     if(d.fc!==undefined) return advRun(()=>flowChoose(Number(d.fc)));
     if(d.fn!==undefined){
@@ -2574,8 +2604,6 @@ bind.kort=()=>{
       await logChange(l=>{ const i=l.map(x=>x.t).lastIndexOf(last.log); return i<0?l:l.filter((x,k)=>k!==i); }); });
     if(d.freset!==undefined){ if(!confirm("Starte historiekortet forfra? Valgene nulstilles.")) return;
       return advRun(async()=>{ F.path=[]; flowPeek=null; flowDraw(); await updateDoc(doc(db,"dm",F.id),{path:[]}); }); }
-    if(d.fread!==undefined) return advRun(async()=>{ const sc=flowScene(shown); await advShow(sc.title,"handout",sc.reads[Number(d.fread)].t,""); advSay("Vist for spillerne: "+sc.title); });
-    if(d.fenc!==undefined) return advRun(async()=>{ const k=await advSend(flowScene(shown).encounters[Number(d.fenc)]); advSay(`${k} væsener lagt i trackeren. Start kampen på Spilbordet.`); });
     if(d.fopen!==undefined) return advRun(async()=>{ await setDoc(doc(db,"dm","screen"),{adv:F.adv,sceneId:shown.scene},{merge:true}); view="bord"; render(); });
   };
 };
