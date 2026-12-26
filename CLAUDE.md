@@ -22,6 +22,7 @@ Siden går efter D&D 5.5E (2024-reglerne). Hvile, ressourcer og hurtigreference 
 ## Menu (hold den enkel)
 - Henriks krav: siden skal holdes så simpel som muligt, og en kamp skal kunne gennemføres så let som muligt. Sjældent brugte knapper foldes væk; tilføj hellere intet end en knap mere.
 - Kamp: kortet viser kun Målebånd, Spell og "Visning ▾". DM trykker på en brik og giver skade lige under kortet (`valgtHtml`). Under en kamp er "Tilføj og indstillinger" foldet.
+- Skade registreres selv: efter et skadesslag vælger spilleren målet (`rolls.maal`), og DM's side trækker det fra (`skadeFraSlag`); DM vælger helten efter monstrets slag. Alt går i `T.log` med Fortryd. Område-spells går gennem DM's liste over de ramte.
 - DM: Spilbord (Bordet, Kamp; her kører scener, vises kort og handouts for spillerne, og advarsler står øverst), Eventyr (Historiekort, Bibliotek: import og valg af eventyr), Historien, Gruppen (Sheets med level up, Spillere med én adgangs-dropdown pr. konto), Skatte, Noter, Beskeder.
 - Spillere: Historien, Min helt, Skatte, Noter, Beskeder, Kamp.
 - Sheetet har fanerne Kamp, Færdigheder, Magi og Udstyr (`arkHtml`). Portræt, AC, HP, tilstande og fordel/ulempe står over fanerne.

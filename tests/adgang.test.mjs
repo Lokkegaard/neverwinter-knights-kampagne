@@ -77,3 +77,8 @@ test("spell-effekter: kun egen, kun kendte felter, ingen udefra",async()=>{
   await nej(setDoc(doc(db("pd"),"effekter/rosi"),e)); await nej(setDoc(doc(db("pd"),"effekter/pd"),{...e,navn:"x"}));
   await nej(getDocs(collection(db("ny"),"effekter"))); await nej(setDoc(doc(db("ny"),"effekter/ny"),e)); await nej(laes(null,"effekter/pd"));
 });
+test("skadesslag med mål: kun egen helt, og målet er en kort tekst",async()=>{
+  const r={who:"rosilys",label:"Dagger: skade",total:5,text:"1d4",nat:0,created:1};
+  await ja(setDoc(doc(db("rosi"),"rolls/s1"),{...r,maal:"abc"}));
+  await nej(setDoc(doc(db("rosi"),"rolls/s2"),{...r,maal:"x".repeat(41)})); await nej(setDoc(doc(db("rosi"),"rolls/s3"),{...r,who:"dorin",maal:"abc"}));
+});

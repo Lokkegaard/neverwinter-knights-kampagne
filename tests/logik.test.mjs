@@ -185,3 +185,12 @@ test("spell slots og varighed fra kampkortet",()=>{
   assert.deepEqual(l(t,1),[2,3]); assert.deepEqual(l(t,3),[3]); assert.equal(b(t,1),null); assert.equal(b(t,2),"1 | 3 | 3\n2 | 2 | 1\n3 | 1"); assert.equal(b("3 | 1",3),"3 | 1 | 1");
   assert.equal(r("Concentration, up to 1 minute"),10); assert.equal(r("Concentration, up to 10 minutes"),100); assert.equal(r("Concentration, up to 1 hour"),0); assert.equal(r("Instantaneous"),0); assert.equal(r("1 round"),1);
 });
+test("kampens skade: log, fortryd og spillernes slag",()=>{
+  const {newT,trAdd,trSkadeLog:l,trFortryd:f,trSkadeSlag:sl}=blok("tracker","newT,trAdd,trSkadeLog,trFortryd,trSkadeSlag");
+  const T=trAdd(newT(),{name:"Goblin",hp:7,hpmax:7}), g=T.cs[0]; trAdd(T,{name:"Dorrin",kind:"pc",char:"dorin",hp:20,hpmax:20});
+  l(T,g,10,"Dorrin","r1"); assert.equal(g.hp,0); assert.deepEqual(T.sum,{Dorrin:7}); assert.equal(T.log[0].n,7);
+  assert.equal(f(T,"r1"),g); assert.equal(g.hp,7); assert.equal(T.log.length,0); assert.equal(T.sum.Dorrin,0); assert.equal(f(T,"r1"),null);
+  const nu=1e6, r=(id,o)=>({id,who:"dorin",total:5,created:nu,maal:g.id,...o});
+  T.brugt=["brugt"];
+  assert.deepEqual(sl(T,[r("ok"),r("brugt"),r("gl",{created:1}),r("ven",{maal:T.cs[1].id}),r("intet",{maal:undefined}),r("dm",{who:"DM"}),r("nul",{total:0})],nu,["dorin"]).map(x=>x.id),["ok"]);
+});
