@@ -131,3 +131,13 @@ test("runder følger trackeren uden at tælle dobbelt",()=>{
   assert.equal(foelgKamp(a,kamp(3)),null); assert.equal(foelgKamp(a,kamp(2)),null);
   const slut=foelgKamp(a,{active:false}).sd; assert.equal(slut.runde,1); assert.equal(slut.tid[0].r,8);
 });
+test("level 3 til 4 for Paladin og Wizard følger 5.5E",()=>{
+  const faelles=html.slice(html.indexOf("const ABS=["),html.indexOf("const langHvile="));
+  const a=html.indexOf("// <levelup-logic>"), b=html.indexOf("// </levelup-logic>");
+  const {levelUp}=new Function(faelles+html.slice(a,b)+"\nreturn {levelUp};")();
+  const pal=levelUp({cls:"Paladin 3",ab:{str:16,con:14,cha:14},prof:2,hpmax:28,hpcur:28,slots:"1 | 3 | 1"},{cls:"paladin",from:3,die:6,asi:{str:2}});
+  assert.equal(pal.cls,"Paladin 4"); assert.equal(pal.hpmax,36); assert.equal(pal.ab.str,18); assert.equal(pal.prof,2);
+  assert.equal(pal.slots,"1 | 3 | 1"); assert.match(pal.res,/Lay on Hands \(HP\) \| 20 /); assert.match(pal.res,/Channel Divinity \| 2 /);
+  const wiz=levelUp({cls:"Wizard 3",ab:{con:14,int:16},prof:2,hpmax:20,hpcur:20,slots:"1 | 4 | 0\n2 | 2 | 0",spdc:"13",spatk:"+5"},{cls:"wizard",from:3,die:4,asi:{int:2}});
+  assert.equal(wiz.slots,"1 | 4 | 0\n2 | 3 | 0"); assert.equal(wiz.spdc,"14"); assert.equal(wiz.spatk,"+6"); assert.equal(wiz.hpmax,26);
+});

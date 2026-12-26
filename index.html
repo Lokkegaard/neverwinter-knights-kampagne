@@ -2888,7 +2888,7 @@ function lvlPreview(d){
   row("Initiativ",d.init,x.init); row("Spell save DC",d.spdc,x.spdc); row("Spell attack",d.spatk,x.spatk);
   const sl=t=>Object.fromEntries(lines(t).map(l=>l.split("|").map(s=>s.trim())).map(a=>[a[0],a[1]]));
   const a=sl(d.slots), b=sl(x.slots); Object.keys(b).forEach(k=>row("Spell slots niveau "+esc(k),a[k]||"0",b[k]));
-  el.innerHTML=`<ul>${r.join("")}</ul>${x.ab.dex!==(d.ab||{}).dex?`<div class="subtle">Tjek også din AC, når Smidighed ændres.</div>`:""}`;
+  el.innerHTML=`<ul>${r.join("")}</ul>${x.ab.dex!==(d.ab||{}).dex?`<div class="subtle">Tjek også din AC, når Smidighed ændres.</div>`:""}${["str","dex"].some(k=>amod(x.ab[k])!==amod((d.ab||{})[k]))?`<div class="subtle">Ret bonus og skade under Angreb, når Styrke eller Smidighed stiger.</div>`:""}`;
 }
 function bindLvl(){
   const go=$("#lvlgo"); if(go) go.onclick=()=>{lvlOpen=true;render();};
