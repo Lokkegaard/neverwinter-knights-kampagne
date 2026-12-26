@@ -179,3 +179,9 @@ test("skade fra en spell på flere: fuld, halv og ingen",()=>{
   const {trDel}=blok("tracker","trDel");
   assert.equal(trDel(28,"fuld"),28); assert.equal(trDel(27,"halv"),13); assert.equal(trDel(28,"ingen"),0);
 });
+test("spell slots og varighed fra kampkortet",()=>{
+  const {slotLedige:l,slotBrug:b,spellRunder:r}=blok("slot","slotLedige,slotBrug,spellRunder");
+  const t="1 | 3 | 3\n2 | 2 | 0\n3 | 1";
+  assert.deepEqual(l(t,1),[2,3]); assert.deepEqual(l(t,3),[3]); assert.equal(b(t,1),null); assert.equal(b(t,2),"1 | 3 | 3\n2 | 2 | 1\n3 | 1"); assert.equal(b("3 | 1",3),"3 | 1 | 1");
+  assert.equal(r("Concentration, up to 1 minute"),10); assert.equal(r("Concentration, up to 10 minutes"),100); assert.equal(r("Concentration, up to 1 hour"),0); assert.equal(r("Instantaneous"),0); assert.equal(r("1 round"),1);
+});
