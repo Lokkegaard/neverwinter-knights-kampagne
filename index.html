@@ -179,6 +179,8 @@
   .slaglist li>b,#slag li>b{font-size:1.4rem;min-width:2ch;text-align:right} .slaglist small,#slag small{display:block;opacity:.75}
   li.crit>b{color:#2f6b2f} li.fumble>b{color:#8a2a26}
   #slag{position:fixed;left:50%;transform:translateX(-50%);top:12px;z-index:58;width:min(360px,92vw);box-sizing:border-box;padding:6px 14px;background:url(img/pergament.jpg);border:3px double var(--gold);border-radius:6px;box-shadow:0 4px 14px rgba(0,0,0,.5)}
+  .k3d{height:min(72vh,640px);border:3px double var(--gold);margin-bottom:14px;background:radial-gradient(ellipse at 50% 40%,#3a2a1c,#140c06);border-radius:4px;overflow:hidden}
+  @media(max-width:600px){.k3d{height:min(100vw,60vh)}}
   .kzoom{align-items:center;gap:6px;margin-bottom:6px} .kscroll{overflow:auto;max-height:80vh;border:3px double var(--gold);margin-bottom:14px}
   .kbane{position:relative;touch-action:manipulation} .kbane>img{position:absolute;inset:0;width:100%;height:100%} .kbane .gitter{position:absolute;inset:0;pointer-events:none;background-image:linear-gradient(to right,rgba(0,0,0,.28) 1px,transparent 1px),linear-gradient(to bottom,rgba(0,0,0,.28) 1px,transparent 1px)}
   .brik{position:absolute;box-sizing:border-box;padding:0;margin:0;border:0;border-radius:50%;background:url(img/medaljon.webp) center/100% 100%;display:flex;align-items:center;justify-content:center;overflow:hidden;container-type:inline-size}
@@ -408,6 +410,7 @@
   <footer>Private noter kan kun du se på siden. Beskeder ses kun af dig og din DM. Resten kan din DM se.</footer>
 </div>
 
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,sendPasswordResetEmail,signOut} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
@@ -565,8 +568,8 @@ let unsub=null, TABS=[];
 const HJAELP={
   bord:["Før I går i gang: tryk <b>Start spilaften</b>. Så tælles XP og hændelser med.","Tryk <b>▶ Spil historien</b> for at læse op og klikke spillernes valg.","<b>Noter hændelse</b> nederst til højre gemmer noget, du vil huske til journalen.","Til sidst: <b>Afslut aftenen</b>, del XP ud, og tryk <b>Luk spilaftenen</b>."],
   kort:["Læs teksten under <b>Læs op</b> højt. <b>Vis tekst for spillerne</b> sætter den på deres skærme.","Når spillerne har valgt, trykker du på deres valg. Så skifter kortet til næste punkt.","Gør de noget, der ikke står der, så skriv det i <b>De gør noget helt andet</b>.","<b>Send til kamp</b> lægger monstrene klar under Kamp. Tryk <b>Fortryd sidste valg</b>, hvis du klikkede forkert."],
-  encounter:["Monstre kommer hertil med <b>Send til kamp</b> fra en scene. Tryk derefter <b>Start kamp</b>.","<b>Næste tur</b> går videre. Ret HP direkte på det væsen, der bliver ramt.","Kampkort: tryk <b>Brug som kampkort</b> på en scene, og så <b>Vis for spillerne</b>. Træk brikkerne på plads.","<b>Afslut kamp</b> fjerner monstrene og lægger XP til aftenen."],
-  eventyr:["<b>Kør på Spilbordet</b> vælger det eventyr, I spiller.","Nyt eventyr: bed Claude om <b>/importer-eventyr</b>, og vælg JSON-filen og alle kort på én gang.","Historiekort til et nyt eventyr laves med <b>/forgreninger</b>."],
+  encounter:["Monstre kommer hertil med <b>Send til kamp</b> fra en scene. Tryk derefter <b>Start kamp</b>.","<b>Næste tur</b> går videre. Ret HP direkte på det væsen, der bliver ramt.","Kampkort: tryk <b>Brug som kampkort</b> på en scene, og så <b>Vis for spillerne</b>. Træk brikkerne på plads.","3D-kortet: træk i en tom plet for at dreje, rul eller knib for at zoome. <b>Fladt kort</b> viser det gamle kort.","<b>Afslut kamp</b> fjerner monstrene og lægger XP til aftenen."],
+  eventyr:["<b>Kør på Spilbordet</b> vælger det eventyr, I spiller.","Nyt eventyr: bed Claude om <b>/importer-eventyr</b>, og vælg JSON-filen og alle kort på én gang.","Historiekort til et nyt eventyr laves med <b>/forgreninger</b>.","3D-modeller: vælg modelfilen under <b>+ 3D-modeller til kortene</b>. Importeres et eventyr igen, skal den vælges igen."],
   historie:["Her kan spillerne læse, hvad der er sket. Kun udgivne indlæg kan de se.","Efter spilaftenen: skriv <b>/efter-session</b> til Claude, og tryk <b>Udgiv</b> på udkastet."],
   helt:["Vælg helten øverst. Ændringer i HP og udstyr gemmes med det samme.","Level up gives herfra eller ved afslutningen af spilaftenen. Spilleren vælger selv i guiden."],
   admin:["Nye konti kan intet se, før du giver dem adgang og en helt her.","Er et sheet blevet ødelagt, så vælg en backupfil under Gendan et sheet.","Sæt flueben i \"Skjult ekstra helt\", så får spilleren et ekstra sheet, som kun I to kan se. Spilleren vælger det under Min helt. Du finder det under Sheets."],
@@ -1684,7 +1687,7 @@ bind.encounter=()=>{
   el.addEventListener("toggle",e=>{ if(e.target.id==="trbibd") trBibOpen=e.target.open; const k=e.target.dataset?.stat; if(k) e.target.open?trStat.add(k):trStat.delete(k); },true);
   // heltenes sheets: HP og dødssaves følger med, mens trackeren er åben
   const foelg=Object.keys(CHARS).map(k=>onSnapshot(doc(db,"characters",k),s=>{ const vis=()=>JSON.stringify([party[k]?.ds||null,party[k]?.cls||""]), foer=vis(); partyChanged(k,(s.exists()&&s.data().sd)||null); if(vis()!==foer&&$("#tr")) trDraw(); },()=>{}));
-  const kortStop=bindKort(true); unsub=()=>{ foelg.forEach(f=>f()); kortStop(); };
+  const kortStop=bindKort(true); unsub=()=>{ foelg.forEach(f=>f()); kortStop(); luk3d(); };
   el.addEventListener("change",e=>{
     const t=e.target, c=row(e);
     if(t.id==="trname"){ T.name=t.value; return trCommit(); }
@@ -1799,7 +1802,7 @@ function kortSync(){
 async function kortVis(paa){
   const cfg=(await getDoc(doc(db,"dm","map"))).data();
   if(paa){
-    await setDoc(doc(db,"live","mapimg"),{img:(await getDoc(doc(db,"dm","mapimg"))).data().img,iid:cfg.iid});
+    await setDoc(doc(db,"live","mapimg"),{...(await getDoc(doc(db,"dm","mapimg"))).data(),iid:cfg.iid});
     await setDoc(doc(db,"live","map"),{on:true,cols:cfg.cols,ratio:cfg.ratio,iid:cfg.iid});
   } else { await setDoc(doc(db,"live","map"),{on:false}); await deleteDoc(doc(db,"live","mapimg")); }
   await setDoc(doc(db,"dm","map"),{...cfg,on:paa});
@@ -1852,33 +1855,69 @@ async function kortGitter(img){
   const ud={img,ratio:t.rows/t.cols,cols:t.cols,rows:t.rows}, nw=Math.round(t.cols*t.s/f), nh=Math.round(t.rows*t.s/f);
   if(t.dx||t.dy||Math.abs(nw-W)>t.s/f*.15||Math.abs(nh-H)>t.s/f*.15){
     c.width=nw; c.height=nh; g.fillStyle="#1d1007"; g.fillRect(0,0,nw,nh); g.drawImage(i,t.dx/f,t.dy/f);
+    ud.ud=[t.dx/f/nw,W/nw,t.dy/f/nh,H/nh];   // hvor det oprindelige billede nu ligger (bruges af 3D-modellen)
     for(const q of [.85,.7,.55,.4]){ ud.img=c.toDataURL("image/jpeg",q); if(ud.img.length<850000) break; }
   }
   return ud;
 }
-async function kortGemBillede(img){
-  const g=await kortGitter(img); await setDoc(doc(db,"dm","mapimg"),{img:g.img});
+async function kortGemBillede(img,m3d,foer){
+  const g=await kortGitter(img);
+  const [ax,bx,ay,by]=foer||[0,1,0,1], [cx,dx,cy,dy]=g.ud||[0,1,0,1];   // udsnit oven i tidligere udsnit
+  await setDoc(doc(db,"dm","mapimg"),{img:g.img,...(m3d?{m3d}:{}),...(g.ud||foer?{ud:[cx+dx*ax,dx*bx,cy+dy*ay,dy*by]}:{})});
   kortBesked=g.cols?`Kortets tern er fundet: ${g.cols} × ${g.rows} felter.`:"Kortet har intet tydeligt gitter: tjek antallet af felter under opsætning.";
   if(K) K.msg=kortBesked;
   return {ratio:g.ratio,cols:g.cols,iid:trId()};
 }
 // Et eventyrkort bliver til kampkort. Det er skjult for spillerne, til DM viser det.
-async function kortNytBillede(img){
+async function kortNytBillede(img,m3d){
   const gammel=(await getDoc(doc(db,"dm","map"))).data();
   if(gammel?.on) await kortVis(false);
-  const {ratio,iid,cols}=await kortGemBillede(img);
+  const {ratio,iid,cols}=await kortGemBillede(img,m3d);
   await setDoc(doc(db,"dm","map"),{on:false,cols:cols||gammel?.cols||24,ratio,iid});
   await kortSync();
 }
 const brikInd=t=>t.kind==="pc"?(PORTRAETTER[t.char]?`<img src="${PORTRAETTER[t.char]}" alt="">`:`<b>${esc(t.name[0])}</b>`):`<b>${esc(t.name.split(" ").filter(w=>!/^\d+$/.test(w)).map(w=>w[0]).join("").slice(0,2))}${esc((t.name.match(/\d+$/)||[""])[0])}</b>`;
 const maaFlytte=t=>isDm()||(!!myChar()&&t.char===myChar());
+// 3D er standard. "Fladt kort" huskes pr. enhed, og bruges også, hvis enheden ikke kan vise 3D.
+const vil3d=()=>{ try{ return localStorage.getItem("kort3d")!=="0"; }catch{ return true; } };
+let kort3dModul=null, kort3dFejl=false;
+const luk3d=()=>{ K?.scene?.luk(); if(K) K.scene=null; };
+function kortTekst(sel){ return sel?`Valgt: ${esc(sel.name)}. Tryk på et felt for at flytte.`:esc(K.msg||(isDm()?"Træk en brik, eller tryk på den og så på et felt.":"Træk din brik, eller tryk på den og så på et felt.")); }
+async function kortFlyt(id,x,y){
+  const nu={...K.tok,...K.skj}[id]; if(!nu||!maaFlytte(nu)) return kortTegn();
+  const rows=kortRows(K.cfg), size=nu.size||1;
+  x=kortClamp(x,K.cfg.cols,size); y=kortClamp(y,rows,size);
+  const n=kortFelter(nu,{x,y}); K.sel=null; K.msg=n?`${nu.name} flyttet ${n} ${n===1?"felt":"felter"} (${String(n*1.5).replace(".",",")} m).`:"";
+  try{ await kortGem(id,{x,y}); }catch(err){ K.msg="Kunne ikke gemme: "+err.message; kortTegn(); }
+}
+const kortValg=id=>{ const t={...K.tok,...K.skj}[id]; if(t&&maaFlytte(t)){ K.sel=K.sel===id?null:id; K.msg=""; kortTegn(); } else if(K.sel) kortFlyt(K.sel,t.x,t.y); };
+async function kort3dTegn(el,alle,rows,ti){
+  const c=K.cfg, sel=alle[K.sel];
+  if(!el.querySelector("#k3d")) el.innerHTML=`<h3>Kampkort</h3><div class="row kzoom" id="k3top"></div><div class="k3d" id="k3d"></div>`;
+  el.querySelector("#k3top").innerHTML=`<button class="b small" data-kv="skraat">Skråt</button><button class="b small" data-kv="ovenfra">Ovenfra</button><button class="b small red" data-k3d="0">Fladt kort</button><span class="subtle" role="status">${kortTekst(sel)}</span>${sel&&isDm()?`<button class="b small" data-str="1">Større</button><button class="b small" data-str="-1">Mindre</button>`:""}`;
+  const k=K, holder=el.querySelector("#k3d");
+  try{
+    kort3dModul=kort3dModul||await import("./lib/kort3d.js");
+    if(k!==K||!holder.isConnected) return;
+    const noegle=[K.iid,c.cols,rows,K.billede].join("|");
+    if(!K.scene||K.scene.noegle!==noegle||K.scene.el.parentNode!==holder){
+      luk3d(); const inde=document.createElement("div"); inde.style.cssText="width:100%;height:100%"; holder.innerHTML=""; holder.appendChild(inde);
+      K.scene=kort3dModul.lav3d(inde,{img:K.img,cols:c.cols,rows,model:kort3dModul.laesModel(K.m3d),ud:K.ud,onValg:kortValg,onFlyt:kortFlyt,onFelt:(x,y)=>{ const t={...K.tok,...K.skj}[K.sel]; if(t) kortFlyt(K.sel,x,y); }});
+      K.scene.noegle=noegle;
+    }
+    K.scene.opdater(Object.entries({...K.tok,...K.skj}).map(([id,t])=>({id,name:t.name,kind:t.kind,x:t.x,y:t.y,size:t.size||1,dead:!!t.dead,hid:!!K.skj[id],tur:id===ti,sel:K.sel===id,egen:maaFlytte(t),
+      billede:t.kind==="pc"?PORTRAETTER[t.char]||"":"",tekst:t.kind==="pc"?t.name[0]:t.name.split(" ").filter(w=>!/^\d+$/.test(w)).map(w=>w[0]).join("").slice(0,2)+(t.name.match(/\d+$/)||[""])[0]})));
+  }catch(e){ console.warn("3D-kortet kunne ikke vises:",e.message); kort3dFejl=true; luk3d(); el.innerHTML=""; kortTegn(); }
+}
 function kortTegn(){
-  const el=$("#kbane"); if(!el||!K||K.traek) return;   // tegn ikke om, mens en brik trækkes
+  const el=$("#kbane"); if(!el||!K||K.traek||K.scene?.traekker()) return;   // tegn ikke om, mens en brik trækkes
   const c=K.cfg;
-  if(!c||!c.iid||!K.img){ el.innerHTML=""; return; }
+  if(!c||!c.iid||!K.img){ luk3d(); el.innerHTML=""; return; }
   const rows=kortRows(c), alle={...K.tok,...K.skj}, nu=K.live?.order?.find(o=>o.id===K.live.turnId), ti=nu?(nu.kind==="pc"?nu.char:nu.id):"";
   const sel=alle[K.sel];
-  el.innerHTML=`<h3>Kampkort</h3><div class="row kzoom">${[1,2,3].map(z=>`<button class="b small ${K.zoom===z?"":"red"}" data-zoom="${z}">${z}×</button>`).join("")}<span class="subtle" role="status">${sel?`Valgt: ${esc(sel.name)}. Tryk på et felt for at flytte.`:esc(K.msg||(isDm()?"Træk en brik, eller tryk på den og så på et felt.":"Træk din brik, eller tryk på den og så på et felt."))}</span>${sel&&isDm()?`<button class="b small" data-str="1">Større</button><button class="b small" data-str="-1">Mindre</button>`:""}</div>
+  if(vil3d()&&!kort3dFejl) return void kort3dTegn(el,alle,rows,ti);
+  luk3d();
+  el.innerHTML=`<h3>Kampkort</h3><div class="row kzoom">${[1,2,3].map(z=>`<button class="b small ${K.zoom===z?"":"red"}" data-zoom="${z}">${z}×</button>`).join("")}${kort3dFejl?"":`<button class="b small red" data-k3d="1">3D</button>`}<span class="subtle" role="status">${kortTekst(sel)}</span>${sel&&isDm()?`<button class="b small" data-str="1">Større</button><button class="b small" data-str="-1">Mindre</button>`:""}</div>
   <div class="kscroll"><div class="kbane" style="width:${K.zoom*100}%;aspect-ratio:${c.cols}/${rows}"><img src="${K.img}" alt="Kampkort"><div class="gitter" style="background-size:${100/c.cols}% ${100/rows}%"></div>${Object.entries(alle).map(([id,t])=>`<button type="button" class="brik ${t.kind} ${t.dead?"dead":""} ${K.skj[id]?"hid":""} ${K.sel===id?"sel":""} ${id===ti?"tur":""} ${maaFlytte(t)?"egen":""}" data-tok="${id}" title="${esc(t.name)}" aria-label="${esc(t.name)}" style="left:${t.x/c.cols*100}%;top:${t.y/rows*100}%;width:${(t.size||1)/c.cols*100}%;height:${(t.size||1)/rows*100}%">${brikInd(t)}</button>`).join("")}</div></div>`;
 }
 async function kortGem(id,aendret){
@@ -1899,10 +1938,11 @@ async function kortStyrTegn(){
 }
 // Starter lytterne og returnerer en funktion, der stopper dem igen
 function bindKort(dm){
+  luk3d();
   K={cfg:null,tok:{},skj:{},img:"",iid:"",sel:null,zoom:K?.zoom||1,msg:kortBesked,live:null,styrOpen:false};
   const stop=[]; let brikStop=null;
   const fejl=e=>console.warn("Kampkort:",e.message);
-  const hentImg=async(sti,iid)=>{ if(K.iid===iid) return; K.iid=iid; const d=await getDoc(doc(db,...sti)); K.img=d.exists()?d.data().img:""; kortTegn(); };
+  const hentImg=async(sti,iid)=>{ if(K.iid===iid) return; K.iid=iid; const d=await getDoc(doc(db,...sti)), x=d.exists()?d.data():{}; K.img=x.img||""; K.m3d=x.m3d; K.ud=x.ud; K.billede=(K.billede||0)+1; kortTegn(); };
   const lytBrikker=()=>onSnapshot(collection(db,"tokens"),s=>{ K.tok={}; s.docs.forEach(d=>K.tok[d.id]=d.data()); kortTegn(); },fejl);
   stop.push(onSnapshot(doc(db,"live","current"),s=>{ K.live=s.exists()?s.data():null; kortTegn(); },fejl));
   if(dm){
@@ -1947,8 +1987,10 @@ function bindKort(dm){
     const b=e.target.closest("button"), bane=e.target.closest(".kbane"), d=b?b.dataset:{}, alle={...K.tok,...K.skj};
     try{
       if(d.zoom){ K.zoom=Number(d.zoom); return kortTegn(); }
+      if(d.kv) return K.scene?.visning(d.kv==="ovenfra");
+      if(d.k3d!==undefined){ try{ localStorage.setItem("kort3d",d.k3d); }catch{} return kortTegn(); }
       if(d.kvis!==undefined){ await kortSync(); return await kortVis(!!d.kvis); }
-      if(d.kfind!==undefined){ b.disabled=true; const {ratio,iid,cols}=await kortGemBillede((await getDoc(doc(db,"dm","mapimg"))).data().img);
+      if(d.kfind!==undefined){ b.disabled=true; const nu=(await getDoc(doc(db,"dm","mapimg"))).data(), {ratio,iid,cols}=await kortGemBillede(nu.img,nu.m3d,nu.ud);
         if(cols){ await setDoc(doc(db,"dm","map"),{...K.cfg,cols,ratio,iid}); await kortSync(); if(K.cfg?.on) await kortVis(true); }
         else { b.disabled=false; kortTegn(); }
         return; }
@@ -1971,11 +2013,12 @@ function bindKort(dm){
     const sti=$("#kkilde").value, f=$("#kfil").files[0], cols=Math.max(5,Math.min(100,Number($("#kcols").value)||24)), knap=e.target.querySelector("button[type=submit]");
     try{
       knap.disabled=true;
-      let img=f?(await packImage(f)).full:sti?(await getDoc(doc(db,...sti.split("/")))).data().img:"";
+      const kilde=!f&&sti?(await getDoc(doc(db,...sti.split("/")))).data():null;
+      let img=f?(await packImage(f)).full:kilde?.img||"";
       if(!img&&!K.cfg?.iid){ $("#kerr").textContent="Vælg et billede først."; knap.disabled=false; return; }
       let ratio=K.cfg?.ratio, iid=K.cfg?.iid;
       let felter=cols;
-      if(img){ const g=await kortGemBillede(img); ({ratio,iid}=g); felter=g.cols||cols; }
+      if(img){ const g=await kortGemBillede(img,kilde?.m3d); ({ratio,iid}=g); felter=g.cols||cols; }
       await setDoc(doc(db,"dm","map"),{on:!!K.cfg?.on,cols:felter,ratio,iid});
       await kortSync(); if(K.cfg?.on) await kortVis(true);
       knap.disabled=false;
@@ -2008,7 +2051,7 @@ bind.kamp=()=>{
     ib.disabled=false; };
   const kortStop=bindKort(false), liveStop=onSnapshot(doc(db,"live","current"),s=>{ const el=$("#live"); if(el) el.innerHTML=liveHtml(s.exists()?s.data():null); },
     e=>{ const el=$("#live"); if(el) el.innerHTML=`<div class="box">Kunne ikke hente kampen: ${esc(e.message)}</div>`; });
-  unsub=()=>{ liveStop(); kortStop(); };
+  unsub=()=>{ liveStop(); kortStop(); luk3d(); };
 };
 
 // ---------- Terninger, hurtigreference og DM-noter (vises på Spilbordet) ----------
@@ -2228,7 +2271,8 @@ VIEWS.eventyr=async()=>{
   const l=(await docs(collection(db,"adventures"))).sort((a,b)=>(a.title||"").localeCompare(b.title||""));
   return `<h2>Eventyr</h2><p class="subtle">Her importerer og vælger du eventyr. Selve spillet kører på Spilbordet. Bed Claude om at gøre et PDF-eventyr klar (kommandoen /importer-eventyr), og importér så filerne her.</p>
   <div class="err" id="amsg">${esc(advMsg)}</div><div id="advroot"><div class="hcards">${l.map(a=>{const n=(a.scenes||[]).length, d=Object.values(a.done||{}).filter(Boolean).length; return `<div class="hc"><h4>${esc(a.title)}</h4><span class="subtle">${esc(a.level||"")}<br>${n} scener, ${d} overstået</span><div class="row"><button class="b small" data-arun="${esc(a.id)}">Kør på Spilbordet</button><button class="b small red" data-adel="${esc(a.id)}">Slet</button></div></div>`;}).join("")||`<div class="box">Ingen eventyr endnu.</div>`}</div>
-  <details class="add"><summary>+ Importér eventyr</summary><form class="f" id="aimpf"><label>Vælg JSON-filen og alle kortfilerne på én gang</label><input type="file" id="aimp" multiple accept=".json,image/*" required><div class="row"><button class="b" type="submit">Importér</button></div></form></details></div>`;
+  <details class="add"><summary>+ Importér eventyr</summary><form class="f" id="aimpf"><label>Vælg JSON-filen og alle kortfilerne på én gang</label><input type="file" id="aimp" multiple accept=".json,image/*" required><div class="row"><button class="b" type="submit">Importér</button></div></form></details>
+  <details class="add"><summary>+ 3D-modeller til kortene</summary><form class="f"><label for="m3fil">Modelfil (JSON)</label><input type="file" id="m3fil" accept=".json"><div class="subtle" id="m3st" role="status"></div></form></details></div>`;
 };
 async function advImport(files){
   const fs=[...files], jf=fs.find(f=>/\.json$/i.test(f.name));
@@ -2269,7 +2313,7 @@ function advAct(t,redraw){
   if(d.ahide!==undefined) return advRun(async()=>{ await hideShow(); advSay("Spillerne ser ikke længere noget."); });
   if(d.aread!==undefined) return advRun(async()=>{ const r=scene().reads[Number(d.aread)]; await advShow(scene().title,"handout",r.t,""); advSay("Vist for spillerne: "+scene().title); });
   if(d.amap!==undefined) return advRun(async()=>{ const m=A.maps.find(x=>x.key===d.amap); await advShow(m.title,"kort","",await advMapImg(m.key)); advSay("Vist for spillerne: "+m.title); });
-  if(d.akamp!==undefined) return advRun(async()=>{ await kortNytBillede(await advMapImg(d.akamp)); view="encounter"; render(); });
+  if(d.akamp!==undefined) return advRun(async()=>{ const k=(await getDoc(doc(db,"adventureImgs",A.id+"__"+d.akamp))).data(); await kortNytBillede(k.img,k.m3d); view="encounter"; render(); });
   if(d.aview!==undefined) return advRun(async()=>{ const img=await advMapImg(d.aview), o=document.createElement("div"); o.id="dmov"; o.innerHTML=`<img src="${esc(img)}" alt="">`; o.onclick=()=>o.remove(); document.body.appendChild(o); });
   if(d.aenc!==undefined) return advRun(async()=>{ const en=scene().encounters[Number(d.aenc)]; const n=await advSend(en); advSay(`${n} væsener lagt i trackeren (spillerne ser intet, før du starter kampen).`); drawCombat(); });
   if(d.aloot!==undefined) return advRun(async()=>{ const i=Number(d.aloot), sc=scene(), l=sc.loot[i];
@@ -2285,6 +2329,12 @@ bind.eventyr=()=>{
     if(d.adel!==undefined){ if(!confirm("Slette eventyret fra siden?")) return;
       return advRun(async()=>{ const s=await getDoc(doc(db,"adventures",d.adel)); for(const m of (s.data().maps||[])) await deleteDoc(doc(db,"adventureImgs",d.adel+"__"+m.key)); await deleteDoc(doc(db,"adventures",d.adel)); render(); }); }
   });
+  const m3=$("#m3fil"); if(m3) m3.onchange=async()=>{ const st=$("#m3st");
+    try{ const liste=JSON.parse(await m3.files[0].text()).modeller; let n=0, mangler=0;
+      for(const x of liste){ const ref=doc(db,"adventureImgs",x.slug+"__"+x.key);
+        if((await getDoc(ref)).exists()){ await updateDoc(ref,{m3d:JSON.stringify(x.model)}); n++; } else mangler++; }
+      st.textContent=`${n} modeller gemt${mangler?`, ${mangler} uden kort i biblioteket`:""}. Læg kortet på kampkortet igen for at se den.`;
+    }catch(e){ st.textContent="Fejl: "+e.message; } };
   const f=$("#aimpf"); if(f) f.onsubmit=ev=>{ ev.preventDefault(); const b=f.querySelector("button"); b.disabled=true; advSay("Importerer og komprimerer kort ...");
     advImport($("#aimp").files).then(()=>{ advMsg='Importeret. Tryk "Kør på Spilbordet" for at bruge det.'; render(); }).catch(e=>{ advSay("Fejl: "+e.message); b.disabled=false; }); };
 };
