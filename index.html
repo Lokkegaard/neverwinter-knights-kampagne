@@ -1770,7 +1770,7 @@ function maalAfstand(a,b){
 // Hvordan en spell ser ud på kampkortet: animation, rækkevidde og områdets radius (felter)
 const EFFEKTVALG=[["ild","Ild",18,0],["ild","Ildkugle (område)",24,4],["lyn","Lyn",18,0],["kulde","Kulde",12,0],["kraft","Magisk pil",24,0],["gift","Syre eller gift",12,0],["moerk","Mørk magi",12,0],["lys","Helligt lys",12,0],["hel","Helbredelse",12,0],["skjold","Skjold",0,0],["torden","Torden",0,3]];
 function spellEffekt(x){
-  // Kun begyndelsen af teksten: nogle beskrivelser har fået en statblok hængt bagpå
+  // Kun begyndelsen af teksten: opgraderinger og statblokke til sidst siger ikke noget om udseendet
   const t=String(x.x||"").split("Using a Higher-Level")[0].slice(0,700), n=String(x.n||""), r=String(x.r||"");
   const type=/regains?[^.]*Hit Points/i.test(t)?"hel":/\bShield\b/i.test(n)||/bonus to AC/i.test(t)?"skjold"
     :[["ild","Fire"],["lyn","Lightning"],["kulde","Cold"],["lys","Radiant"],["torden","Thunder"],["gift","Acid|Poison"],["moerk","Necrotic|Psychic"],["kraft","Force"]].find(([,o])=>new RegExp(`(${o}) damage`).test(t))?.[0]||"magi";

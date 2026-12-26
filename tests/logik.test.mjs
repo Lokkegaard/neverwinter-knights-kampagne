@@ -160,3 +160,7 @@ test("spells på kampkortet får animation, rækkevidde og område",()=>{
   assert.deepEqual(s("Lightning Bolt"),{type:"lyn",raek:20,r:0}); assert.equal(s("Burning Hands").raek,3);
   assert.ok(alle.every(x=>!String(x.r).includes("System Reference")));
 });
+test("spell-tekster: spalterne i SRD er ikke blandet sammen",()=>{
+  const t=n=>json("spells.json").find(x=>x.n===n).x;
+  assert.ok(t("Fireball").endsWith("above 3.")); assert.ok(t("Find Steed").includes("Otherworldly Steed")); assert.ok(t("Find the Path").endsWith("most direct."));
+});
