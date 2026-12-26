@@ -180,7 +180,8 @@
   li.crit>b{color:#2f6b2f} li.fumble>b{color:#8a2a26}
   #slag{position:fixed;left:50%;transform:translateX(-50%);top:12px;z-index:58;width:min(360px,92vw);box-sizing:border-box;padding:6px 14px;background:url(img/pergament.jpg);border:3px double var(--gold);border-radius:6px;box-shadow:0 4px 14px rgba(0,0,0,.5)}
   .k3d{height:min(72vh,640px);border:3px double var(--gold);margin-bottom:14px;background:radial-gradient(ellipse at 50% 40%,#3a2a1c,#140c06);border-radius:4px;overflow:hidden}
-  @media(max-width:600px){.k3d{height:min(100vw,60vh)}}
+  @media(max-width:600px){.k3d{height:min(80vw,55vh)} .kzoom .b.small{padding-left:8px;padding-right:8px} .kraek{font-size:.9rem}}
+  .kvis{display:inline-flex;flex-wrap:wrap;gap:6px} .kzoom [role=status]{flex-basis:100%;text-align:left}
   .kzoom{align-items:center;gap:6px;margin-bottom:6px} .kscroll{overflow:auto;max-height:80vh;border:3px double var(--gold);margin-bottom:14px}
   .kbane{position:relative;touch-action:manipulation} .kbane>img{position:absolute;inset:0;width:100%;height:100%} .kbane .gitter{position:absolute;inset:0;pointer-events:none;background-image:linear-gradient(to right,rgba(0,0,0,.28) 1px,transparent 1px),linear-gradient(to bottom,rgba(0,0,0,.28) 1px,transparent 1px)}
   select[data-spellvalg],select[data-afsender],select[data-slotniv]{width:auto;margin:0} .kbrug{display:inline-flex;flex-wrap:wrap;gap:6px;align-items:center} .ramt .row{justify-content:center;margin-top:6px} .ramt select{width:auto;margin:0} .klag{position:absolute;inset:0;pointer-events:none;z-index:4} .klag svg{width:100%;height:100%} .kraek{display:inline-flex;align-items:center;gap:6px;margin:0} .kraek select{width:auto;margin:0}
@@ -2023,7 +2024,7 @@ const kortValg=id=>{ const t={...K.tok,...K.skj}[id]; if(t&&K.spell) return spel
 async function kort3dTegn(el,alle,rows,ti){
   const c=K.cfg, sel=alle[K.sel];
   if(!el.querySelector("#k3d")) el.innerHTML=`<h3>Kampkort</h3><div class="row kzoom" id="k3top"></div><div class="k3d" id="k3d"></div>`;
-  el.querySelector("#k3top").innerHTML=`<button class="b small" data-kv="skraat">Skråt</button><button class="b small" data-kv="ovenfra">Ovenfra</button>${ternKnap()}${maalKnap()}${spellKnap()}${raekVaelger()}<button class="b small red" data-k3d="0">Fladt kort</button><span class="subtle" role="status">${kortTekst(sel)}</span>${sel&&isDm()?`<button class="b small" data-str="1">Større</button><button class="b small" data-str="-1">Mindre</button>`:""}`;
+  el.querySelector("#k3top").innerHTML=`${maalKnap()}${spellKnap()}${raekVaelger()}<span class="kvis"><button class="b small" data-kv="skraat">Skråt</button><button class="b small" data-kv="ovenfra">Ovenfra</button>${ternKnap()}<button class="b small red" data-k3d="0">Fladt kort</button></span><span class="subtle" role="status">${kortTekst(sel)}</span>${sel&&isDm()?`<button class="b small" data-str="1">Større</button><button class="b small" data-str="-1">Mindre</button>`:""}`;
   const k=K, holder=el.querySelector("#k3d");
   try{
     kort3dModul=kort3dModul||await import("./lib/kort3d.js?v=daa8bb18");
@@ -2178,7 +2179,7 @@ function kortTegn(){
   const sel=alle[K.sel];
   if(vil3d()&&!kort3dFejl) return void kort3dTegn(el,alle,rows,ti);
   luk3d();
-  el.innerHTML=`<h3>Kampkort</h3><div class="row kzoom">${[1,2,3].map(z=>`<button class="b small ${K.zoom===z?"":"red"}" data-zoom="${z}">${z}×</button>`).join("")}${ternKnap()}${maalKnap()}${spellKnap()}${raekVaelger()}${kort3dFejl?"":`<button class="b small red" data-k3d="1">3D</button>`}<span class="subtle" role="status">${kortTekst(sel)}</span>${sel&&isDm()?`<button class="b small" data-str="1">Større</button><button class="b small" data-str="-1">Mindre</button>`:""}</div>
+  el.innerHTML=`<h3>Kampkort</h3><div class="row kzoom">${maalKnap()}${spellKnap()}${raekVaelger()}<span class="kvis">${[1,2,3].map(z=>`<button class="b small ${K.zoom===z?"":"red"}" data-zoom="${z}">${z}×</button>`).join("")}${ternKnap()}${kort3dFejl?"":`<button class="b small red" data-k3d="1">3D</button>`}</span><span class="subtle" role="status">${kortTekst(sel)}</span>${sel&&isDm()?`<button class="b small" data-str="1">Større</button><button class="b small" data-str="-1">Mindre</button>`:""}</div>
   <div class="kscroll"><div class="kbane" style="width:${K.zoom*100}%;aspect-ratio:${c.cols}/${rows}"><img src="${K.img}" alt="Kampkort">${visTern()?`<div class="gitter" style="background-size:${100/c.cols}% ${100/rows}%"></div>`:""}<div class="klag">${lagSvg()}</div>${Object.entries(alle).map(([id,t])=>`<button type="button" class="brik ${t.kind} ${t.dead?"dead":""} ${K.skj[id]?"hid":""} ${K.sel===id?"sel":""} ${id===ti?"tur":""} ${maaFlytte(t)?"egen":""}" data-tok="${id}" title="${esc(t.name)}" aria-label="${esc(t.name)}" style="left:${t.x/c.cols*100}%;top:${t.y/rows*100}%;width:${(t.size||1)/c.cols*100}%;height:${(t.size||1)/rows*100}%">${brikInd(t)}</button>`).join("")}</div></div>`;
 }
 async function kortGem(id,aendret){
