@@ -183,6 +183,7 @@
   @media(max-width:600px){.k3d{height:min(100vw,60vh)}}
   .kzoom{align-items:center;gap:6px;margin-bottom:6px} .kscroll{overflow:auto;max-height:80vh;border:3px double var(--gold);margin-bottom:14px}
   .kbane{position:relative;touch-action:manipulation} .kbane>img{position:absolute;inset:0;width:100%;height:100%} .kbane .gitter{position:absolute;inset:0;pointer-events:none;background-image:linear-gradient(to right,rgba(0,0,0,.28) 1px,transparent 1px),linear-gradient(to bottom,rgba(0,0,0,.28) 1px,transparent 1px)}
+  .klag{position:absolute;inset:0;pointer-events:none;z-index:4} .klag svg{width:100%;height:100%} .kraek{display:inline-flex;align-items:center;gap:6px;margin:0} .kraek select{width:auto;margin:0}
   .brik{position:absolute;box-sizing:border-box;padding:0;margin:0;border:0;border-radius:50%;background:url(img/medaljon.webp) center/100% 100%;display:flex;align-items:center;justify-content:center;overflow:hidden;container-type:inline-size}
   .brik img{width:84%;height:84%;border-radius:50%;object-fit:cover} .brik b{font:52cqw 'MedievalSharp',serif;color:#ffeec4;text-shadow:0 1px 2px #1d0a02;line-height:1}
   .brik.egen{cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none} .brik img{pointer-events:none} .brik.sel{outline:3px solid #fff3b0;z-index:3} .brik.tur{box-shadow:0 0 0 3px #e8b955,0 0 10px 4px #e8b955;z-index:2} .brik.dead{filter:grayscale(1);opacity:.5} .brik.hid{opacity:.55;outline:2px dashed #fff}
@@ -568,7 +569,7 @@ let unsub=null, TABS=[];
 const HJAELP={
   bord:["Før I går i gang: tryk <b>Start spilaften</b>. Så tælles XP og hændelser med.","Tryk <b>▶ Spil historien</b> for at læse op og klikke spillernes valg.","<b>Noter hændelse</b> nederst til højre gemmer noget, du vil huske til journalen.","Til sidst: <b>Afslut aftenen</b>, del XP ud, og tryk <b>Luk spilaftenen</b>."],
   kort:["Læs teksten under <b>Læs op</b> højt. <b>Vis tekst for spillerne</b> sætter den på deres skærme.","Når spillerne har valgt, trykker du på deres valg. Så skifter kortet til næste punkt.","Gør de noget, der ikke står der, så skriv det i <b>De gør noget helt andet</b>.","<b>Send til kamp</b> lægger monstrene klar under Kamp. Tryk <b>Fortryd sidste valg</b>, hvis du klikkede forkert."],
-  encounter:["Monstre kommer hertil med <b>Send til kamp</b> fra en scene. Tryk derefter <b>Start kamp</b>.","<b>Næste tur</b> går videre. Ret HP direkte på det væsen, der bliver ramt.","Kampkort: tryk <b>Brug som kampkort</b> på en scene, og så <b>Vis for spillerne</b>. Træk brikkerne på plads.","3D-kortet: træk i en tom plet for at dreje, rul eller knib for at zoome. <b>Fladt kort</b> viser det gamle kort.","<b>Afslut kamp</b> fjerner monstrene og lægger XP til aftenen."],
+  encounter:["Monstre kommer hertil med <b>Send til kamp</b> fra en scene. Tryk derefter <b>Start kamp</b>.","<b>Næste tur</b> går videre. Ret HP direkte på det væsen, der bliver ramt.","Kampkort: tryk <b>Brug som kampkort</b> på en scene, og så <b>Vis for spillerne</b>. Træk brikkerne på plads.","3D-kortet: træk i en tom plet for at dreje, rul eller knib for at zoome. <b>Fladt kort</b> viser det gamle kort.","<b>Målebånd</b>: tryk på start og så på målet. Vælg en brik for at se, hvor langt den kan nå (<b>Rækkevidde</b>). <b>Tern</b> slår felterne til og fra.","<b>Afslut kamp</b> fjerner monstrene og lægger XP til aftenen."],
   eventyr:["<b>Kør på Spilbordet</b> vælger det eventyr, I spiller.","Nyt eventyr: bed Claude om <b>/importer-eventyr</b>, og vælg JSON-filen og alle kort på én gang.","Historiekort til et nyt eventyr laves med <b>/forgreninger</b>.","3D-modeller: vælg modelfilen under <b>+ 3D-modeller til kortene</b>. Importeres et eventyr igen, skal den vælges igen."],
   historie:["Her kan spillerne læse, hvad der er sket. Kun udgivne indlæg kan de se.","Efter spilaftenen: skriv <b>/efter-session</b> til Claude, og tryk <b>Udgiv</b> på udkastet."],
   helt:["Vælg helten øverst. Ændringer i HP og udstyr gemmes med det samme.","Level up gives herfra eller ved afslutningen af spilaftenen. Spilleren vælger selv i guiden."],
@@ -1751,6 +1752,20 @@ bind.encounter=()=>{
 
 // ---------- Kampkort ----------
 // Synlige brikker: tokens/{id}. Skjulte brikker: dm/mapskjult. DM's opsætning: dm/map og dm/mapimg. Det spillerne ser: live/map og live/mapimg.
+// <maal-logic>
+// Målebånd og rækkevidde. 5.5E på ternet kort: et felt er 1,5 m, og skråt tæller som ét felt.
+const maalTekst=n=>`${n} ${n===1?"felt":"felter"} (${String(n*1.5).replace(".",",")} m)`;
+// Sheetets fart er tekst ("30 ft." eller "9 m")
+function maalFart(t){
+  const x=String(t??"").replace(",",".").match(/\d+(\.\d+)?/); if(!x) return 6;
+  const v=Number(x[0]); return Math.round(/ft|feet|fod/i.test(t)||v>=20?v/5:v/1.5);
+}
+// Afstand i felter mellem to brikker (eller felter), målt fra nærmeste side, når en brik fylder flere felter
+function maalAfstand(a,b){
+  const sa=a.size||1, sb=b.size||1, d=(p,q)=>Math.max(0,q-(p+sa-1),p-(q+sb-1));
+  return Math.max(d(a.x,b.x),d(a.y,b.y));
+}
+// </maal-logic>
 // <kort-logic>
 const kortRows=c=>Math.max(1,Math.round((c.cols||24)*(c.ratio||.75)));
 const kortClamp=(x,max,size)=>Math.max(0,Math.min(max-size,x));
@@ -1919,7 +1934,7 @@ const vil3d=()=>{ try{ return localStorage.getItem("kort3d")!=="0"; }catch{ retu
 let kort3dModul=null, kort3dFejl=false;
 const luk3d=()=>{ K?.scene?.luk(); if(K) K.scene=null; };
 const ternKnap=()=>`<button class="b small ${visTern()?"":"red"}" data-tern="${visTern()?0:1}" aria-pressed="${visTern()}">Tern</button>`;
-function kortTekst(sel){ return sel?`Valgt: ${esc(sel.name)}. Tryk på et felt for at flytte.`:esc(K.msg||(isDm()?"Træk en brik, eller tryk på den og så på et felt.":"Træk din brik, eller tryk på den og så på et felt.")); }
+function kortTekst(sel){ if(K.maal) return esc(K.msg||"Målebånd: tryk på start og så på målet."); return sel?`Valgt: ${esc(sel.name)}. Tryk på et felt for at flytte.`:esc(K.msg||(isDm()?"Træk en brik, eller tryk på den og så på et felt.":"Træk din brik, eller tryk på den og så på et felt.")); }
 async function kortFlyt(id,x,y){
   const nu={...K.tok,...K.skj}[id]; if(!nu||!maaFlytte(nu)) return kortTegn();
   const rows=kortRows(K.cfg), size=nu.size||1;
@@ -1927,11 +1942,11 @@ async function kortFlyt(id,x,y){
   const n=kortFelter(nu,{x,y}); K.sel=null; K.msg=n?`${nu.name} flyttet ${n} ${n===1?"felt":"felter"} (${String(n*1.5).replace(".",",")} m).`:"";
   try{ await kortGem(id,{x,y}); }catch(err){ K.msg="Kunne ikke gemme: "+err.message; kortTegn(); }
 }
-const kortValg=id=>{ const t={...K.tok,...K.skj}[id]; if(t&&maaFlytte(t)){ K.sel=K.sel===id?null:id; K.msg=""; kortTegn(); } else if(K.sel) kortFlyt(K.sel,t.x,t.y); };
+const kortValg=id=>{ const t={...K.tok,...K.skj}[id]; if(t&&K.maal) return maalPunkt({x:t.x,y:t.y,size:t.size||1}); if(t&&maaFlytte(t)){ K.sel=K.sel===id?null:id; K.msg=""; kortTegn(); } else if(K.sel) kortFlyt(K.sel,t.x,t.y); };
 async function kort3dTegn(el,alle,rows,ti){
   const c=K.cfg, sel=alle[K.sel];
   if(!el.querySelector("#k3d")) el.innerHTML=`<h3>Kampkort</h3><div class="row kzoom" id="k3top"></div><div class="k3d" id="k3d"></div>`;
-  el.querySelector("#k3top").innerHTML=`<button class="b small" data-kv="skraat">Skråt</button><button class="b small" data-kv="ovenfra">Ovenfra</button>${ternKnap()}<button class="b small red" data-k3d="0">Fladt kort</button><span class="subtle" role="status">${kortTekst(sel)}</span>${sel&&isDm()?`<button class="b small" data-str="1">Større</button><button class="b small" data-str="-1">Mindre</button>`:""}`;
+  el.querySelector("#k3top").innerHTML=`<button class="b small" data-kv="skraat">Skråt</button><button class="b small" data-kv="ovenfra">Ovenfra</button>${ternKnap()}${maalKnap()}${raekVaelger()}<button class="b small red" data-k3d="0">Fladt kort</button><span class="subtle" role="status">${kortTekst(sel)}</span>${sel&&isDm()?`<button class="b small" data-str="1">Større</button><button class="b small" data-str="-1">Mindre</button>`:""}`;
   const k=K, holder=el.querySelector("#k3d");
   try{
     kort3dModul=kort3dModul||await import("./lib/kort3d.js");
@@ -1939,13 +1954,49 @@ async function kort3dTegn(el,alle,rows,ti){
     const noegle=[K.iid,c.cols,rows,K.billede].join("|");
     if(!K.scene||K.scene.noegle!==noegle||K.scene.el.parentNode!==holder){
       luk3d(); const inde=document.createElement("div"); inde.style.cssText="width:100%;height:100%"; holder.innerHTML=""; holder.appendChild(inde);
-      K.scene=kort3dModul.lav3d(inde,{img:K.img,cols:c.cols,rows,model:kort3dModul.laesModel(K.m3d),ud:K.ud,onValg:kortValg,onFlyt:kortFlyt,onFelt:(x,y)=>{ const t={...K.tok,...K.skj}[K.sel]; if(t) kortFlyt(K.sel,x,y); }});
+      K.scene=kort3dModul.lav3d(inde,{img:K.img,cols:c.cols,rows,model:kort3dModul.laesModel(K.m3d),ud:K.ud,onValg:kortValg,onFlyt:kortFlyt,onTraek:kortTraek,onFelt:(x,y)=>{ if(K.maal) return maalPunkt({x,y,size:1}); const t={...K.tok,...K.skj}[K.sel]; if(t) kortFlyt(K.sel,x,y); }});
       K.scene.noegle=noegle;
     }
     K.scene.tern(visTern());
+    K.scene.maal(kortLag());
     K.scene.opdater(Object.entries({...K.tok,...K.skj}).map(([id,t])=>({id,name:t.name,kind:t.kind,x:t.x,y:t.y,size:t.size||1,char:t.char||"",dead:!!t.dead,hid:!!K.skj[id],tur:id===ti,sel:K.sel===id,egen:maaFlytte(t),
       tekst:t.kind==="pc"?t.name[0]:t.name.split(" ").filter(w=>!/^\d+$/.test(w)).map(w=>w[0]).join("").slice(0,2)+(t.name.match(/\d+$/)||[""])[0]})));
   }catch(e){ console.warn("3D-kortet kunne ikke vises:",e.message); kort3dFejl=true; luk3d(); el.innerHTML=""; kortTegn(); }
+}
+const RAEKKE=[["","Bevægelse"],["dash","Dash (dobbelt)"],["0","Ingen"],["1","1,5 m (nærkamp)"],["2","3 m"],["6","9 m"],["12","18 m"],["18","27 m"],["24","36 m"]];
+const raekVaelger=()=>`<label class="kraek">Rækkevidde <select data-raek>${RAEKKE.map(([v,n])=>`<option value="${v}" ${K.raek===v?"selected":""}>${n}</option>`).join("")}</select></label>`;
+const maalKnap=()=>`<button class="b small ${K.maal?"":"red"}" data-maal aria-pressed="${K.maal}">Målebånd</button>`;
+const brikFart=(id,t)=>maalFart(t.kind==="pc"?K.fart[t.char]:"");
+// Området, der er inden for rækkevidde, og målestregen
+function kortLag(){
+  const alle={...K.tok,...K.skj}, sel=alle[K.sel], fra=sel||(K.maal?K.fra:null); let omraade=null, linje=null;
+  if(fra){
+    const auto=K.raek===""||K.raek==="dash", n=auto?(sel?brikFart(K.sel,sel)*(K.raek==="dash"?2:1):0):Number(K.raek);
+    if(n>0) omraade={x:fra.x,y:fra.y,s:fra.size||1,n};
+  }
+  if(K.fra&&K.til) linje={a:K.fra,b:K.til,tekst:maalTekst(maalAfstand(K.fra,K.til))};
+  return {omraade,linje};
+}
+const kortLagTegn=()=>{ if(K.scene) return K.scene.maal(kortLag()); const e=document.querySelector("#kbane .klag"); if(e) e.innerHTML=lagSvg(); };
+function lagSvg(){
+  const {omraade:o,linje:l}=kortLag(), rows=kortRows(K.cfg); let h="";
+  if(o) h+=`<rect x="${o.x-o.n}" y="${o.y-o.n}" width="${o.s+2*o.n}" height="${o.s+2*o.n}" fill="rgba(255,210,63,.18)" stroke="#ffd23f" stroke-width=".1"/>`;
+  if(l){ const p=t=>[t.x+(t.size||1)/2,t.y+(t.size||1)/2], [x1,y1]=p(l.a), [x2,y2]=p(l.b);
+    h+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#fff" stroke-width=".14" stroke-dasharray=".4 .2"/><circle cx="${x1}" cy="${y1}" r=".18" fill="#fff"/><circle cx="${x2}" cy="${y2}" r=".18" fill="#fff"/>`;
+    h+=`<text x="${(x1+x2)/2}" y="${(y1+y2)/2-.3}" text-anchor="middle" font-size=".75" fill="#fff" stroke="#1d1007" stroke-width=".18" paint-order="stroke">${l.tekst}</text>`; }
+  return `<svg viewBox="0 0 ${K.cfg.cols} ${rows}" preserveAspectRatio="none">${h}</svg>`;
+}
+// Ét tryk sætter start, det næste slut; et tredje begynder forfra. En brik fanges med hele sin størrelse.
+function maalPunkt(p){
+  if(!K.fra||K.til){ K.fra=p; K.til=null; K.msg="Tryk på målet."; }
+  else { K.til=p; K.msg=`Afstand: ${maalTekst(maalAfstand(K.fra,p))}.`; }
+  kortTegn();
+}
+// Mens en brik trækkes, vises hvor langt den er flyttet
+function kortTraek(id,x,y){
+  const t={...K.tok,...K.skj}[id]; if(!t) return;
+  if(x===null){ K.fra=K.til=null; } else { K.fra={x:t.x,y:t.y,size:t.size||1}; K.til={x,y,size:t.size||1}; }
+  kortLagTegn();
 }
 function kortTegn(){
   const el=$("#kbane"); if(!el||!K||K.traek||K.scene?.traekker()) return;   // tegn ikke om, mens en brik trækkes
@@ -1955,8 +2006,8 @@ function kortTegn(){
   const sel=alle[K.sel];
   if(vil3d()&&!kort3dFejl) return void kort3dTegn(el,alle,rows,ti);
   luk3d();
-  el.innerHTML=`<h3>Kampkort</h3><div class="row kzoom">${[1,2,3].map(z=>`<button class="b small ${K.zoom===z?"":"red"}" data-zoom="${z}">${z}×</button>`).join("")}${ternKnap()}${kort3dFejl?"":`<button class="b small red" data-k3d="1">3D</button>`}<span class="subtle" role="status">${kortTekst(sel)}</span>${sel&&isDm()?`<button class="b small" data-str="1">Større</button><button class="b small" data-str="-1">Mindre</button>`:""}</div>
-  <div class="kscroll"><div class="kbane" style="width:${K.zoom*100}%;aspect-ratio:${c.cols}/${rows}"><img src="${K.img}" alt="Kampkort">${visTern()?`<div class="gitter" style="background-size:${100/c.cols}% ${100/rows}%"></div>`:""}${Object.entries(alle).map(([id,t])=>`<button type="button" class="brik ${t.kind} ${t.dead?"dead":""} ${K.skj[id]?"hid":""} ${K.sel===id?"sel":""} ${id===ti?"tur":""} ${maaFlytte(t)?"egen":""}" data-tok="${id}" title="${esc(t.name)}" aria-label="${esc(t.name)}" style="left:${t.x/c.cols*100}%;top:${t.y/rows*100}%;width:${(t.size||1)/c.cols*100}%;height:${(t.size||1)/rows*100}%">${brikInd(t)}</button>`).join("")}</div></div>`;
+  el.innerHTML=`<h3>Kampkort</h3><div class="row kzoom">${[1,2,3].map(z=>`<button class="b small ${K.zoom===z?"":"red"}" data-zoom="${z}">${z}×</button>`).join("")}${ternKnap()}${maalKnap()}${raekVaelger()}${kort3dFejl?"":`<button class="b small red" data-k3d="1">3D</button>`}<span class="subtle" role="status">${kortTekst(sel)}</span>${sel&&isDm()?`<button class="b small" data-str="1">Større</button><button class="b small" data-str="-1">Mindre</button>`:""}</div>
+  <div class="kscroll"><div class="kbane" style="width:${K.zoom*100}%;aspect-ratio:${c.cols}/${rows}"><img src="${K.img}" alt="Kampkort">${visTern()?`<div class="gitter" style="background-size:${100/c.cols}% ${100/rows}%"></div>`:""}<div class="klag">${lagSvg()}</div>${Object.entries(alle).map(([id,t])=>`<button type="button" class="brik ${t.kind} ${t.dead?"dead":""} ${K.skj[id]?"hid":""} ${K.sel===id?"sel":""} ${id===ti?"tur":""} ${maaFlytte(t)?"egen":""}" data-tok="${id}" title="${esc(t.name)}" aria-label="${esc(t.name)}" style="left:${t.x/c.cols*100}%;top:${t.y/rows*100}%;width:${(t.size||1)/c.cols*100}%;height:${(t.size||1)/rows*100}%">${brikInd(t)}</button>`).join("")}</div></div>`;
 }
 async function kortGem(id,aendret){
   if(K.skj[id]){ K.skj[id]={...K.skj[id],...aendret}; await setDoc(doc(db,"dm","mapskjult"),{t:K.skj}); }
@@ -1977,7 +2028,7 @@ async function kortStyrTegn(){
 // Starter lytterne og returnerer en funktion, der stopper dem igen
 function bindKort(dm){
   luk3d();
-  K={cfg:null,tok:{},skj:{},img:"",iid:"",sel:null,zoom:K?.zoom||1,msg:kortBesked,live:null,styrOpen:false};
+  K={cfg:null,tok:{},skj:{},img:"",iid:"",sel:null,zoom:K?.zoom||1,msg:kortBesked,live:null,styrOpen:false,maal:false,fra:null,til:null,raek:"",fart:{}};
   const stop=[]; let brikStop=null;
   const fejl=e=>console.warn("Kampkort:",e.message);
   const hentImg=async(sti,iid)=>{ if(K.iid===iid) return; K.iid=iid; const d=await getDoc(doc(db,...sti)), x=d.exists()?d.data():{}; K.img=x.img||""; K.m3d=x.m3d; K.ud=x.ud; K.billede=(K.billede||0)+1; kortTegn(); };
@@ -1994,7 +2045,11 @@ function bindKort(dm){
       kortTegn();
     },fejl));
   }
+  // Heltenes fart til rækkevidden (en spiller må kun læse sit eget sheet)
+  const k=K;
+  (dm?Object.keys(CHARS):[myChar()].filter(Boolean)).forEach(c=>getDoc(doc(db,"characters",c)).then(d=>{ k.fart[c]=d.data()?.sd?.speed; }).catch(fejl));
   const root=$("#kort");
+  root.addEventListener("change",e=>{ if(e.target.dataset.raek!==undefined){ K.raek=e.target.value; kortTegn(); } });
   root.addEventListener("toggle",e=>{ if(e.target.id==="kstyrd") K.styrOpen=e.target.open; },true);
   const flytTekst=(t,n)=>n?`${t.name} flyttet ${n} ${n===1?"felt":"felter"} (${String(n*1.5).replace(".",",")} m).`:"";
   // Træk og slip med mus eller finger. Et tryk uden bevægelse går videre til click nedenfor.
@@ -2006,11 +2061,12 @@ function bindKort(dm){
     e.preventDefault(); el.setPointerCapture(pid);   // ellers starter browseren sit eget træk og afbryder
     const flyt=ev=>{ if(ev.pointerId!==pid) return; dx=ev.clientX-x0; dy=ev.clientY-y0;
       if(!flyttet&&Math.hypot(dx,dy)<6) return;
-      flyttet=true; K.traek=true; el.style.transform=`translate(${dx}px,${dy}px)`; el.style.zIndex=5; };
+      flyttet=true; K.traek=true; el.style.transform=`translate(${dx}px,${dy}px)`; el.style.zIndex=5;
+      kortTraek(id,kortClamp(t.x+Math.round(dx/r.width*K.cfg.cols),K.cfg.cols,t.size||1),kortClamp(t.y+Math.round(dy/r.height*kortRows(K.cfg)),kortRows(K.cfg),t.size||1)); };
     const slut=async ev=>{ if(ev.pointerId!==pid) return;
       el.removeEventListener("pointermove",flyt); el.removeEventListener("pointerup",slut); el.removeEventListener("pointercancel",slut);
       if(!flyttet) return;
-      K.traek=false; K.slip=Date.now(); K.sel=null;
+      K.traek=false; K.slip=Date.now(); K.sel=null; K.fra=K.til=null;
       const nu={...K.tok,...K.skj}[id];
       if(ev.type==="pointercancel"||!nu) return kortTegn();
       const rows=kortRows(K.cfg), size=nu.size||1;
@@ -2026,6 +2082,9 @@ function bindKort(dm){
     try{
       if(d.zoom){ K.zoom=Number(d.zoom); return kortTegn(); }
       if(d.tern!==undefined){ try{ localStorage.setItem("kortTern",d.tern); }catch{} return kortTegn(); }
+      if(d.maal!==undefined){ K.maal=!K.maal; K.fra=K.til=null; K.sel=null; K.msg=""; return kortTegn(); }
+      if(K.maal&&(d.tok||bane)){ const t=d.tok?alle[d.tok]:null, r=bane.getBoundingClientRect();
+        return maalPunkt(t?{x:t.x,y:t.y,size:t.size||1}:{x:Math.floor((e.clientX-r.left)/r.width*K.cfg.cols),y:Math.floor((e.clientY-r.top)/r.height*kortRows(K.cfg)),size:1}); }
       if(d.kv) return K.scene?.visning(d.kv==="ovenfra");
       if(d.k3d!==undefined){ try{ localStorage.setItem("kort3d",d.k3d); }catch{} return kortTegn(); }
       if(d.kvis!==undefined){ await kortSync(); return await kortVis(!!d.kvis); }

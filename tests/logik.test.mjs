@@ -147,3 +147,9 @@ test("gendan: kun heltesheets læses fra en backupfil",()=>{
   assert.deepEqual(backupSheets(fil),[{id:"dorin",sd:{name:"D"}},{id:"ekstra_ab1",sd:{name:"E"}}]);
   assert.deepEqual(backupSheets("ikke json"),[]); assert.deepEqual(backupSheets("{}"),[]);
 });
+test("målebånd: afstand, fart og tekst",()=>{
+  const {maalAfstand:a,maalFart:f,maalTekst:t}=blok("maal","maalAfstand,maalFart,maalTekst");
+  assert.equal(a({x:0,y:0},{x:3,y:4}),4); assert.equal(a({x:0,y:0,size:2},{x:4,y:0}),3); assert.equal(a({x:4,y:0},{x:0,y:0,size:2}),3); assert.equal(a({x:1,y:1},{x:1,y:1}),0);
+  assert.equal(f("30 ft."),6); assert.equal(f("9 m"),6); assert.equal(f("7,5 m"),5); assert.equal(f(undefined),6); assert.equal(f("35"),7);
+  assert.equal(t(1),"1 felt (1,5 m)"); assert.equal(t(6),"6 felter (9 m)");
+});
