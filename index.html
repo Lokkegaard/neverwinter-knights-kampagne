@@ -759,12 +759,12 @@ function bindHvil(load,save){
     hvilMsg=[pagt?"Dine pact slots er tilbage.":"",kort.length?"Fyldt op: "+kort.map(x=>x.navn).join(", ")+".":""].filter(Boolean).join(" ");
     hvil=null; render(); };
 }
-// Udmattelse (-2 på d20 og -1,5 m fart pr. trin) og Heroic Inspiration
+// Udmattelse (-2 på d20 og -5 ft. fart pr. trin) og Heroic Inspiration
 function tilstandHtml(d){
   const u=Number(d.udm)||0;
   return `<div class="row" style="margin:6px 0"><label class="chk"><input type="checkbox" id="insp" ${d.insp?"checked":""}> Heroic Inspiration</label>
     <label for="udm">Udmattelse</label><select id="udm" style="width:auto">${[0,1,2,3,4,5,6].map(n=>`<option ${n===u?"selected":""}>${n}</option>`).join("")}</select>
-    <span class="subtle">${u>=6?"Død.":u?`-${2*u} på alle d20-slag, fart -${String(1.5*u).replace(".",",")} m.`:""}</span></div>`;
+    <span class="subtle">${u>=6?"Død.":u?`-${2*u} på alle d20-slag, fart -${5*u} ft.`:""}</span></div>`;
 }
 // ---------- Weapon Mastery, feats, forberedte spells og dødssaves (5.5E) ----------
 const antalMestring=(cls,l)=>cls==="barbarian"?(l>=10?4:l>=4?3:2):cls==="fighter"?(l>=16?6:l>=10?5:l>=4?4:3):["paladin","ranger","rogue"].includes(cls)?2:0;
@@ -2393,20 +2393,20 @@ const REF={
   ["Grebet","Fart 0. Ulempe på angreb mod andre end griberen. Griberen kan trække den med sig. Slip fri: handling, Athletics eller Acrobatics mod griberens DC."],
   ["Uarbejdsdygtig","Ingen handlinger, bonushandlinger eller reaktioner. Koncentration brydes, kan ikke tale, og ulempe på initiativ."],
   ["Usynlig","Fordel på initiativ. Angreb mod den har ulempe, dens egne angreb har fordel. Rammes ikke af effekter, der kræver syn."],
-  ["Lammet","Uarbejdsdygtig og fart 0. Fejler Str- og Dex-saves. Angreb mod den har fordel, og træffere fra 1,5 m er kritiske."],
+  ["Lammet","Uarbejdsdygtig og fart 0. Fejler Str- og Dex-saves. Angreb mod den har fordel, og træffere fra 5 ft. er kritiske."],
   ["Forstenet","Forvandlet til sten: uarbejdsdygtig og fart 0. Fejler Str- og Dex-saves. Angreb mod den har fordel. Modstand mod al skade, immun mod gift."],
   ["Forgiftet","Ulempe på angreb og ability checks."],
-  ["Liggende","Kan kun kravle, eller bruge halvdelen af farten på at rejse sig. Ulempe på egne angreb. Angreb mod den har fordel fra 1,5 m, ellers ulempe."],
+  ["Liggende","Kan kun kravle, eller bruge halvdelen af farten på at rejse sig. Ulempe på egne angreb. Angreb mod den har fordel fra 5 ft., ellers ulempe."],
   ["Fastholdt","Fart 0. Angreb mod den har fordel, dens egne har ulempe. Ulempe på Dex-saves."],
   ["Bedøvet","Uarbejdsdygtig. Fejler Str- og Dex-saves. Angreb mod den har fordel."],
-  ["Bevidstløs","Uarbejdsdygtig og liggende, fart 0, uvidende om omgivelserne og taber, hvad den holder. Fejler Str- og Dex-saves. Angreb har fordel, og træffere fra 1,5 m er kritiske."],
-  ["Udmattelse","Hvert trin giver -2 på alle d20-slag og -1,5 m fart. 6 trin: død. En lang hvile fjerner ét trin."]],
+  ["Bevidstløs","Uarbejdsdygtig og liggende, fart 0, uvidende om omgivelserne og taber, hvad den holder. Fejler Str- og Dex-saves. Angreb har fordel, og træffere fra 5 ft. er kritiske."],
+  ["Udmattelse","Hvert trin giver -2 på alle d20-slag og -5 ft. fart. 6 trin: død. En lang hvile fjerner ét trin."]],
  "Handlinger i kamp":[
   ["Attack (angrib)","Ét angreb (flere med Extra Attack). Kan erstattes af et unarmed strike: skade, grab eller skub."],
   ["Magic","Kast magi med casting time 1 handling, eller brug en magisk genstand eller evne."],
   ["Dash (spurt)","Ekstra bevægelse svarende til din fart."],["Disengage (frigør)","Ingen opportunity attacks resten af turen."],
   ["Dodge (undvig)","Angreb mod dig har ulempe, og du har fordel på Dex-saves, indtil din næste tur."],
-  ["Help (hjælp)","Giv en allieret fordel på et check, du selv er proficient i, eller på næste angreb mod en fjende inden for 1,5 m."],
+  ["Help (hjælp)","Giv en allieret fordel på et check, du selv er proficient i, eller på næste angreb mod en fjende inden for 5 ft."],
   ["Hide (skjul)","DC 15 Dex (Stealth), mens du er skjult bag noget. Lykkes det, er du usynlig; dit resultat er DC for at finde dig."],
   ["Influence (påvirk)","Charisma- eller Animal Handling-check for at få en skabning til noget. DC 15 eller dens Intelligence, hvis den er højere."],
   ["Ready (forbered)","Vælg en udløser og en reaktion. Magi kræver koncentration."],
@@ -2414,11 +2414,11 @@ const REF={
   ["Utilize (brug)","Brug en genstand, der kræver en handling."],
   ["Bonushandling","Kun når en egenskab, magi eller regel giver den. Én pr. tur. At drikke en potion er en bonushandling."],
   ["Reaktion","Én pr. runde, fx opportunity attack, når en fjende forlader din rækkevidde."],
-  ["Grab og skub","Målet klarer Str- eller Dex-save mod 8 + Str-modifier + færdighedsbonus, ellers grebet, skubbet 1,5 m eller væltet."]],
+  ["Grab og skub","Målet klarer Str- eller Dex-save mod 8 + Str-modifier + færdighedsbonus, ellers grebet, skubbet 5 ft. eller væltet."]],
  "Weapon Mastery":[
   ["Cleave","Træffer du, så angrib en anden fjende ved siden af. Én gang pr. tur."],["Graze","Misser du, gør du stadig din ability modifier i skade."],
-  ["Nick","Det ekstra Light-angreb sker som del af Attack i stedet for en bonushandling."],["Push","Skub målet op til 3 m væk (højst Large)."],
-  ["Sap","Målet har ulempe på sit næste angreb."],["Slow","Målets fart falder 3 m til din næste tur."],
+  ["Nick","Det ekstra Light-angreb sker som del af Attack i stedet for en bonushandling."],["Push","Skub målet op til 10 ft. væk (højst Large)."],
+  ["Sap","Målet har ulempe på sit næste angreb."],["Slow","Målets fart falder 10 ft. til din næste tur."],
   ["Topple","Målet klarer Con-save eller vælter."],["Vex","Du har fordel på dit næste angreb mod målet."]],
  "Dækning og dødssaves":[
   ["Halv dækning","+2 AC og Dex-saves."],["Trefjerdedels dækning","+5 AC og Dex-saves."],["Fuld dækning","Kan ikke målrettes direkte."],
@@ -2431,7 +2431,7 @@ const REF={
  "DC og fare":[
   ["DC 5","Meget let"],["DC 10","Let"],["DC 15","Middel"],["DC 20","Svær"],["DC 25","Meget svær"],["DC 30","Næsten umulig"],
   ["Improviseret skade","Niveau 1-4: 5 (1d10) / 11 (2d10) / 22 (4d10). Niveau 5-10: 2d10 / 4d10 / 10d10. Niveau 11-16: 4d10 / 10d10 / 18d10. Niveau 17-20: 10d10 / 18d10 / 24d10."],
-  ["Fald","1d6 stumpe skade pr. 3 m, højst 20d6. Man lander liggende."],
+  ["Fald","1d6 stumpe skade pr. 10 ft., højst 20d6. Man lander liggende."],
   ["Kvælning","Kan holde vejret 1 + Con-modifier minutter (mindst 30 sekunder). Derefter ét trin Udmattelse ved slutningen af hver tur."]],
  "Lys, rejse og hvile":[
   ["Lys","Normalt syn. Svagt lys: let skjult, ulempe på Perception, der kræver syn. Mørke: kraftigt skjult, som blind."],
@@ -2440,7 +2440,7 @@ const REF={
   ["Hurtig rejse","ca. 6 km i timen, 48 km om dagen. Ulempe på Perception, Survival og Stealth."],
   ["Kort hvile","Mindst 1 time. Brug Hit Dice til at hele."],
   ["Lang hvile","Mindst 8 timer. Alle HP og alle Hit Dice tilbage, ét trin Udmattelse væk. Ny lang hvile tidligst 16 timer efter."],
-  ["Runde / bevægelse","En runde er 6 sekunder. Et felt er 1,5 m."]]
+  ["Runde / bevægelse","En runde er 6 sekunder. Et felt er 5 ft."]]
 };
 const DMKEYS=[["scene","Aktuel scene"],["npcs","NPC'er og navne"],["husk","Husk til næste gang"]];
 // Én fri tekst i dm/screen.notes. Gamle felter (scene, npcs, husk) samles første gang, og bliver liggende urørt.
