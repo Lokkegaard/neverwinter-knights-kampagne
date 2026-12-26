@@ -155,9 +155,9 @@ test("målebånd: afstand, fart og tekst",()=>{
 });
 test("spells på kampkortet får animation, rækkevidde og område",()=>{
   const {spellEffekt:e}=blok("effekt","spellEffekt"), alle=json("spells.json"), s=n=>e(alle.find(x=>x.n===n));
-  assert.deepEqual(s("Fireball"),{type:"ild",raek:30,r:4,form:"sphere",len:4,selv:false}); assert.equal(s("Cure Wounds").type,"hel"); assert.equal(s("Cure Wounds").raek,1);
+  assert.deepEqual(s("Fireball"),{type:"ild",raek:30,r:4,form:"sphere",len:4,selv:false,tern:"8d6",save:"Dexterity"}); assert.equal(s("Cure Wounds").type,"hel"); assert.equal(s("Cure Wounds").raek,1);
   assert.equal(s("Magic Missile").type,"kraft"); assert.equal(s("Shield").type,"skjold"); assert.equal(s("Lightning Bolt").type,"lyn"); assert.equal(s("Fire Bolt").raek,24);
-  assert.deepEqual(s("Lightning Bolt"),{type:"lyn",raek:0,r:0,form:"line",len:20,selv:true}); assert.equal(s("Burning Hands").selv,true);
+  assert.deepEqual(s("Lightning Bolt"),{type:"lyn",raek:0,r:0,form:"line",len:20,selv:true,tern:"8d6",save:"Dexterity"}); assert.equal(s("Cure Wounds").tern,"2d8"); assert.equal(s("Bless").tern,""); assert.equal(s("Fire Bolt").tern,"1d10"); assert.equal(s("Burning Hands").selv,true);
   assert.ok(alle.every(x=>!String(x.r).includes("System Reference")));
 });
 test("spell-tekster: spalterne i SRD er ikke blandet sammen",()=>{

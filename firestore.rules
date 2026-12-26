@@ -99,11 +99,13 @@ service cloud.firestore {
       allow read: if member();
       allow write: if isDm();
     }
-    // Spell-animationer på kampkortet: hver bruger har sin seneste effekt. Kun typen og felterne på kortet.
+    // Spell-animationer på kampkortet: hver bruger har sin seneste effekt. Typen, felterne på kortet og de ramte brikkers id.
     match /effekter/{uid} {
       allow read: if member();
       allow create, update: if member() && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['type','fra','til','r','t']);
+        && request.resource.data.keys().hasOnly(['type','fra','til','r','t','spell','tern','save','ramt'])
+        && (!('spell' in request.resource.data) || (request.resource.data.spell is string && request.resource.data.spell.size() <= 60))
+        && (!('ramt' in request.resource.data) || (request.resource.data.ramt is list && request.resource.data.ramt.size() <= 20));
     }
     // Private spillernoter: kun ejeren selv, heller ikke DM
     match /diaries/{uid}/entries/{id} {
