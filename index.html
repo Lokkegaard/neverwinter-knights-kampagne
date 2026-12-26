@@ -441,7 +441,7 @@ const setDoc=skriv(fsSet), addDoc=skriv(fsAdd), updateDoc=skriv(fsUpdate), delet
 // Skjult ekstra helt (characters/ekstra_{uid}): kun på sheet-siden. Alt andet sker som spillerens almindelige helt.
 let ekstraValgt=false, ekstraHelte=[], stopMig=null;
 const skjultHelt=c=>String(c||"").startsWith("ekstra_");
-const myChar = () => isDm() ? asChar : view==="helt"&&ekstraValgt&&profile.ekstra ? "ekstra_"+user.uid : profile.character;
+const myChar = () => isDm() ? asChar : view==="helt"&&ekstraValgt&&profile.ekstra ? "ekstra_"+(profile.ekstraUid||user.uid) : profile.character;
 const docs = async q => (await getDocs(q)).docs.map(d=>({id:d.id,...d.data()}));
 
 // ---------- Login ----------
@@ -479,7 +479,9 @@ onAuthStateChanged(auth, async u=>{
     profile=s.data();
     const som=new URLSearchParams(location.search).get("som");
     somSpiller=profile.role==="dm"&&CHARS[som]?som:"";
-    if(somSpiller) profile={...profile,role:"player",character:somSpiller};
+    if(somSpiller){ // vis også spillerens skjulte helt, hvis der er en
+      const p=(await docs(query(collection(db,"users"),where("character","==",somSpiller)))).find(x=>x.ekstra);
+      profile={...profile,role:"player",character:somSpiller,ekstra:!!p,ekstraUid:p?.id}; }
   }catch(e){ return $("#main").innerHTML=`<div class="box">Fejl: ${esc(e.message)}</div>`; }
   start();
 });
