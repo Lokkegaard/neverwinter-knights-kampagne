@@ -194,3 +194,12 @@ test("kampens skade: log, fortryd og spillernes slag",()=>{
   T.brugt=["brugt"];
   assert.deepEqual(sl(T,[r("ok"),r("brugt"),r("gl",{created:1}),r("ven",{maal:T.cs[1].id}),r("intet",{maal:undefined}),r("dm",{who:"DM"}),r("nul",{total:0})],nu,["dorin"]).map(x=>x.id),["ok"]);
 });
+test("spillerens tal til DM's liste og modifier ved helbredelse",()=>{
+  const {trRamtSlag:f}=blok("tracker","trRamtSlag");
+  const ramt={navn:"Fireball",t:1e6}, r=(o)=>({who:"rosilys",label:"Fireball: 8d6",total:28,created:1e6+5,...o});
+  assert.equal(f(ramt,[r()],["rosilys"]),28);
+  assert.equal(f(ramt,[r({label:"Bless: 1d4"}),r({created:1}),r({who:"DM"}),r({maal:"x"})],["rosilys"]),0);
+  const {spellEffekt:e,spellMod:m}=blok("effekt","spellEffekt,spellMod"), liste=json("spells.json"), find=n=>(liste.find?liste:Object.values(liste)[0]).find(x=>x.n===n);
+  assert.equal(e(find("Cure Wounds")).mod,true); assert.equal(e(find("Fireball")).mod,undefined);
+  assert.equal(m({spatk:"+5",cls:"Paladin 4"}),3); assert.equal(m({}),0);
+});

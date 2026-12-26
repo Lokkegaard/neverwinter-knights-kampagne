@@ -573,7 +573,7 @@ let unsub=null, TABS=[];
 const HJAELP={
   bord:["Før I går i gang: tryk <b>Start spilaften</b>. Så tælles XP og hændelser med.","Tryk <b>▶ Spil historien</b> for at læse op og klikke spillernes valg.","<b>Noter hændelse</b> nederst til højre gemmer noget, du vil huske til journalen.","Til sidst: <b>Afslut aftenen</b>, del XP ud, og tryk <b>Luk spilaftenen</b>."],
   kort:["Læs teksten under <b>Læs op</b> højt. <b>Vis tekst for spillerne</b> sætter den på deres skærme.","Når spillerne har valgt, trykker du på deres valg. Så skifter kortet til næste punkt.","Gør de noget, der ikke står der, så skriv det i <b>De gør noget helt andet</b>.","<b>Send til kamp</b> lægger monstrene klar under Kamp. Tryk <b>Fortryd sidste valg</b>, hvis du klikkede forkert."],
-  encounter:["Monstre kommer hertil med <b>Send til kamp</b> fra en scene. Tryk derefter <b>Start kamp</b>.","<b>Næste tur</b> går videre. Tryk på en brik på kortet, skriv et tal, og tryk <b>Skade</b> (eller Enter).","Når en spiller slår skade på sit sheet, vælger de selv målet, og skaden trækkes fra. Slår du monstrets skade i statblokken, vælger du helten. Forkert? Tryk <b>Fortryd</b>.","Kampkort: tryk <b>Brug som kampkort</b> på en scene, og så <b>Vis for spillerne</b>. Træk brikkerne på plads.","3D-kortet: træk i en tom plet for at dreje, rul eller knib for at zoome. <b>Fladt kort</b> viser det gamle kort.","<b>Målebånd</b>: tryk på start og så på målet. Vælg en brik for at se, hvor langt den kan nå (<b>Rækkevidde</b>). <b>Tern</b> slår felterne til og fra.","<b>Spell</b>: vælg en brik som afsender, vælg effekten, og tryk på målet. De røde felter viser, hvad der rammes. Tryk <b>Kast</b>, og alle ved bordet ser animationen. Bagefter kan du give skaden til alle ramte på én gang (halv, hvis de klarer deres save). Det virker også, når en spiller kaster. Koncentration sættes selv på afsenderen, og spillerne kan trække deres spell slot fra bagefter.","<b>Afslut kamp</b> fjerner monstrene og lægger XP til aftenen."],
+  encounter:["Monstre kommer hertil med <b>Send til kamp</b> fra en scene. Tryk derefter <b>Start kamp</b>.","<b>Næste tur</b> går videre. Tryk på en brik på kortet, skriv et tal, og tryk <b>Skade</b> (eller Enter).","Når en spiller slår skade på sit sheet, vælger de selv målet, og skaden trækkes fra. Slår du monstrets skade i statblokken, vælger du helten. Forkert? Tryk <b>Fortryd</b>.","Kaster en spiller en område-spell og slår skaden fra kortet, står tallet allerede i feltet under de ramte.","Kampkort: tryk <b>Brug som kampkort</b> på en scene, og så <b>Vis for spillerne</b>. Træk brikkerne på plads.","3D-kortet: træk i en tom plet for at dreje, rul eller knib for at zoome. <b>Fladt kort</b> viser det gamle kort.","<b>Målebånd</b>: tryk på start og så på målet. Vælg en brik for at se, hvor langt den kan nå (<b>Rækkevidde</b>). <b>Tern</b> slår felterne til og fra.","<b>Spell</b>: vælg en brik som afsender, vælg effekten, og tryk på målet. De røde felter viser, hvad der rammes. Tryk <b>Kast</b>, og alle ved bordet ser animationen. Bagefter kan du give skaden til alle ramte på én gang (halv, hvis de klarer deres save). Det virker også, når en spiller kaster. Koncentration sættes selv på afsenderen, og spillerne kan trække deres spell slot fra bagefter.","<b>Afslut kamp</b> fjerner monstrene og lægger XP til aftenen."],
   eventyr:["<b>Kør på Spilbordet</b> vælger det eventyr, I spiller.","Nyt eventyr: bed Claude om <b>/importer-eventyr</b>, og vælg JSON-filen og alle kort på én gang.","Historiekort til et nyt eventyr laves med <b>/forgreninger</b>.","3D-modeller: vælg modelfilen under <b>+ 3D-modeller til kortene</b>. Importeres et eventyr igen, skal den vælges igen."],
   historie:["Her kan spillerne læse, hvad der er sket. Kun udgivne indlæg kan de se.","Efter spilaftenen: skriv <b>/efter-session</b> til Claude, og tryk <b>Udgiv</b> på udkastet."],
   helt:["Vælg helten øverst. Ændringer i HP og udstyr gemmes med det samme.","Level up gives herfra eller ved afslutningen af spilaftenen. Spilleren vælger selv i guiden."],
@@ -1558,6 +1558,11 @@ function trFortryd(T,id){
   trHp(c,x.n); T.log=T.log.filter(l=>l!==x); if(x.fra&&T.sum?.[x.fra]) T.sum={...T.sum,[x.fra]:T.sum[x.fra]-x.n};
   return c;
 }
+// Spillerens terningslag til den spell, DM's liste handler om (slået højst 3 minutter før kastet)
+function trRamtSlag(ramt,slag,helte){
+  const r=slag.filter(r=>helte.includes(r.who)&&!r.maal&&r.total>0&&String(r.label).startsWith(ramt.navn+":")&&r.created>=ramt.t-18e4).sort((a,b)=>b.created-a.created)[0];
+  return r?r.total:0;
+}
 // Spillernes skadesslag med et mål: kun på monstre, kun én gang, højst 15 minutter gamle
 function trSkadeSlag(T,slag,nu,helte){
   return slag.filter(r=>r.maal&&helte.includes(r.who)&&r.total>0&&r.total<1000&&nu-r.created<9e5&&!(T.brugt||[]).includes(r.id)&&T.cs.some(c=>c.id===r.maal&&c.kind==="monster"))
@@ -1664,7 +1669,11 @@ const koncHtml=()=>(trNote?`<div class="box konc" role="status">${esc(trNote)} <
 function trDraw(){ $("#tr").innerHTML=trHtml(); }
 // Sidst kastede spell og hvem den ramte: {navn, hel, tern, save, ids}
 let trRamt=null;
-function visRamte(e){ trRamt={navn:String(e.spell),hel:e.type==="hel",tern:/^\d+d\d+(\+\d+)?$/.test(e.tern)?e.tern:"",save:String(e.save||""),ids:[].concat(e.ramt)}; if(T&&$("#tr")) trDraw(); }
+function visRamte(e){ trRamt={t:Number(e.t)||Date.now(),navn:String(e.spell),hel:e.type==="hel",tern:/^\d+d\d+(\+\d+)?$/.test(e.tern)?e.tern:"",save:String(e.save||""),ids:[].concat(e.ramt)}; trRamt.skade=trRamtSlag(trRamt,slagliste,Object.keys(CHARS)); if(T&&$("#tr")) trDraw(); }
+function ramtFraSlag(){
+  const n=trRamt&&!trRamt.skade&&trRamtSlag(trRamt,slagliste,Object.keys(CHARS));
+  if(n){ trRamt.skade=n; if($("#ramtn")) $("#ramtn").value=n; }
+}
 function trKonc(id){
   const c=T?.cs.find(c=>c.id===id||c.char===id); if(!c||(c.cond||[]).includes("Koncentration")) return;
   c.cond=[...(c.cond||[]),"Koncentration"]; if($("#tr")) trCommit();
@@ -1692,7 +1701,7 @@ function ramtHtml(){
   if(!trRamt) return "";
   const cs=trRamt.ids.map(id=>T.cs.find(c=>c.id===id||c.char===id)).filter(Boolean); if(!cs.length) return "";
   const rk=cs.map(c=>`<div class="row"><b style="min-width:11em">${esc(c.name)}</b><select data-del="${c.id}" aria-label="Virkning på ${esc(c.name)}"><option value="fuld">${trRamt.hel?"Helbredes":"Fuld skade"}</option>${trRamt.hel?"":`<option value="halv">Halv (klaret save)</option>`}<option value="ingen">Ingen</option></select></div>`).join("");
-  return `<div class="box konc ramt" role="status"><b>${esc(trRamt.navn)} ramte:</b>${trRamt.save?` <span class="subtle">${esc(trRamt.save)} save</span>`:""}${rk}<div class="row">${trRamt.tern?`<button class="b small" data-ramt="slaa">Slå ${trRamt.tern}</button>`:""}<input type="number" id="ramtn" min="0" inputmode="numeric" placeholder="${trRamt.hel?"HP":"skade"}" aria-label="${trRamt.hel?"Helbredelse":"Skade"}" style="width:90px"><button class="b small ${trRamt.hel?"":"red"}" data-ramt="giv">${trRamt.hel?"Helbred":"Giv skade"}</button><button class="b small" data-ramt="luk">Luk</button></div></div>`;
+  return `<div class="box konc ramt" role="status"><b>${esc(trRamt.navn)} ramte:</b>${trRamt.save?` <span class="subtle">${esc(trRamt.save)} save</span>`:""}${rk}<div class="row">${trRamt.tern?`<button class="b small" data-ramt="slaa">Slå ${trRamt.tern}</button>`:""}<input type="number" id="ramtn" value="${trRamt.skade||""}" min="0" inputmode="numeric" placeholder="${trRamt.hel?"HP":"skade"}" aria-label="${trRamt.hel?"Helbredelse":"Skade"}" style="width:90px"><button class="b small ${trRamt.hel?"":"red"}" data-ramt="giv">${trRamt.hel?"Helbred":"Giv skade"}</button><button class="b small" data-ramt="luk">Luk</button></div></div>`;
 }
 async function trCommit(){ trDraw(); try{ await trSave(); $("#trerr").textContent=""; }catch(e){ $("#trerr").textContent="Kunne ikke gemme: "+e.message; } initFraSlag(); }
 // Kun DM. En helt, der ikke er i trackeren, kommer med, når der er monstre klar. Under en kamp overskrives et initiativ ikke.
@@ -1792,7 +1801,7 @@ bind.encounter=()=>{
     if(a.noteok!==undefined){ trNote=""; return trDraw(); }
     if(a.fortryd){ const k=trFortryd(T,a.fortryd); if(!k) return; delete k.konc; pcToSheet(k); return trCommit(); }
     if(a.ramt==="luk"){ trRamt=null; return trDraw(); }
-    if(a.ramt==="slaa"){ const r=await slaaUdtryk(trRamt.tern,`${trRamt.navn}: ${trRamt.hel?"helbredelse":"skade"}`); if(r&&$("#ramtn")) $("#ramtn").value=r.total; return; }
+    if(a.ramt==="slaa"){ const r=await slaaUdtryk(trRamt.tern,`${trRamt.navn}: ${trRamt.hel?"helbredelse":"skade"}`); if(r&&$("#ramtn")) $("#ramtn").value=trRamt.skade=r.total; return; }
     if(a.ramt==="giv"){
       const n=Math.abs(Math.round(Number($("#ramtn").value))||0); if(!n) return $("#ramtn").focus();
       for(const v of el.querySelectorAll("[data-del]")){
@@ -1867,6 +1876,8 @@ function maalAfstand(a,b){
 // <effekt-logic>
 // Hvordan en spell ser ud på kampkortet: animation, rækkevidde og områdets radius (felter)
 const EFFEKTVALG=[["ild","Ild",18,0],["ild","Ildkugle (område)",24,4],["lyn","Lyn",18,0],["kulde","Kulde",12,0],["kraft","Magisk pil",24,0],["gift","Syre eller gift",12,0],["moerk","Mørk magi",12,0],["lys","Helligt lys",12,0],["hel","Helbredelse",12,0],["skjold","Skjold",0,0],["torden","Torden",0,3]];
+// Spellcasting-modifier ud fra spell attack og proficiency bonus
+const spellMod=d=>{ const a=parseInt(d.spatk,10), l=Number(String(d.cls||"").match(/\d+/)?.[0])||1; return Number.isFinite(a)?a-(2+Math.floor((l-1)/4)):0; };
 function spellEffekt(x){
   // Kun begyndelsen af teksten: opgraderinger og statblokke til sidst siger ikke noget om udseendet
   const t=String(x.x||"").split("Using a Higher-Level")[0].slice(0,700), n=String(x.n||""), r=String(x.r||"");
@@ -1881,7 +1892,8 @@ function spellEffekt(x){
   const rad=!form||form==="line"?0:Math.max(1,Math.round(/cube|cone/.test(form)?str/2:str));
   const tern=((t.match(/\d+d\d+( ?\+ ?\d+)?(?= [A-Z][a-z]+ damage)/)||(type==="hel"&&t.match(/\d+d\d+/))||[])[0]||"").replace(/ /g,"");
   const save=(t.match(/(Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) saving throw/)||[])[1]||"";
-  return {type,raek,r:rad,form,len:str,selv,tern,save};
+  const mod=type==="hel"&&/spellcasting ability modifier/i.test(t);   // lægges til slaget
+  return {type,raek,r:rad,form,len:str,selv,tern,save,...(mod?{mod}:{})};
 }
 // De felter, spellen rammer. v er spellen, k den der kaster (kan mangle), m det felt der sigtes på
 function spellFelter(v,k,m,cols,rows){
@@ -2172,23 +2184,31 @@ async function kastSpell(){
   if(konc&&isDm()&&!somSpiller) trKonc(id);
   if(konc&&!isDm()&&egen&&id===egen) e.konc=egen;
   // Spilleren tilbydes at notere det på sit eget sheet
-  if(egen&&id===egen&&!isDm()&&(v.lvl>0||konc)) tilbydSheet(egen,v.navn,v.lvl||0,konc,spellRunder(v.varer));
+  if(egen&&id===egen&&!isDm()&&(v.lvl>0||konc||v.tern)) tilbydSheet(egen,v.navn,v.lvl||0,konc,spellRunder(v.varer),{tern:/^\d+d\d+(\+\d+)?$/.test(v.tern||"")?v.tern:"",mod:!!v.mod,enkelt:!v.r&&!v.selv&&v.type!=="hel"});
   // En DM's liste deles ikke: den kan indeholde skjulte væsener
   if(ids.length&&!isDm()&&(v.r||v.selv||v.type==="hel")) Object.assign(e,ramt);
   K.msg=`${v.navn} kastet.`; K.spell=null; kortTegn(); visEffekt(e);
   if(somSpiller) return;
   try{ await setDoc(doc(db,"effekter",auth.currentUser.uid),e); }catch(err){ console.warn("Effekten kunne ikke deles:",err.message); }
 }
-async function tilbydSheet(c,navn,lvl,konc,runder){
+async function tilbydSheet(c,navn,lvl,konc,runder,slag){
   try{
     const d=(await getDoc(doc(db,"characters",c))).data()?.sd||{}, niv=lvl?slotLedige(d.slots,lvl):[];
-    K.brug={c,navn,konc,runder,lvl,niv}; kortTegn();
+    let tern=slag.tern;
+    if(tern&&slag.mod){ const m=spellMod(d); if(m>0) tern+="+"+m; }
+    K.brug={c,navn,konc,runder,lvl,niv,tern,enkelt:slag.enkelt}; kortTegn();
   }catch(err){ fejl(err); }
 }
 const brugHtml=()=>{ const b=K.brug; if(!b) return "";
-  return `<span class="kbrug">${esc(b.navn)}: ${b.lvl?(b.niv.length?`<select data-slotniv aria-label="Spell slot">${b.niv.map(n=>`<option value="${n}">Niveau ${n}-slot</option>`).join("")}</select>`:"ingen ledige slots"):""}${b.niv.length||b.konc?`<button class="b small" data-brug="ja">${b.niv.length?"Brug slot":"Noter koncentration"}</button>`:""}<button class="b small red" data-brug="nej">Luk</button></span>`; };
+  return `<span class="kbrug">${esc(b.navn)}: ${b.tern?`<button class="b small red" data-brug="slaa">Slå ${esc(b.tern)}</button>`:""}${b.lvl?(b.niv.length?`<select data-slotniv aria-label="Spell slot">${b.niv.map(n=>`<option value="${n}">Niveau ${n}-slot</option>`).join("")}</select>`:"ingen ledige slots"):""}${b.niv.length||b.konc?`<button class="b small" data-brug="ja">${b.niv.length?"Brug slot":"Noter koncentration"}</button>`:""}<button class="b small red" data-brug="nej">Luk</button></span>`; };
+// Skade på ét mål spørger, hvem der blev ramt. Område og helbredelse udfylder tallet hos DM.
+async function slaaSpell(){
+  const b=K.brug, label=`${b.navn}: ${b.tern}`, r=await slaaUdtryk(b.tern,label); if(!r) return;
+  K.brug=b.niv.length||b.konc?{...b,tern:""}:null; K.msg=`${b.navn}: ${r.total}.`; kortTegn();
+  await (b.enkelt?sendSkade:sendSlag)(b.c,label,{total:r.total,text:r.text,nat:0});
+}
 async function noterSpell(niv){
-  const b=K.brug; K.brug=null;
+  const b=K.brug; K.brug=b.tern?{...b,lvl:0,niv:[],konc:false}:null;
   const d=(await getDoc(doc(db,"characters",b.c))).data()?.sd||{}, ud={};
   if(niv){ const t=slotBrug(d.slots,niv); if(t!==null) ud.slots=t; }
   if(b.konc){
@@ -2335,6 +2355,7 @@ function bindKort(dm){
       if(d.tern!==undefined){ try{ localStorage.setItem("kortTern",d.tern); }catch{} return kortTegn(); }
       if(d.kast!==undefined) return await kastSpell();
       if(d.brug==="nej"){ K.brug=null; return kortTegn(); }
+      if(d.brug==="slaa") return await slaaSpell();
       if(d.brug==="ja") return await noterSpell(Number(document.querySelector("[data-slotniv]")?.value)||0);
       if(d.spell!==undefined){ if(!K.spell) await hentOpslag(); K.spell=K.spell?null:{i:0}; K.maal=false; K.fra=K.til=null; K.msg=""; return kortTegn(); }
       if(K.spell&&(d.tok||bane)){ const t=d.tok?alle[d.tok]:null, r=bane.getBoundingClientRect();
@@ -2526,7 +2547,7 @@ async function visSlag(r){
 function watchSlag(){
   slagSet=null;
   badgeUnsubs.push(onSnapshot(query(collection(db,"rolls"),orderBy("created","desc"),limit(8)),s=>{
-    slagliste=s.docs.map(d=>({id:d.id,...d.data()})); tegnSlag(); initFraSlag(); skadeFraSlag();
+    slagliste=s.docs.map(d=>({id:d.id,...d.data()})); tegnSlag(); initFraSlag(); skadeFraSlag(); ramtFraSlag();
     const ny=slagSet&&slagliste.find(r=>!slagSet.has(r.id)); if(ny) visSlag(ny);
     slagSet=new Set([...(slagSet||[]),...slagliste.map(r=>r.id)]);
   },()=>{}));
