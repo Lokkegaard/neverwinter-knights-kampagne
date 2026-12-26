@@ -1876,6 +1876,18 @@ function maalAfstand(a,b){
 // <effekt-logic>
 // Hvordan en spell ser ud på kampkortet: animation, rækkevidde og områdets radius (felter)
 const EFFEKTVALG=[["ild","Ild",18,0],["ild","Ildkugle (område)",24,4],["lyn","Lyn",18,0],["kulde","Kulde",12,0],["kraft","Magisk pil",24,0],["gift","Syre eller gift",12,0],["moerk","Mørk magi",12,0],["lys","Helligt lys",12,0],["hel","Helbredelse",12,0],["skjold","Skjold",0,0],["torden","Torden",0,3]];
+// Grundterningerne efter den valgte slot (opgradering) og heltens level (cantrips). Kun samme terningtype regnes med.
+function spellTern(tekst,tern,slot,lvl,level){
+  const m=String(tern).match(/^(\d+)d(\d+)(.*)$/); if(!m) return tern;
+  let n=Number(m[1]);
+  if(lvl>0){
+    const o=String(tekst).match(/(?:damage|healing)(?: \([^)]*\))? increases? by (\d+)d(\d+) for (?:each|every) (?:spell )?slot level above (\d)/i);
+    if(o&&o[2]===m[2]) n+=Number(o[1])*Math.max(0,slot-Number(o[3]));
+  }else if(/Cantrip Upgrade\. The damage increases by/.test(tekst)){
+    for(const [,l,t] of String(tekst).matchAll(/(\d+) \((\d+d\d+)\)/g)) if(level>=Number(l)&&t.endsWith("d"+m[2])) n=Number(t.split("d")[0]);
+  }
+  return `${n}d${m[2]}${m[3]}`;
+}
 // Spellcasting-modifier ud fra spell attack og proficiency bonus
 const spellMod=d=>{ const a=parseInt(d.spatk,10), l=Number(String(d.cls||"").match(/\d+/)?.[0])||1; return Number.isFinite(a)?a-(2+Math.floor((l-1)/4)):0; };
 function spellEffekt(x){
@@ -2133,7 +2145,7 @@ const afsenderVaelger=()=>{ const [id]=kaster(); return `<select data-afsender a
 // Egne spells fra sheetet først, derefter de almene effekter (DM bruger mest de almene)
 function spellValg(){
   const egne=[...new Set(String(K.spells||"").split("\n").flatMap(l=>l.replace(/^[^:]*:/,"").split(",")).map(x=>x.trim()).filter(Boolean))];
-  return [...egne.map(navn=>{ const x=(SPELLS||[]).find(o=>o.n.toLowerCase()===navn.replace(/\s*\(.*\)$/,"").toLowerCase()); return {navn,...(x?{...spellEffekt(x),lvl:x.l,varer:x.d}:{type:"magi",raek:60,r:0})}; }),
+  return [...egne.map(navn=>{ const x=(SPELLS||[]).find(o=>o.n.toLowerCase()===navn.replace(/\s*\(.*\)$/,"").toLowerCase()); return {navn,...(x?{...spellEffekt(x),lvl:x.l,varer:x.d,tekst:x.x}:{type:"magi",raek:60,r:0})}; }),
     ...EFFEKTVALG.map(([type,navn,raek,r])=>({navn,type,raek,r,form:r?"sphere":"",tern:"",save:"",alm:true}))];
 }
 // Den, der kaster: den valgte brik, ellers spillerens egen
@@ -2184,7 +2196,7 @@ async function kastSpell(){
   if(konc&&isDm()&&!somSpiller) trKonc(id);
   if(konc&&!isDm()&&egen&&id===egen) e.konc=egen;
   // Spilleren tilbydes at notere det på sit eget sheet
-  if(egen&&id===egen&&!isDm()&&(v.lvl>0||konc||v.tern)) tilbydSheet(egen,v.navn,v.lvl||0,konc,spellRunder(v.varer),{tern:/^\d+d\d+(\+\d+)?$/.test(v.tern||"")?v.tern:"",mod:!!v.mod,enkelt:!v.r&&!v.selv&&v.type!=="hel"});
+  if(egen&&id===egen&&!isDm()&&(v.lvl>0||konc||v.tern)) tilbydSheet(egen,v.navn,v.lvl||0,konc,spellRunder(v.varer),{tern:/^\d+d\d+(\+\d+)?$/.test(v.tern||"")?v.tern:"",mod:!!v.mod,tekst:v.tekst||"",enkelt:!v.r&&!v.selv&&v.type!=="hel"});
   // En DM's liste deles ikke: den kan indeholde skjulte væsener
   if(ids.length&&!isDm()&&(v.r||v.selv||v.type==="hel")) Object.assign(e,ramt);
   K.msg=`${v.navn} kastet.`; K.spell=null; kortTegn(); visEffekt(e);
@@ -2196,19 +2208,20 @@ async function tilbydSheet(c,navn,lvl,konc,runder,slag){
     const d=(await getDoc(doc(db,"characters",c))).data()?.sd||{}, niv=lvl?slotLedige(d.slots,lvl):[];
     let tern=slag.tern;
     if(tern&&slag.mod){ const m=spellMod(d); if(m>0) tern+="+"+m; }
-    K.brug={c,navn,konc,runder,lvl,niv,tern,enkelt:slag.enkelt}; kortTegn();
+    K.brug={c,navn,konc,runder,lvl,niv,tern,enkelt:slag.enkelt,tekst:slag.tekst,slot:niv[0]||lvl,level:Number(String(d.cls||"").match(/\d+/)?.[0])||1}; kortTegn();
   }catch(err){ fejl(err); }
 }
+const brugTern=b=>b.tern?spellTern(b.tekst,b.tern,b.slot,b.lvlSpell??b.lvl,b.level):"";
 const brugHtml=()=>{ const b=K.brug; if(!b) return "";
-  return `<span class="kbrug">${esc(b.navn)}: ${b.tern?`<button class="b small red" data-brug="slaa">Slå ${esc(b.tern)}</button>`:""}${b.lvl?(b.niv.length?`<select data-slotniv aria-label="Spell slot">${b.niv.map(n=>`<option value="${n}">Niveau ${n}-slot</option>`).join("")}</select>`:"ingen ledige slots"):""}${b.niv.length||b.konc?`<button class="b small" data-brug="ja">${b.niv.length?"Brug slot":"Noter koncentration"}</button>`:""}<button class="b small red" data-brug="nej">Luk</button></span>`; };
+  return `<span class="kbrug">${esc(b.navn)}: ${b.tern?`<button class="b small red" data-brug="slaa">Slå ${esc(brugTern(b))}</button>`:""}${b.lvl?(b.niv.length?`<select data-slotniv aria-label="Spell slot">${b.niv.map(n=>`<option value="${n}" ${n===b.slot?"selected":""}>Niveau ${n}-slot</option>`).join("")}</select>`:"ingen ledige slots"):""}${b.niv.length||b.konc?`<button class="b small" data-brug="ja">${b.niv.length?"Brug slot":"Noter koncentration"}</button>`:""}<button class="b small red" data-brug="nej">Luk</button></span>`; };
 // Skade på ét mål spørger, hvem der blev ramt. Område og helbredelse udfylder tallet hos DM.
 async function slaaSpell(){
-  const b=K.brug, label=`${b.navn}: ${b.tern}`, r=await slaaUdtryk(b.tern,label); if(!r) return;
+  const b=K.brug, t=brugTern(b), label=`${b.navn}: ${t}`, r=await slaaUdtryk(t,label); if(!r) return;
   K.brug=b.niv.length||b.konc?{...b,tern:""}:null; K.msg=`${b.navn}: ${r.total}.`; kortTegn();
   await (b.enkelt?sendSkade:sendSlag)(b.c,label,{total:r.total,text:r.text,nat:0});
 }
 async function noterSpell(niv){
-  const b=K.brug; K.brug=b.tern?{...b,lvl:0,niv:[],konc:false}:null;
+  const b=K.brug; K.brug=b.tern?{...b,lvl:0,lvlSpell:b.lvl,slot:niv||b.slot,niv:[],konc:false}:null;
   const d=(await getDoc(doc(db,"characters",b.c))).data()?.sd||{}, ud={};
   if(niv){ const t=slotBrug(d.slots,niv); if(t!==null) ud.slots=t; }
   if(b.konc){
@@ -2319,7 +2332,7 @@ function bindKort(dm){
   const set_={}; let foerste=true;
   stop.push(onSnapshot(collection(db,"effekter"),s=>{ for(const d of s.docs){ const e=d.data(); if(!foerste&&set_[d.id]!==e.t&&d.id!==auth.currentUser?.uid&&K.cfg&&K.img) { visEffekt(e); if(dm&&e.ramt?.length) visRamte(e); if(dm&&e.konc) trKonc(e.konc); } set_[d.id]=e.t; } foerste=false; },fejl));
   const root=$("#kort");
-  root.addEventListener("change",e=>{ if(e.target.dataset.raek!==undefined){ K.raek=e.target.value; kortTegn(); } if(e.target.dataset.spellvalg!==undefined){ K.spell={i:Number(e.target.value),fra:K.spell?.fra}; K.msg=""; kortTegn(); } if(e.target.dataset.afsender!==undefined){ K.spell.fra=e.target.value; K.spell.sigte=null; K.msg=""; kortTegn(); } });
+  root.addEventListener("change",e=>{ if(e.target.dataset.slotniv!==undefined&&K.brug){ K.brug.slot=Number(e.target.value); kortTegn(); } if(e.target.dataset.raek!==undefined){ K.raek=e.target.value; kortTegn(); } if(e.target.dataset.spellvalg!==undefined){ K.spell={i:Number(e.target.value),fra:K.spell?.fra}; K.msg=""; kortTegn(); } if(e.target.dataset.afsender!==undefined){ K.spell.fra=e.target.value; K.spell.sigte=null; K.msg=""; kortTegn(); } });
   root.addEventListener("toggle",e=>{ if(e.target.id==="kvisn") K.visOpen=e.target.open; },true);
   root.addEventListener("toggle",e=>{ if(e.target.id==="kstyrd") K.styrOpen=e.target.open; },true);
   const flytTekst=(t,n)=>n?`${t.name} flyttet ${maalTekst(n)}.`:"";

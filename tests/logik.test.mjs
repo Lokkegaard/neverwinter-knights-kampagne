@@ -203,3 +203,10 @@ test("spillerens tal til DM's liste og modifier ved helbredelse",()=>{
   assert.equal(e(find("Cure Wounds")).mod,true); assert.equal(e(find("Fireball")).mod,undefined);
   assert.equal(m({spatk:"+5",cls:"Paladin 4"}),3); assert.equal(m({}),0);
 });
+test("spell-terninger følger slot og level",()=>{
+  const {spellTern:f,spellEffekt:e}=blok("effekt","spellTern,spellEffekt"), liste=json("spells.json"), L=Array.isArray(liste)?liste:Object.values(liste)[0];
+  const slaa=(navn,slot,level)=>{ const x=L.find(o=>o.n===navn); return f(x.x,e(x).tern,slot,x.l,level); };
+  assert.equal(slaa("Fireball",3,5),"8d6"); assert.equal(slaa("Fireball",5,9),"10d6"); assert.equal(slaa("Burning Hands",2,4),"4d6");
+  assert.equal(f(L.find(o=>o.n==="Cure Wounds").x,"2d8+3",2,1,4),"4d8+3");
+  assert.equal(slaa("Chill Touch",0,4),"1d10"); assert.equal(slaa("Chill Touch",0,5),"2d10"); assert.equal(slaa("Chill Touch",0,11),"3d10");
+});
