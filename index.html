@@ -451,9 +451,11 @@ function renderLogin(msg){
   <div class="row"><button class="linkbtn" type="button" id="glemt">Glemt kodeord?</button></div>
   <div class="err" id="er" role="status">${esc(msg||"")}</div></form></div>`;
   const go = async create => {
+    if(!$("#lf").reportValidity()) return;
+    $("#er").textContent="";
     const e=$("#em").value, p=$("#pw").value;
     try{ create ? await createUserWithEmailAndPassword(auth,e,p) : await signInWithEmailAndPassword(auth,e,p); }
-    catch(x){ $("#er").textContent = {"auth/invalid-credential":"Forkert e-mail eller adgangskode.","auth/email-already-in-use":"E-mailen er allerede i brug.","auth/weak-password":"Adgangskoden er for kort."}[x.code] || x.message; }
+    catch(x){ $("#er").textContent = {"auth/invalid-credential":"Forkert e-mail eller adgangskode.","auth/email-already-in-use":"E-mailen er allerede i brug.","auth/weak-password":"Adgangskoden er for kort.","auth/invalid-email":"E-mailen er ikke skrevet rigtigt.","auth/too-many-requests":"For mange forsøg. Vent lidt, og prøv igen.","auth/network-request-failed":"Ingen forbindelse. Tjek nettet, og prøv igen."}[x.code] || "Det lykkedes ikke: "+x.message; }
   };
   $("#lf").onsubmit = ev=>{ev.preventDefault(); go(false)};
   $("#reg").onclick = ()=>go(true);
@@ -487,7 +489,10 @@ function start(){
   $("#out").onclick=()=>signOut(auth);
   if(profile.role==="pending"){
     $("#nav").style.display="none";
-    return $("#main").innerHTML=`<div class="box">Din konto er oprettet. Din DM skal først tildele dig en karakter, før du kan se noget. Prøv at genindlæse siden senere.</div>`;
+    $("#main").innerHTML=`<div class="box">Din konto er oprettet. Din DM skal først tildele dig en karakter, før du kan se noget. Siden åbner af sig selv, når det er sket.</div>`;
+    // Venter på adgang: genindlæs, når DM har givet rollen
+    const stopVent=onSnapshot(doc(db,"users",user.uid),x=>{ if(x.exists()&&x.data().role!=="pending") location.reload(); },()=>stopVent());
+    return;
   }
   if(isDm() && !asChar) asChar="dorin";
   TABS=(isDm()?[
