@@ -151,16 +151,27 @@ test("målebånd: afstand, fart og tekst",()=>{
   const {maalAfstand:a,maalFart:f,maalTekst:t}=blok("maal","maalAfstand,maalFart,maalTekst");
   assert.equal(a({x:0,y:0},{x:3,y:4}),4); assert.equal(a({x:0,y:0,size:2},{x:4,y:0}),3); assert.equal(a({x:4,y:0},{x:0,y:0,size:2}),3); assert.equal(a({x:1,y:1},{x:1,y:1}),0);
   assert.equal(f("30 ft."),6); assert.equal(f("9 m"),6); assert.equal(f("7,5 m"),5); assert.equal(f(undefined),6); assert.equal(f("35"),7);
-  assert.equal(t(1),"1 felt (1,5 m)"); assert.equal(t(6),"6 felter (9 m)");
+  assert.equal(t(1),"5 ft. (1 felt)"); assert.equal(t(6),"30 ft. (6 felter)");
 });
 test("spells på kampkortet får animation, rækkevidde og område",()=>{
   const {spellEffekt:e}=blok("effekt","spellEffekt"), alle=json("spells.json"), s=n=>e(alle.find(x=>x.n===n));
-  assert.deepEqual(s("Fireball"),{type:"ild",raek:30,r:4}); assert.equal(s("Cure Wounds").type,"hel"); assert.equal(s("Cure Wounds").raek,1);
+  assert.deepEqual(s("Fireball"),{type:"ild",raek:30,r:4,form:"sphere",len:4,selv:false}); assert.equal(s("Cure Wounds").type,"hel"); assert.equal(s("Cure Wounds").raek,1);
   assert.equal(s("Magic Missile").type,"kraft"); assert.equal(s("Shield").type,"skjold"); assert.equal(s("Lightning Bolt").type,"lyn"); assert.equal(s("Fire Bolt").raek,24);
-  assert.deepEqual(s("Lightning Bolt"),{type:"lyn",raek:20,r:0}); assert.equal(s("Burning Hands").raek,3);
+  assert.deepEqual(s("Lightning Bolt"),{type:"lyn",raek:0,r:0,form:"line",len:20,selv:true}); assert.equal(s("Burning Hands").selv,true);
   assert.ok(alle.every(x=>!String(x.r).includes("System Reference")));
 });
 test("spell-tekster: spalterne i SRD er ikke blandet sammen",()=>{
   const t=n=>json("spells.json").find(x=>x.n===n).x;
   assert.ok(t("Fireball").endsWith("above 3.")); assert.ok(t("Find Steed").includes("Otherworldly Steed")); assert.ok(t("Find the Path").endsWith("most direct."));
+});
+test("spells: de felter, der rammes",()=>{
+  const {spellFelter:f,spellRamte:r}=blok("effekt","spellFelter,spellRamte"), k={x:5,y:5};
+  assert.deepEqual(f({r:0},k,{x:8,y:5},20,20),[[8,5]]);
+  assert.equal(f({form:"sphere",r:1},null,{x:5,y:5},20,20).length,5);
+  const linje=f({selv:true,form:"line",len:4},k,{x:9,y:5},20,20); assert.deepEqual(linje,[[6,5],[7,5],[8,5],[9,5]]);
+  const kegle=f({selv:true,form:"cone",len:3},k,{x:9,y:5},20,20); assert.ok(kegle.length>3&&kegle.every(([x,y])=>x>5&&x<=8&&Math.abs(y-5)<=2));
+  assert.equal(f({selv:true,form:"cube",len:3},k,{x:5,y:9},20,20).length,9);
+  assert.equal(f({form:"cube",len:2},null,{x:5,y:5},20,20).length,4);
+  assert.deepEqual(f({selv:true,form:"cone",len:3},null,{x:9,y:5},20,20),[]);
+  assert.deepEqual(r(linje,{a:{x:7,y:5,name:"a"},b:{x:7,y:6,name:"b"},c:{x:8,y:4,size:2,name:"c"}}).map(t=>t.name),["a","c"]);
 });

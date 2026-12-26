@@ -569,7 +569,7 @@ let unsub=null, TABS=[];
 const HJAELP={
   bord:["Før I går i gang: tryk <b>Start spilaften</b>. Så tælles XP og hændelser med.","Tryk <b>▶ Spil historien</b> for at læse op og klikke spillernes valg.","<b>Noter hændelse</b> nederst til højre gemmer noget, du vil huske til journalen.","Til sidst: <b>Afslut aftenen</b>, del XP ud, og tryk <b>Luk spilaftenen</b>."],
   kort:["Læs teksten under <b>Læs op</b> højt. <b>Vis tekst for spillerne</b> sætter den på deres skærme.","Når spillerne har valgt, trykker du på deres valg. Så skifter kortet til næste punkt.","Gør de noget, der ikke står der, så skriv det i <b>De gør noget helt andet</b>.","<b>Send til kamp</b> lægger monstrene klar under Kamp. Tryk <b>Fortryd sidste valg</b>, hvis du klikkede forkert."],
-  encounter:["Monstre kommer hertil med <b>Send til kamp</b> fra en scene. Tryk derefter <b>Start kamp</b>.","<b>Næste tur</b> går videre. Ret HP direkte på det væsen, der bliver ramt.","Kampkort: tryk <b>Brug som kampkort</b> på en scene, og så <b>Vis for spillerne</b>. Træk brikkerne på plads.","3D-kortet: træk i en tom plet for at dreje, rul eller knib for at zoome. <b>Fladt kort</b> viser det gamle kort.","<b>Målebånd</b>: tryk på start og så på målet. Vælg en brik for at se, hvor langt den kan nå (<b>Rækkevidde</b>). <b>Tern</b> slår felterne til og fra.","<b>Spell</b>: vælg en brik som afsender, vælg effekten, og tryk på målet. Alle ved bordet ser animationen.","<b>Afslut kamp</b> fjerner monstrene og lægger XP til aftenen."],
+  encounter:["Monstre kommer hertil med <b>Send til kamp</b> fra en scene. Tryk derefter <b>Start kamp</b>.","<b>Næste tur</b> går videre. Ret HP direkte på det væsen, der bliver ramt.","Kampkort: tryk <b>Brug som kampkort</b> på en scene, og så <b>Vis for spillerne</b>. Træk brikkerne på plads.","3D-kortet: træk i en tom plet for at dreje, rul eller knib for at zoome. <b>Fladt kort</b> viser det gamle kort.","<b>Målebånd</b>: tryk på start og så på målet. Vælg en brik for at se, hvor langt den kan nå (<b>Rækkevidde</b>). <b>Tern</b> slår felterne til og fra.","<b>Spell</b>: vælg en brik som afsender, vælg effekten, og tryk på målet. De røde felter viser, hvad der rammes. Tryk <b>Kast</b>, og alle ved bordet ser animationen.","<b>Afslut kamp</b> fjerner monstrene og lægger XP til aftenen."],
   eventyr:["<b>Kør på Spilbordet</b> vælger det eventyr, I spiller.","Nyt eventyr: bed Claude om <b>/importer-eventyr</b>, og vælg JSON-filen og alle kort på én gang.","Historiekort til et nyt eventyr laves med <b>/forgreninger</b>.","3D-modeller: vælg modelfilen under <b>+ 3D-modeller til kortene</b>. Importeres et eventyr igen, skal den vælges igen."],
   historie:["Her kan spillerne læse, hvad der er sket. Kun udgivne indlæg kan de se.","Efter spilaftenen: skriv <b>/efter-session</b> til Claude, og tryk <b>Udgiv</b> på udkastet."],
   helt:["Vælg helten øverst. Ændringer i HP og udstyr gemmes med det samme.","Level up gives herfra eller ved afslutningen af spilaftenen. Spilleren vælger selv i guiden."],
@@ -1753,8 +1753,8 @@ bind.encounter=()=>{
 // ---------- Kampkort ----------
 // Synlige brikker: tokens/{id}. Skjulte brikker: dm/mapskjult. DM's opsætning: dm/map og dm/mapimg. Det spillerne ser: live/map og live/mapimg.
 // <maal-logic>
-// Målebånd og rækkevidde. 5.5E på ternet kort: et felt er 1,5 m, og skråt tæller som ét felt.
-const maalTekst=n=>`${n} ${n===1?"felt":"felter"} (${String(n*1.5).replace(".",",")} m)`;
+// Målebånd og rækkevidde. 5.5E på ternet kort: et felt er 5 ft., og skråt tæller som ét felt.
+const maalTekst=n=>`${n*5} ft. (${n} ${n===1?"felt":"felter"})`;
 // Sheetets fart er tekst ("30 ft." eller "9 m")
 function maalFart(t){
   const x=String(t??"").replace(",",".").match(/\d+(\.\d+)?/); if(!x) return 6;
@@ -1775,13 +1775,32 @@ function spellEffekt(x){
   const type=/regains?[^.]*Hit Points/i.test(t)?"hel":/\bShield\b/i.test(n)||/bonus to AC/i.test(t)?"skjold"
     :[["ild","Fire"],["lyn","Lightning"],["kulde","Cold"],["lys","Radiant"],["torden","Thunder"],["gift","Acid|Poison"],["moerk","Necrotic|Psychic"],["kraft","Force"]].find(([,o])=>new RegExp(`(${o}) damage`).test(t))?.[0]||"magi";
   const fod=Number((r.match(/(\d+) f(ee|oo)t/)||[])[1]||0);
-  const omr=t.match(/(\d+)-foot(?:-radius)?[^.]{0,20}?(Sphere|Cube|Cone|Emanation|Cylinder|radius|Line)/i), str=omr?Number(omr[1])/5:0, form=omr?omr[2].toLowerCase():"";
-  let raek=/^Touch/.test(r)?1:/^Self/.test(r)?0:fod?Math.round(fod/5):60;
-  let rad=!omr||form==="line"?0:Math.max(1,Math.round(/cube|cone/.test(form)?str/2:str));
-  // Linjer, kegler og terninger, der udgår fra en selv, sigtes mod et felt
-  if(!raek&&/line|cone|cube/.test(form)) raek=str;
-  return {type,raek,r:rad};
+  const omr=t.match(/(\d+)-foot(?:-radius)?[^.]{0,20}?(Sphere|Cube|Cone|Emanation|Cylinder|radius|Line)/i), str=omr?Number(omr[1])/5:0, ord=omr?omr[2].toLowerCase():"";
+  const form=/line|cone|cube/.test(ord)?ord:ord?"sphere":"";
+  const raek=/^Touch/.test(r)?1:/^Self/.test(r)?0:fod?Math.round(fod/5):60;
+  // Linjer, kegler og terninger, der udgår fra en selv, peges i en retning
+  const selv=!raek&&/line|cone|cube/.test(form);
+  const rad=!form||form==="line"?0:Math.max(1,Math.round(/cube|cone/.test(form)?str/2:str));
+  return {type,raek,r:rad,form,len:str,selv};
 }
+// De felter, spellen rammer. v er spellen, k den der kaster (kan mangle), m det felt der sigtes på
+function spellFelter(v,k,m,cols,rows){
+  const sk=k?.size||1, K=k&&[k.x+sk/2,k.y+sk/2], sm=m.size||1, M=[m.x+sm/2,m.y+sm/2], ud=[];
+  let ret=null;
+  if(v.selv){ if(!K) return ud; const d=Math.hypot(M[0]-K[0],M[1]-K[1]); if(!d) return ud; ret=[(M[0]-K[0])/d,(M[1]-K[1])/d]; }
+  for(let y=0;y<rows;y++) for(let x=0;x<cols;x++){
+    const c=[x+.5,y+.5]; let med;
+    if(ret){ const p=[c[0]-K[0],c[1]-K[1]], langs=p[0]*ret[0]+p[1]*ret[1]-sk/2, tvaers=Math.abs(p[0]*ret[1]-p[1]*ret[0]);
+      med=langs>-.01&&langs<=v.len+.01&&tvaers<=(v.form==="cone"?langs/2+.25:v.form==="cube"?v.len/2+.01:.51);
+    } else if(v.form==="cube"){ const x0=Math.floor(M[0]-v.len/2), y0=Math.floor(M[1]-v.len/2); med=x>=x0&&x<x0+v.len&&y>=y0&&y<y0+v.len; }
+    else if(v.r) med=Math.hypot(c[0]-M[0],c[1]-M[1])<=v.r+.01;
+    else med=x>=m.x&&x<m.x+sm&&y>=m.y&&y<m.y+sm;
+    if(med) ud.push([x,y]);
+  }
+  return ud;
+}
+// De brikker, der står i et af felterne
+const spellRamte=(felter,brikker)=>{ const f=new Set(felter.map(String)); return Object.values(brikker).filter(t=>{ const s=t.size||1; for(let i=0;i<s;i++) for(let j=0;j<s;j++) if(f.has(String([t.x+i,t.y+j]))) return true; return false; }); };
 // </effekt-logic>
 // <kort-logic>
 const kortRows=c=>Math.max(1,Math.round((c.cols||24)*(c.ratio||.75)));
@@ -1951,15 +1970,15 @@ const vil3d=()=>{ try{ return localStorage.getItem("kort3d")!=="0"; }catch{ retu
 let kort3dModul=null, kort3dFejl=false;
 const luk3d=()=>{ K?.scene?.luk(); if(K) K.scene=null; };
 const ternKnap=()=>`<button class="b small ${visTern()?"":"red"}" data-tern="${visTern()?0:1}" aria-pressed="${visTern()}">Tern</button>`;
-function kortTekst(sel){ if(K.spell) return esc(K.msg||"Vælg spell, og tryk så på målet."); if(K.maal) return esc(K.msg||"Målebånd: tryk på start og så på målet."); return sel?`Valgt: ${esc(sel.name)}. Tryk på et felt for at flytte.`:esc(K.msg||(isDm()?"Træk en brik, eller tryk på den og så på et felt.":"Træk din brik, eller tryk på den og så på et felt.")); }
+function kortTekst(sel){ if(K.spell) return esc(sigtTekst()); if(K.maal) return esc(K.msg||"Målebånd: tryk på start og så på målet."); return sel?`Valgt: ${esc(sel.name)}. Tryk på et felt for at flytte.`:esc(K.msg||(isDm()?"Træk en brik, eller tryk på den og så på et felt.":"Træk din brik, eller tryk på den og så på et felt.")); }
 async function kortFlyt(id,x,y){
   const nu={...K.tok,...K.skj}[id]; if(!nu||!maaFlytte(nu)) return kortTegn();
   const rows=kortRows(K.cfg), size=nu.size||1;
   x=kortClamp(x,K.cfg.cols,size); y=kortClamp(y,rows,size);
-  const n=kortFelter(nu,{x,y}); K.sel=null; K.msg=n?`${nu.name} flyttet ${n} ${n===1?"felt":"felter"} (${String(n*1.5).replace(".",",")} m).`:"";
+  const n=kortFelter(nu,{x,y}); K.sel=null; K.msg=n?`${nu.name} flyttet ${maalTekst(n)}.`:"";
   try{ await kortGem(id,{x,y}); }catch(err){ K.msg="Kunne ikke gemme: "+err.message; kortTegn(); }
 }
-const kortValg=id=>{ const t={...K.tok,...K.skj}[id]; if(t&&K.spell) return kastSpell({x:t.x,y:t.y,size:t.size||1}); if(t&&K.maal) return maalPunkt({x:t.x,y:t.y,size:t.size||1}); if(t&&maaFlytte(t)){ K.sel=K.sel===id?null:id; K.msg=""; kortTegn(); } else if(K.sel) kortFlyt(K.sel,t.x,t.y); };
+const kortValg=id=>{ const t={...K.tok,...K.skj}[id]; if(t&&K.spell) return spellTryk({x:t.x,y:t.y,size:t.size||1}); if(t&&K.maal) return maalPunkt({x:t.x,y:t.y,size:t.size||1}); if(t&&maaFlytte(t)){ K.sel=K.sel===id?null:id; K.msg=""; kortTegn(); } else if(K.sel) kortFlyt(K.sel,t.x,t.y); };
 async function kort3dTegn(el,alle,rows,ti){
   const c=K.cfg, sel=alle[K.sel];
   if(!el.querySelector("#k3d")) el.innerHTML=`<h3>Kampkort</h3><div class="row kzoom" id="k3top"></div><div class="k3d" id="k3d"></div>`;
@@ -1971,7 +1990,7 @@ async function kort3dTegn(el,alle,rows,ti){
     const noegle=[K.iid,c.cols,rows,K.billede].join("|");
     if(!K.scene||K.scene.noegle!==noegle||K.scene.el.parentNode!==holder){
       luk3d(); const inde=document.createElement("div"); inde.style.cssText="width:100%;height:100%"; holder.innerHTML=""; holder.appendChild(inde);
-      K.scene=kort3dModul.lav3d(inde,{img:K.img,cols:c.cols,rows,model:kort3dModul.laesModel(K.m3d),ud:K.ud,onValg:kortValg,onFlyt:kortFlyt,onTraek:kortTraek,onFelt:(x,y)=>{ if(K.spell) return kastSpell({x,y,size:1}); if(K.maal) return maalPunkt({x,y,size:1}); const t={...K.tok,...K.skj}[K.sel]; if(t) kortFlyt(K.sel,x,y); }});
+      K.scene=kort3dModul.lav3d(inde,{img:K.img,cols:c.cols,rows,model:kort3dModul.laesModel(K.m3d),ud:K.ud,onValg:kortValg,onFlyt:kortFlyt,onTraek:kortTraek,onFelt:(x,y)=>{ if(K.spell) return spellTryk({x,y,size:1}); if(K.maal) return maalPunkt({x,y,size:1}); const t={...K.tok,...K.skj}[K.sel]; if(t) kortFlyt(K.sel,x,y); }});
       K.scene.noegle=noegle;
     }
     K.scene.tern(visTern());
@@ -1980,26 +1999,54 @@ async function kort3dTegn(el,alle,rows,ti){
       tekst:t.kind==="pc"?t.name[0]:t.name.split(" ").filter(w=>!/^\d+$/.test(w)).map(w=>w[0]).join("").slice(0,2)+(t.name.match(/\d+$/)||[""])[0]})));
   }catch(e){ console.warn("3D-kortet kunne ikke vises:",e.message); kort3dFejl=true; luk3d(); el.innerHTML=""; kortTegn(); }
 }
-const RAEKKE=[["","Bevægelse"],["dash","Dash (dobbelt)"],["0","Ingen"],["1","1,5 m (nærkamp)"],["2","3 m"],["6","9 m"],["12","18 m"],["18","27 m"],["24","36 m"]];
+const RAEKKE=[["","Bevægelse"],["dash","Dash (dobbelt)"],["0","Ingen"],["1","5 ft. (nærkamp)"],["2","10 ft."],["6","30 ft."],["12","60 ft."],["18","90 ft."],["24","120 ft."]];
 const raekVaelger=()=>`<label class="kraek">Rækkevidde <select data-raek>${RAEKKE.map(([v,n])=>`<option value="${v}" ${K.raek===v?"selected":""}>${n}</option>`).join("")}</select></label>`;
-const spellKnap=()=>`<button class="b small ${K.spell?"":"red"}" data-spell aria-pressed="${!!K.spell}">Spell</button>${K.spell?`<select data-spellvalg aria-label="Vælg spell">${spellValg().map((v,i)=>`<option value="${i}" ${K.spell.i===i?"selected":""}>${esc(v.navn)}</option>`).join("")}</select>`:""}`;
+const spellKnap=()=>`<button class="b small ${K.spell?"":"red"}" data-spell aria-pressed="${!!K.spell}">Spell</button>${K.spell?`<select data-spellvalg aria-label="Vælg spell">${spellValg().map((v,i)=>`<option value="${i}" ${K.spell.i===i?"selected":""}>${esc(v.navn)}</option>`).join("")}</select>${K.spell.sigte||spellValg()[K.spell.i]?.raek===0?`<button class="b small" data-kast>Kast</button>`:""}`:""}`;
 // Egne spells fra sheetet først, derefter de almene effekter (DM bruger mest de almene)
 function spellValg(){
   const egne=[...new Set(String(K.spells||"").split("\n").flatMap(l=>l.replace(/^[^:]*:/,"").split(",")).map(x=>x.trim()).filter(Boolean))];
   return [...egne.map(navn=>{ const x=(SPELLS||[]).find(o=>o.n.toLowerCase()===navn.replace(/\s*\(.*\)$/,"").toLowerCase()); return {navn,...(x?spellEffekt(x):{type:"magi",raek:60,r:0})}; }),
-    ...EFFEKTVALG.map(([type,navn,raek,r])=>({navn,type,raek,r}))];
+    ...EFFEKTVALG.map(([type,navn,raek,r])=>({navn,type,raek,r,form:r?"sphere":""}))];
 }
 // Den, der kaster: den valgte brik, ellers spillerens egen
 function kaster(){ const alle={...K.tok,...K.skj}; if(K.sel&&alle[K.sel]) return [K.sel,alle[K.sel]]; const c=myChar(); return c&&alle[c]?[c,alle[c]]:[null,null]; }
-async function kastSpell(maal){
-  const v=spellValg()[K.spell.i]||spellValg()[0], [id,fra]=kaster(), midt=t=>[t.x+(t.size||1)/2,t.y+(t.size||1)/2];
-  const langt=fra&&v.raek>0&&maalAfstand(fra,maal)>v.raek;
-  K.msg=langt?`${v.navn}: målet er uden for rækkevidde (${maalTekst(maalAfstand(fra,maal))}, højst ${maalTekst(v.raek)}).`:`${v.navn} kastet.`;
-  if(langt) return kortTegn();
-  const paaSig=!v.raek&&fra, til=paaSig?midt(fra):midt(maal);
+// Det, der sigtes på lige nu: spellen, afsenderen, målet og de felter, der rammes
+function sigtet(){
+  const v=spellValg()[K.spell.i]||spellValg()[0], [id,fra]=kaster();
+  // Spells uden rækkevidde og retning virker ud fra afsenderen selv
+  const maal=!v.raek&&!v.selv&&fra?{x:fra.x,y:fra.y,size:fra.size||1}:K.spell.sigte;
+  if(!maal) return {v,id,fra};
+  const felter=spellFelter(v,fra,maal,K.cfg.cols,kortRows(K.cfg)), langt=!!fra&&v.raek>0&&maalAfstand(fra,maal)>v.raek;
+  return {v,id,fra,maal,felter,langt};
+}
+function sigtTekst(){
+  const {v,id,fra,maal,felter,langt}=sigtet();
+  if(v.selv&&!fra) return `${v.navn}: vælg først afsenderens brik (slå Spell fra, tryk på brikken, og slå Spell til).`;
+  if(!maal) return `${v.navn}: tryk på ${v.selv?"retningen":"målet"}.`;
+  if(langt) return `${v.navn}: uden for rækkevidde (${maalTekst(maalAfstand(fra,maal))}, højst ${maalTekst(v.raek)}).`;
+  // Afsenderen rammer ikke sig selv med en kegle, linje eller terning
+  const brikker={...K.tok,...K.skj}; if(v.selv) delete brikker[id];
+  const navne=spellRamte(felter,brikker).map(t=>t.name);
+  return `${v.navn} rammer ${navne.length?navne.join(", "):"ingen"}. Tryk Kast (eller samme sted igen).`;
+}
+// Første tryk viser, hvor spellen rammer. Tryk på samme felt igen (eller Kast) affyrer den.
+function spellTryk(maal){
+  const s=K.spell.sigte;
+  if(s&&s.x===maal.x&&s.y===maal.y) return kastSpell();
+  K.spell.sigte=maal; K.msg=""; kortTegn();
+}
+async function kastSpell(){
+  const {v,id,fra,maal,langt,felter}=sigtet();
+  if(!maal||langt||(v.selv&&!felter.length)) return;
+  const midt=t=>[t.x+(t.size||1)/2,t.y+(t.size||1)/2], paaSig=!v.raek&&!v.selv&&fra;
+  let til=paaSig?midt(fra):midt(maal), r=v.r;
+  if(v.selv){ // animationen går til områdets midte (kegle, terning) eller linjens ende
+    const a=midt(fra), d=Math.hypot(til[0]-a[0],til[1]-a[1]), l=v.form==="line"?v.len:v.len/2+(fra.size||1)/2;
+    til=[a[0]+(til[0]-a[0])/d*l,a[1]+(til[1]-a[1])/d*l];
+  }
   // En skjult afsender nævnes ikke: så ses kun virkningen ved målet
-  const e={type:v.type,til,r:v.r,t:Date.now(),...(fra&&!paaSig&&!K.skj[id]?{fra:midt(fra)}:{})};
-  K.spell=null; kortTegn(); visEffekt(e);
+  const e={type:v.type,til,r,t:Date.now(),...(fra&&!paaSig&&!K.skj[id]?{fra:midt(fra)}:{})};
+  K.msg=`${v.navn} kastet.`; K.spell=null; kortTegn(); visEffekt(e);
   if(somSpiller) return;
   try{ await setDoc(doc(db,"effekter",auth.currentUser.uid),e); }catch(err){ console.warn("Effekten kunne ikke deles:",err.message); }
 }
@@ -2014,19 +2061,22 @@ const maalKnap=()=>`<button class="b small ${K.maal?"":"red"}" data-maal aria-pr
 const brikFart=(id,t)=>maalFart(t.kind==="pc"?K.fart[t.char]:"");
 // Området, der er inden for rækkevidde, og målestregen
 function kortLag(){
-  const alle={...K.tok,...K.skj}, sel=alle[K.sel], fra=sel||(K.maal?K.fra:null); let omraade=null, linje=null;
-  if(K.spell){ const v=spellValg()[K.spell.i], [,k]=kaster(); if(v&&k&&v.raek>0&&v.raek<60) omraade={x:k.x,y:k.y,s:k.size||1,n:v.raek}; }
+  const alle={...K.tok,...K.skj}, sel=alle[K.sel], fra=sel||(K.maal?K.fra:null); let omraade=null, linje=null, felter=null;
+  if(K.spell){ const t=sigtet(), {v,fra:k}=t;
+    if(k&&v.raek>0&&v.raek<60) omraade={x:k.x,y:k.y,s:k.size||1,n:v.raek};
+    if(t.maal){ felter=t.felter; if(k&&v.raek>0) linje={a:{x:k.x,y:k.y,size:k.size},b:t.maal,tekst:maalTekst(maalAfstand(k,t.maal))+(t.langt?": for langt":"")}; } }
   else if(fra){
     const auto=K.raek===""||K.raek==="dash", n=auto?(sel?brikFart(K.sel,sel)*(K.raek==="dash"?2:1):0):Number(K.raek);
     if(n>0) omraade={x:fra.x,y:fra.y,s:fra.size||1,n};
   }
   if(K.fra&&K.til) linje={a:K.fra,b:K.til,tekst:maalTekst(maalAfstand(K.fra,K.til))};
-  return {omraade,linje};
+  return {omraade,linje,felter};
 }
 const kortLagTegn=()=>{ if(K.scene) return K.scene.maal(kortLag()); const e=document.querySelector("#kbane .klag"); if(e) e.innerHTML=lagSvg(); };
 function lagSvg(){
-  const {omraade:o,linje:l}=kortLag(), rows=kortRows(K.cfg); let h="";
+  const {omraade:o,linje:l,felter:f}=kortLag(), rows=kortRows(K.cfg); let h="";
   if(o) h+=`<rect x="${o.x-o.n}" y="${o.y-o.n}" width="${o.s+2*o.n}" height="${o.s+2*o.n}" fill="rgba(255,210,63,.18)" stroke="#ffd23f" stroke-width=".1"/>`;
+  for(const [x,y] of f||[]) h+=`<rect x="${x}" y="${y}" width="1" height="1" fill="rgba(255,72,32,.42)" stroke="#ff6a3d" stroke-width=".06"/>`;
   if(l){ const p=t=>[t.x+(t.size||1)/2,t.y+(t.size||1)/2], [x1,y1]=p(l.a), [x2,y2]=p(l.b);
     h+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#fff" stroke-width=".14" stroke-dasharray=".4 .2"/><circle cx="${x1}" cy="${y1}" r=".18" fill="#fff"/><circle cx="${x2}" cy="${y2}" r=".18" fill="#fff"/>`;
     h+=`<text x="${(x1+x2)/2}" y="${(y1+y2)/2-.3}" text-anchor="middle" font-size=".75" fill="#fff" stroke="#1d1007" stroke-width=".18" paint-order="stroke">${l.tekst}</text>`; }
@@ -2068,7 +2118,7 @@ async function kortStyrTegn(){
   el.innerHTML=`<details class="add" id="kstyrd" ${K.styrOpen?"open":""}><summary>${c&&c.iid?"Kampkort: opsætning":"+ Kampkort"}</summary><form class="f" id="kf">
     <label for="kkilde">Billede fra biblioteket</label><select id="kkilde"><option value="">${c&&c.iid?"Behold det nuværende":"Vælg …"}</option>${kilder.map(([v,l])=>`<option value="${esc(v)}">${esc(l)}</option>`).join("")}</select>
     <label for="kfil">eller upload et billede</label><input type="file" id="kfil" accept="image/*">
-    <label for="kcols">Felter i bredden (1 felt = 1,5 m)</label><input type="number" id="kcols" min="5" max="100" value="${c?.cols||24}" style="width:90px">
+    <label for="kcols">Felter i bredden (1 felt = 5 ft.)</label><input type="number" id="kcols" min="5" max="100" value="${c?.cols||24}" style="width:90px">
     <div class="row"><button class="b" type="submit">Gem kortet</button>${c&&c.iid?`<button class="b small" type="button" data-kfind>Find kortets tern</button><button class="b small red" type="button" data-kfjern>Fjern kortet</button>`:""}</div><div class="err" id="kerr" role="status"></div></form></details>${c&&c.iid?`<div class="row"><button class="b${c.on?" red":""}" type="button" data-kvis="${c.on?"":"1"}">${c.on?"Skjul for spillerne":"Vis for spillerne"}</button><span class="subtle">${c.on?"Spillerne kan se kortet.":"Kun du kan se kortet."}</span></div>`:""}`;
 }
 // Starter lytterne og returnerer en funktion, der stopper dem igen
@@ -2100,7 +2150,7 @@ function bindKort(dm){
   const root=$("#kort");
   root.addEventListener("change",e=>{ if(e.target.dataset.raek!==undefined){ K.raek=e.target.value; kortTegn(); } if(e.target.dataset.spellvalg!==undefined){ K.spell={i:Number(e.target.value)}; K.msg=""; kortTegn(); } });
   root.addEventListener("toggle",e=>{ if(e.target.id==="kstyrd") K.styrOpen=e.target.open; },true);
-  const flytTekst=(t,n)=>n?`${t.name} flyttet ${n} ${n===1?"felt":"felter"} (${String(n*1.5).replace(".",",")} m).`:"";
+  const flytTekst=(t,n)=>n?`${t.name} flyttet ${maalTekst(n)}.`:"";
   // Træk og slip med mus eller finger. Et tryk uden bevægelse går videre til click nedenfor.
   root.addEventListener("pointerdown",e=>{
     const el=e.target.closest(".brik.egen"); if(!el||e.button||K.traek) return;
@@ -2131,9 +2181,10 @@ function bindKort(dm){
     try{
       if(d.zoom){ K.zoom=Number(d.zoom); return kortTegn(); }
       if(d.tern!==undefined){ try{ localStorage.setItem("kortTern",d.tern); }catch{} return kortTegn(); }
+      if(d.kast!==undefined) return await kastSpell();
       if(d.spell!==undefined){ if(!K.spell) await hentOpslag(); K.spell=K.spell?null:{i:0}; K.maal=false; K.fra=K.til=null; K.msg=""; return kortTegn(); }
       if(K.spell&&(d.tok||bane)){ const t=d.tok?alle[d.tok]:null, r=bane.getBoundingClientRect();
-        return await kastSpell(t?{x:t.x,y:t.y,size:t.size||1}:{x:Math.floor((e.clientX-r.left)/r.width*K.cfg.cols),y:Math.floor((e.clientY-r.top)/r.height*kortRows(K.cfg)),size:1}); }
+        return spellTryk(t?{x:t.x,y:t.y,size:t.size||1}:{x:Math.floor((e.clientX-r.left)/r.width*K.cfg.cols),y:Math.floor((e.clientY-r.top)/r.height*kortRows(K.cfg)),size:1}); }
       if(d.maal!==undefined){ K.spell=null; K.maal=!K.maal; K.fra=K.til=null; K.sel=null; K.msg=""; return kortTegn(); }
       if(K.maal&&(d.tok||bane)){ const t=d.tok?alle[d.tok]:null, r=bane.getBoundingClientRect();
         return maalPunkt(t?{x:t.x,y:t.y,size:t.size||1}:{x:Math.floor((e.clientX-r.left)/r.width*K.cfg.cols),y:Math.floor((e.clientY-r.top)/r.height*kortRows(K.cfg)),size:1}); }
