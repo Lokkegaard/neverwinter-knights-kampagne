@@ -141,3 +141,9 @@ test("level 3 til 4 for Paladin og Wizard følger 5.5E",()=>{
   const wiz=levelUp({cls:"Wizard 3",ab:{con:14,int:16},prof:2,hpmax:20,hpcur:20,slots:"1 | 4 | 0\n2 | 2 | 0",spdc:"13",spatk:"+5"},{cls:"wizard",from:3,die:4,asi:{int:2}});
   assert.equal(wiz.slots,"1 | 4 | 0\n2 | 3 | 0"); assert.equal(wiz.spdc,"14"); assert.equal(wiz.spatk,"+6"); assert.equal(wiz.hpmax,26);
 });
+test("gendan: kun heltesheets læses fra en backupfil",()=>{
+  const {backupSheets}=blok("gendan","backupSheets");
+  const fil=JSON.stringify({data:{characters:[{id:"dorin",sd:{name:"D"},bio:"x"},{id:"ekstra_ab1",sd:{name:"E"}},{id:"andet",sd:{}},{id:"saelos"}]}});
+  assert.deepEqual(backupSheets(fil),[{id:"dorin",sd:{name:"D"}},{id:"ekstra_ab1",sd:{name:"E"}}]);
+  assert.deepEqual(backupSheets("ikke json"),[]); assert.deepEqual(backupSheets("{}"),[]);
+});

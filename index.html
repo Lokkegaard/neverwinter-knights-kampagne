@@ -569,7 +569,7 @@ const HJAELP={
   eventyr:["<b>Kør på Spilbordet</b> vælger det eventyr, I spiller.","Nyt eventyr: bed Claude om <b>/importer-eventyr</b>, og vælg JSON-filen og alle kort på én gang.","Historiekort til et nyt eventyr laves med <b>/forgreninger</b>."],
   historie:["Her kan spillerne læse, hvad der er sket. Kun udgivne indlæg kan de se.","Efter spilaftenen: skriv <b>/efter-session</b> til Claude, og tryk <b>Udgiv</b> på udkastet."],
   helt:["Vælg helten øverst. Ændringer i HP og udstyr gemmes med det samme.","Level up gives herfra eller ved afslutningen af spilaftenen. Spilleren vælger selv i guiden."],
-  admin:["Nye konti kan intet se, før du giver dem adgang og en helt her.","Sæt flueben i \"Skjult ekstra helt\", så får spilleren et ekstra sheet, som kun I to kan se. Spilleren vælger det under Min helt. Du finder det under Sheets."],
+  admin:["Nye konti kan intet se, før du giver dem adgang og en helt her.","Er et sheet blevet ødelagt, så vælg en backupfil under Gendan et sheet.","Sæt flueben i \"Skjult ekstra helt\", så får spilleren et ekstra sheet, som kun I to kan se. Spilleren vælger det under Min helt. Du finder det under Sheets."],
   skatte:["Fund fra eventyret lander som ufordelt. Giv dem en ejer her.","Genstande under <b>Skjult / ikke hentet</b> kan spillerne ikke se."],
   noter:["<b>Kun mig</b> er private. Andre noter kan deles med udvalgte spillere."],
   beskeder:["Private beskeder mellem dig og én spiller ad gangen."]
@@ -1417,8 +1417,38 @@ VIEWS.admin=async()=>{
   <h3>Velkomst</h3><p>Spillerne ser den ved første login.</p><div class="row"><button class="b small" type="button" id="vkig">Se velkomsten</button></div>
   <h3>Backup</h3><p>Henter hele kampagnen som én fil på din computer. Spillernes "Kun mig"-noter er ikke med.</p>
   <div class="row"><button class="b" type="button" id="bkup">Hent backup</button><span class="subtle" id="bkst" role="status"></span></div>
-  <p class="subtle">Filen indeholder DM-viden og private beskeder. Del den ikke.</p>`;
+  <p class="subtle">Filen indeholder DM-viden og private beskeder. Del den ikke.</p>
+  <h4>Gendan et sheet</h4><p>Vælg en backupfil, og læg ét heltesheet ind igen. Alt andet bliver, som det er.</p>
+  <input type="file" id="gfil" accept="application/json,.json" aria-label="Backupfil"><div id="gvalg"></div><div class="subtle" id="gst" role="status"></div>`;
 };
+// <gendan-logic>
+// Heltesheets i en backupfil: [{id, sd}]. Kun heltenes egne og skjulte sheets.
+function backupSheets(tekst){
+  let d; try{ d=JSON.parse(tekst); }catch{ return []; }
+  return (d?.data?.characters||[]).filter(c=>c&&c.sd&&typeof c.sd==="object"&&/^(dorin|rosilys|saelos|ekstra_[A-Za-z0-9]+)$/.test(c.id)).map(c=>({id:c.id,sd:c.sd}));
+}
+// </gendan-logic>
+// Det nuværende sheet hentes ned først, så en gendannelse kan fortrydes med den fil
+const gemFil=(navn,indhold)=>{ const url=URL.createObjectURL(new Blob([indhold],{type:"application/json"}));
+  const a=document.createElement("a"); a.href=url; a.download=navn; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url),30000); };
+function bindGendan(){
+  const fil=$("#gfil"); if(!fil) return;
+  fil.onchange=async()=>{
+    const L=backupSheets(await (fil.files[0]?.text()||Promise.resolve(""))), el=$("#gvalg"), st=$("#gst");
+    st.textContent=L.length?"":"Filen indeholder ingen heltesheets."; if(!L.length){ el.innerHTML=""; return; }
+    const navn=x=>CHARS[x.id]||`Skjult: ${x.sd.name||"ny helt"}`;
+    el.innerHTML=`<div class="row"><select id="ghelt" aria-label="Sheet" style="width:auto">${L.map((x,i)=>`<option value="${i}">${esc(navn(x))} (${esc(x.sd.cls||"uden klasse")})</option>`).join("")}</select><button class="b small red" type="button" id="gok">Gendan sheet</button></div>`;
+    $("#gok").onclick=async()=>{
+      const x=L[Number($("#ghelt").value)];
+      if(!confirm(`Gendan ${navn(x)} fra filen? Det nuværende sheet hentes ned først og bliver så overskrevet.`)) return;
+      try{
+        const ref=doc(db,"characters",x.id), s=await getDoc(ref), nu=s.exists()?s.data().sd:null;
+        if(nu) gemFil(`neverwinter-sheet-foer-${new Date().toISOString().slice(0,19).replace(/:/g,"")}.json`,JSON.stringify({data:{characters:[{id:x.id,sd:nu}]}}));
+        await setDoc(ref,{sd:x.sd},{mergeFields:["sd"]}); st.textContent=`${navn(x)} er gendannet.`;
+      }catch(e){ st.textContent="Fejl: "+e.message; }
+    };
+  };
+}
 // Samlinger i backup. diaries er bevidst ikke med (kun ejeren kan læse dem).
 const BACKUP=["users","characters","journal","aften","threads","lore","loot","purse","notes","encounters","live","tokens","brug","adventures","adventureImgs","handouts","handoutImgs","dm"];
 const hentBackup=async()=>{
@@ -1430,6 +1460,7 @@ const hentBackup=async()=>{
   return Object.values(data).reduce((n,d)=>n+d.length,0);
 };
 bind.admin=()=>{
+  bindGendan();
   $("#vkig").onclick=()=>velkomst();
   $("#bkup").onclick=async e=>{
     const b=e.currentTarget, st=$("#bkst"); b.disabled=true; st.textContent="Henter ...";
