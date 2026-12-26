@@ -1905,8 +1905,8 @@ async function kort3dTegn(el,alle,rows,ti){
       K.scene=kort3dModul.lav3d(inde,{img:K.img,cols:c.cols,rows,model:kort3dModul.laesModel(K.m3d),ud:K.ud,onValg:kortValg,onFlyt:kortFlyt,onFelt:(x,y)=>{ const t={...K.tok,...K.skj}[K.sel]; if(t) kortFlyt(K.sel,x,y); }});
       K.scene.noegle=noegle;
     }
-    K.scene.opdater(Object.entries({...K.tok,...K.skj}).map(([id,t])=>({id,name:t.name,kind:t.kind,x:t.x,y:t.y,size:t.size||1,dead:!!t.dead,hid:!!K.skj[id],tur:id===ti,sel:K.sel===id,egen:maaFlytte(t),
-      billede:t.kind==="pc"?PORTRAETTER[t.char]||"":"",tekst:t.kind==="pc"?t.name[0]:t.name.split(" ").filter(w=>!/^\d+$/.test(w)).map(w=>w[0]).join("").slice(0,2)+(t.name.match(/\d+$/)||[""])[0]})));
+    K.scene.opdater(Object.entries({...K.tok,...K.skj}).map(([id,t])=>({id,name:t.name,kind:t.kind,x:t.x,y:t.y,size:t.size||1,char:t.char||"",dead:!!t.dead,hid:!!K.skj[id],tur:id===ti,sel:K.sel===id,egen:maaFlytte(t),
+      tekst:t.kind==="pc"?t.name[0]:t.name.split(" ").filter(w=>!/^\d+$/.test(w)).map(w=>w[0]).join("").slice(0,2)+(t.name.match(/\d+$/)||[""])[0]})));
   }catch(e){ console.warn("3D-kortet kunne ikke vises:",e.message); kort3dFejl=true; luk3d(); el.innerHTML=""; kortTegn(); }
 }
 function kortTegn(){
