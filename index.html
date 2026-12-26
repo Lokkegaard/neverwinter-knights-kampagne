@@ -439,7 +439,7 @@ let somSpiller="";
 const skriv=f=>(...a)=>somSpiller?Promise.resolve({id:"vis"}):f(...a);
 const setDoc=skriv(fsSet), addDoc=skriv(fsAdd), updateDoc=skriv(fsUpdate), deleteDoc=skriv(fsDelete), runTransaction=skriv(fsTransaktion);
 // Skjult ekstra helt (characters/ekstra_{uid}): kun på sheet-siden. Alt andet sker som spillerens almindelige helt.
-let ekstraValgt=false, ekstraHelte=[];
+let ekstraValgt=false, ekstraHelte=[], stopMig=null;
 const skjultHelt=c=>String(c||"").startsWith("ekstra_");
 const myChar = () => isDm() ? asChar : view==="helt"&&ekstraValgt&&profile.ekstra ? "ekstra_"+user.uid : profile.character;
 const docs = async q => (await getDocs(q)).docs.map(d=>({id:d.id,...d.data()}));
@@ -472,7 +472,7 @@ function renderLogin(msg){
 
 onAuthStateChanged(auth, async u=>{
   user=u; document.body.classList.toggle("in",!!u);
-  if(!u){ profile=null; view="historie"; asChar=null; lvlOpen=false; ekstraValgt=false; ekstraHelte=[]; stopShow(); stopBadges(); document.querySelectorAll(".velkomst").forEach(e=>e.remove()); T=null; trP=null; party={}; drawLogPill(); return renderLogin(); }
+  if(!u){ profile=null; view="historie"; asChar=null; lvlOpen=false; ekstraValgt=false; ekstraHelte=[]; stopMig?.(); stopMig=null; stopShow(); stopBadges(); document.querySelectorAll(".velkomst").forEach(e=>e.remove()); T=null; trP=null; party={}; drawLogPill(); return renderLogin(); }
   try{
     const ref=doc(db,"users",u.uid); let s=await getDoc(ref);
     if(!s.exists()){ await setDoc(ref,{role:"pending",character:"",email:u.email}); s=await getDoc(ref); }
@@ -498,6 +498,10 @@ function start(){
     return;
   }
   if(isDm() && !asChar) asChar="dorin";
+  // Ændrer DM spillerens adgang, helt eller skjulte helt, indlæses siden igen af sig selv
+  stopMig?.(); stopMig=null;
+  if(!isDm()&&!somSpiller){ const adg=p=>JSON.stringify([p.role,p.character,!!p.ekstra]), nu=adg(profile);
+    stopMig=onSnapshot(doc(db,"users",user.uid),x=>{ if(x.exists()&&adg(x.data())!==nu) location.reload(); },()=>{}); }
   if(isDm()) hentEkstra().catch(e=>console.warn("Ekstra helte:",e.message));
   TABS=(isDm()?[
     ["bord","Spilbord",[["bord","Bordet"],["encounter","Kamp"]]],
@@ -563,7 +567,7 @@ const HJAELP={
   eventyr:["<b>Kør på Spilbordet</b> vælger det eventyr, I spiller.","Nyt eventyr: bed Claude om <b>/importer-eventyr</b>, og vælg JSON-filen og alle kort på én gang.","Historiekort til et nyt eventyr laves med <b>/forgreninger</b>."],
   historie:["Her kan spillerne læse, hvad der er sket. Kun udgivne indlæg kan de se.","Efter spilaftenen: skriv <b>/efter-session</b> til Claude, og tryk <b>Udgiv</b> på udkastet."],
   helt:["Vælg helten øverst. Ændringer i HP og udstyr gemmes med det samme.","Level up gives herfra eller ved afslutningen af spilaftenen. Spilleren vælger selv i guiden."],
-  admin:["Nye konti kan intet se, før du giver dem adgang og en helt her.","Sæt flueben i \"Skjult ekstra helt\", så får spilleren et ekstra sheet, som kun I to kan se. Spilleren genindlæser siden og vælger det under Min helt. Du finder det under Sheets."],
+  admin:["Nye konti kan intet se, før du giver dem adgang og en helt her.","Sæt flueben i \"Skjult ekstra helt\", så får spilleren et ekstra sheet, som kun I to kan se. Spilleren vælger det under Min helt. Du finder det under Sheets."],
   skatte:["Fund fra eventyret lander som ufordelt. Giv dem en ejer her.","Genstande under <b>Skjult / ikke hentet</b> kan spillerne ikke se."],
   noter:["<b>Kun mig</b> er private. Andre noter kan deles med udvalgte spillere."],
   beskeder:["Private beskeder mellem dig og én spiller ad gangen."]
