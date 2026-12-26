@@ -175,3 +175,7 @@ test("spells: de felter, der rammes",()=>{
   assert.deepEqual(f({selv:true,form:"cone",len:3},null,{x:9,y:5},20,20),[]);
   assert.deepEqual(r(linje,{a:{x:7,y:5,name:"a"},b:{x:7,y:6,name:"b"},c:{x:8,y:4,size:2,name:"c"}}).map(t=>t.name),["a","c"]);
 });
+test("skade fra en spell på flere: fuld, halv og ingen",()=>{
+  const {trDel}=blok("tracker","trDel");
+  assert.equal(trDel(28,"fuld"),28); assert.equal(trDel(27,"halv"),13); assert.equal(trDel(28,"ingen"),0);
+});
