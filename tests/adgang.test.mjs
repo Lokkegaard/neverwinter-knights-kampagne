@@ -67,3 +67,10 @@ test("en spiller kan ikke udgive sig for en anden",async()=>{
   await nej(setDoc(doc(d,"purse/dorin"),{pp:-1,gp:2,ep:0,sp:0,cp:0}));
   await nej(setDoc(doc(d,"purse/rosilys"),{pp:1,gp:2,ep:3,sp:0,cp:0}));
 });
+test("spell-effekter: kun egen, kun kendte felter, ingen udefra",async()=>{
+  const e={type:"ild",til:[1,2],r:4,t:1};
+  await ja(setDoc(doc(db("pd"),"effekter/pd"),e)); await ja(setDoc(doc(db("pd"),"effekter/pd"),{...e,fra:[0,0]}));
+  await ja(getDocs(collection(db("rosi"),"effekter")));
+  await nej(setDoc(doc(db("pd"),"effekter/rosi"),e)); await nej(setDoc(doc(db("pd"),"effekter/pd"),{...e,navn:"x"}));
+  await nej(getDocs(collection(db("ny"),"effekter"))); await nej(setDoc(doc(db("ny"),"effekter/ny"),e)); await nej(laes(null,"effekter/pd"));
+});

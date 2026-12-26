@@ -153,3 +153,10 @@ test("målebånd: afstand, fart og tekst",()=>{
   assert.equal(f("30 ft."),6); assert.equal(f("9 m"),6); assert.equal(f("7,5 m"),5); assert.equal(f(undefined),6); assert.equal(f("35"),7);
   assert.equal(t(1),"1 felt (1,5 m)"); assert.equal(t(6),"6 felter (9 m)");
 });
+test("spells på kampkortet får animation, rækkevidde og område",()=>{
+  const {spellEffekt:e}=blok("effekt","spellEffekt"), alle=json("spells.json"), s=n=>e(alle.find(x=>x.n===n));
+  assert.deepEqual(s("Fireball"),{type:"ild",raek:30,r:4}); assert.equal(s("Cure Wounds").type,"hel"); assert.equal(s("Cure Wounds").raek,1);
+  assert.equal(s("Magic Missile").type,"kraft"); assert.equal(s("Shield").type,"skjold"); assert.equal(s("Lightning Bolt").type,"lyn"); assert.equal(s("Fire Bolt").raek,24);
+  assert.deepEqual(s("Lightning Bolt"),{type:"lyn",raek:20,r:0}); assert.equal(s("Burning Hands").raek,3);
+  assert.ok(alle.every(x=>!String(x.r).includes("System Reference")));
+});
