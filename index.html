@@ -1836,35 +1836,69 @@ function findGitter(L,w,h){
 }
 // Hvor mange felter kortet har, og hvor meget det skal skubbes, så stregerne passer med kanten. Null = intet tydeligt gitter.
 function gitterTilpas(r,w,h){
-  if(!r||r.styrke<2.9||w/r.s>80||w/r.s<5) return null;
+  if(!r||r.styrke<2.7||w/r.s>80||w/r.s<5) return null;
   const skub=o=>{ let m=o%r.s; if(m>r.s/2) m-=r.s; return Math.abs(m)<r.s*.1?0:(r.s-m)%r.s; };
   const dx=skub(r.ox), dy=skub(r.oy);
   return {s:r.s,dx,dy,cols:Math.ceil((w+dx)/r.s-.15),rows:Math.ceil((h+dy)/r.s-.15)};
 }
+// Fjerner de tegnede tern fra billedet (rgba, ændres på stedet). Kun pixels, der er lidt mørkere end begge sider,
+// males over: sorte omrids og kanter, der tilfældigvis ligger på en streg, bliver stående.
+function fjernGitter(px,w,h,r){
+  const L=new Float32Array(w*h); for(let k=0;k<w*h;k++) L[k]=.3*px[4*k]+.59*px[4*k+1]+.11*px[4*k+2];
+  const farvet=new Uint8Array(w*h);   // meget mørke pixels, der allerede er malet over (tæller stadig med i længden)
+  for(const lodret of [true,false]){
+    const n=lodret?w:h, m=lodret?h:w, p=gitterProfil(L,w,h,lodret), at=(i,j)=>lodret?j*w+i:i*w+j;
+    for(let o=lodret?r.ox:r.oy;o<n+2;o+=r.s){
+      // hver streg findes for sig, for afstanden er ikke helt præcis
+      let c=-1; for(let i=Math.max(0,Math.round(o)-3);i<=Math.min(n-1,Math.round(o)+3);i++) if(c<0||p[i]>p[c]) c=i;
+      if(c<0||p[c]<=0) continue;
+      let a=c,b=c; while(a>c-3&&a>0&&p[a-1]>p[c]*.25) a--; while(b<c+3&&b<n-1&&p[b+1]>p[c]*.25) b++;
+      a=Math.max(0,a-2); b=Math.min(n-1,b+2);
+      for(let j=0;j<m;j++){
+        const fa=Math.max(0,a-2), fb=Math.min(n-1,b+2), ka=at(fa,j), kb=at(fb,j), la=L[ka], lb=L[kb];
+        if(Math.abs(la-lb)>34) continue;
+        for(let i=a;i<=b;i++){
+          const k=at(i,j), t=(i-fa)/(fb-fa||1), ventet=la+(lb-la)*t;
+          if(ventet-L[k]<3) continue;
+          // meget mørkt: en prik i et stiplet gitter er kort, et omrids langs stregen er langt
+          if(L[k]<ventet*.42){ const moerk=jj=>jj>=0&&jj<m&&L[at(i,jj)]<ventet*.42; let laengde=1;
+            for(let d=1;d<9&&moerk(j+d);d++) laengde++; for(let d=1;d<9&&(moerk(j-d)||farvet[at(i,j-d)]);d++) laengde++;
+            if(laengde>=9) continue; }
+          farvet[k]=L[k]<ventet*.42?1:0;
+          for(let f=0;f<3;f++) px[4*k+f]=px[4*ka+f]+(px[4*kb+f]-px[4*ka+f])*t;
+          L[k]=ventet;
+        }
+      }
+    }
+  }
+}
 // </gitter-logic>
 let kortBesked="";
-// Måler billedets tern og fylder ud i kanten, så der går et helt antal felter op.
+// Måler billedets tern, maler dem over og fylder ud i kanten, så der går et helt antal felter op.
+// Ternene kan tegnes på igen med knappen "Tern".
 async function kortGitter(img){
   const i=new Image(); i.src=img; await i.decode();
   const W=i.naturalWidth, H=i.naturalHeight, f=Math.min(1,1800/W), w=Math.round(W*f), h=Math.round(H*f);
   const c=document.createElement("canvas"), g=c.getContext("2d",{willReadFrequently:true});
   c.width=w; c.height=h; g.drawImage(i,0,0,w,h);
-  const d=g.getImageData(0,0,w,h).data, L=new Float32Array(w*h); for(let k=0;k<w*h;k++) L[k]=.3*d[4*k]+.59*d[4*k+1]+.11*d[4*k+2];
-  const t=gitterTilpas(findGitter(L,w,h),w,h);
+  const d=g.getImageData(0,0,w,h), L=new Float32Array(w*h); for(let k=0;k<w*h;k++) L[k]=.3*d.data[4*k]+.59*d.data[4*k+1]+.11*d.data[4*k+2];
+  const r=findGitter(L,w,h), t=gitterTilpas(r,w,h);
   if(!t||t.cols>100) return {img,ratio:H/W,cols:0};
-  const ud={img,ratio:t.rows/t.cols,cols:t.cols,rows:t.rows}, nw=Math.round(t.cols*t.s/f), nh=Math.round(t.rows*t.s/f);
-  if(t.dx||t.dy||Math.abs(nw-W)>t.s/f*.15||Math.abs(nh-H)>t.s/f*.15){
-    c.width=nw; c.height=nh; g.fillStyle="#1d1007"; g.fillRect(0,0,nw,nh); g.drawImage(i,t.dx/f,t.dy/f);
-    ud.ud=[t.dx/f/nw,W/nw,t.dy/f/nh,H/nh];   // hvor det oprindelige billede nu ligger (bruges af 3D-modellen)
-    for(const q of [.85,.7,.55,.4]){ ud.img=c.toDataURL("image/jpeg",q); if(ud.img.length<850000) break; }
+  fjernGitter(d.data,w,h,r); g.putImageData(d,0,0);
+  const nw=Math.round(t.cols*t.s), nh=Math.round(t.rows*t.s), ud={ratio:t.rows/t.cols,cols:t.cols,rows:t.rows};
+  let ny=c;
+  if(t.dx||t.dy||Math.abs(nw-w)>t.s*.15||Math.abs(nh-h)>t.s*.15){
+    ny=document.createElement("canvas"); ny.width=nw; ny.height=nh; const n=ny.getContext("2d"); n.fillStyle="#1d1007"; n.fillRect(0,0,nw,nh); n.drawImage(c,t.dx,t.dy);
+    ud.ud=[t.dx/nw,w/nw,t.dy/nh,h/nh];   // hvor det oprindelige billede nu ligger (bruges af 3D-modellen)
   }
+  for(const q of [.85,.7,.55,.4]){ ud.img=ny.toDataURL("image/jpeg",q); if(ud.img.length<850000) break; }
   return ud;
 }
 async function kortGemBillede(img,m3d,foer){
   const g=await kortGitter(img);
   const [ax,bx,ay,by]=foer||[0,1,0,1], [cx,dx,cy,dy]=g.ud||[0,1,0,1];   // udsnit oven i tidligere udsnit
   await setDoc(doc(db,"dm","mapimg"),{img:g.img,...(m3d?{m3d}:{}),...(g.ud||foer?{ud:[cx+dx*ax,dx*bx,cy+dy*ay,dy*by]}:{})});
-  kortBesked=g.cols?`Kortets tern er fundet: ${g.cols} × ${g.rows} felter.`:"Kortet har intet tydeligt gitter: tjek antallet af felter under opsætning.";
+  kortBesked=g.cols?`Kortets tern er fundet og fjernet: ${g.cols} × ${g.rows} felter.`:"Intet tydeligt gitter på billedet: tjek antallet af felter under opsætning.";
   if(K) K.msg=kortBesked;
   return {ratio:g.ratio,cols:g.cols,iid:trId()};
 }
@@ -1878,10 +1912,13 @@ async function kortNytBillede(img,m3d){
 }
 const brikInd=t=>t.kind==="pc"?(PORTRAETTER[t.char]?`<img src="${PORTRAETTER[t.char]}" alt="">`:`<b>${esc(t.name[0])}</b>`):`<b>${esc(t.name.split(" ").filter(w=>!/^\d+$/.test(w)).map(w=>w[0]).join("").slice(0,2))}${esc((t.name.match(/\d+$/)||[""])[0])}</b>`;
 const maaFlytte=t=>isDm()||(!!myChar()&&t.char===myChar());
+// Tern er skjult, til man slår dem til (huskes pr. enhed)
+const visTern=()=>{ try{ return localStorage.getItem("kortTern")==="1"; }catch{ return false; } };
 // 3D er standard. "Fladt kort" huskes pr. enhed, og bruges også, hvis enheden ikke kan vise 3D.
 const vil3d=()=>{ try{ return localStorage.getItem("kort3d")!=="0"; }catch{ return true; } };
 let kort3dModul=null, kort3dFejl=false;
 const luk3d=()=>{ K?.scene?.luk(); if(K) K.scene=null; };
+const ternKnap=()=>`<button class="b small ${visTern()?"":"red"}" data-tern="${visTern()?0:1}" aria-pressed="${visTern()}">Tern</button>`;
 function kortTekst(sel){ return sel?`Valgt: ${esc(sel.name)}. Tryk på et felt for at flytte.`:esc(K.msg||(isDm()?"Træk en brik, eller tryk på den og så på et felt.":"Træk din brik, eller tryk på den og så på et felt.")); }
 async function kortFlyt(id,x,y){
   const nu={...K.tok,...K.skj}[id]; if(!nu||!maaFlytte(nu)) return kortTegn();
@@ -1894,7 +1931,7 @@ const kortValg=id=>{ const t={...K.tok,...K.skj}[id]; if(t&&maaFlytte(t)){ K.sel
 async function kort3dTegn(el,alle,rows,ti){
   const c=K.cfg, sel=alle[K.sel];
   if(!el.querySelector("#k3d")) el.innerHTML=`<h3>Kampkort</h3><div class="row kzoom" id="k3top"></div><div class="k3d" id="k3d"></div>`;
-  el.querySelector("#k3top").innerHTML=`<button class="b small" data-kv="skraat">Skråt</button><button class="b small" data-kv="ovenfra">Ovenfra</button><button class="b small red" data-k3d="0">Fladt kort</button><span class="subtle" role="status">${kortTekst(sel)}</span>${sel&&isDm()?`<button class="b small" data-str="1">Større</button><button class="b small" data-str="-1">Mindre</button>`:""}`;
+  el.querySelector("#k3top").innerHTML=`<button class="b small" data-kv="skraat">Skråt</button><button class="b small" data-kv="ovenfra">Ovenfra</button>${ternKnap()}<button class="b small red" data-k3d="0">Fladt kort</button><span class="subtle" role="status">${kortTekst(sel)}</span>${sel&&isDm()?`<button class="b small" data-str="1">Større</button><button class="b small" data-str="-1">Mindre</button>`:""}`;
   const k=K, holder=el.querySelector("#k3d");
   try{
     kort3dModul=kort3dModul||await import("./lib/kort3d.js");
@@ -1905,6 +1942,7 @@ async function kort3dTegn(el,alle,rows,ti){
       K.scene=kort3dModul.lav3d(inde,{img:K.img,cols:c.cols,rows,model:kort3dModul.laesModel(K.m3d),ud:K.ud,onValg:kortValg,onFlyt:kortFlyt,onFelt:(x,y)=>{ const t={...K.tok,...K.skj}[K.sel]; if(t) kortFlyt(K.sel,x,y); }});
       K.scene.noegle=noegle;
     }
+    K.scene.tern(visTern());
     K.scene.opdater(Object.entries({...K.tok,...K.skj}).map(([id,t])=>({id,name:t.name,kind:t.kind,x:t.x,y:t.y,size:t.size||1,char:t.char||"",dead:!!t.dead,hid:!!K.skj[id],tur:id===ti,sel:K.sel===id,egen:maaFlytte(t),
       tekst:t.kind==="pc"?t.name[0]:t.name.split(" ").filter(w=>!/^\d+$/.test(w)).map(w=>w[0]).join("").slice(0,2)+(t.name.match(/\d+$/)||[""])[0]})));
   }catch(e){ console.warn("3D-kortet kunne ikke vises:",e.message); kort3dFejl=true; luk3d(); el.innerHTML=""; kortTegn(); }
@@ -1917,8 +1955,8 @@ function kortTegn(){
   const sel=alle[K.sel];
   if(vil3d()&&!kort3dFejl) return void kort3dTegn(el,alle,rows,ti);
   luk3d();
-  el.innerHTML=`<h3>Kampkort</h3><div class="row kzoom">${[1,2,3].map(z=>`<button class="b small ${K.zoom===z?"":"red"}" data-zoom="${z}">${z}×</button>`).join("")}${kort3dFejl?"":`<button class="b small red" data-k3d="1">3D</button>`}<span class="subtle" role="status">${kortTekst(sel)}</span>${sel&&isDm()?`<button class="b small" data-str="1">Større</button><button class="b small" data-str="-1">Mindre</button>`:""}</div>
-  <div class="kscroll"><div class="kbane" style="width:${K.zoom*100}%;aspect-ratio:${c.cols}/${rows}"><img src="${K.img}" alt="Kampkort"><div class="gitter" style="background-size:${100/c.cols}% ${100/rows}%"></div>${Object.entries(alle).map(([id,t])=>`<button type="button" class="brik ${t.kind} ${t.dead?"dead":""} ${K.skj[id]?"hid":""} ${K.sel===id?"sel":""} ${id===ti?"tur":""} ${maaFlytte(t)?"egen":""}" data-tok="${id}" title="${esc(t.name)}" aria-label="${esc(t.name)}" style="left:${t.x/c.cols*100}%;top:${t.y/rows*100}%;width:${(t.size||1)/c.cols*100}%;height:${(t.size||1)/rows*100}%">${brikInd(t)}</button>`).join("")}</div></div>`;
+  el.innerHTML=`<h3>Kampkort</h3><div class="row kzoom">${[1,2,3].map(z=>`<button class="b small ${K.zoom===z?"":"red"}" data-zoom="${z}">${z}×</button>`).join("")}${ternKnap()}${kort3dFejl?"":`<button class="b small red" data-k3d="1">3D</button>`}<span class="subtle" role="status">${kortTekst(sel)}</span>${sel&&isDm()?`<button class="b small" data-str="1">Større</button><button class="b small" data-str="-1">Mindre</button>`:""}</div>
+  <div class="kscroll"><div class="kbane" style="width:${K.zoom*100}%;aspect-ratio:${c.cols}/${rows}"><img src="${K.img}" alt="Kampkort">${visTern()?`<div class="gitter" style="background-size:${100/c.cols}% ${100/rows}%"></div>`:""}${Object.entries(alle).map(([id,t])=>`<button type="button" class="brik ${t.kind} ${t.dead?"dead":""} ${K.skj[id]?"hid":""} ${K.sel===id?"sel":""} ${id===ti?"tur":""} ${maaFlytte(t)?"egen":""}" data-tok="${id}" title="${esc(t.name)}" aria-label="${esc(t.name)}" style="left:${t.x/c.cols*100}%;top:${t.y/rows*100}%;width:${(t.size||1)/c.cols*100}%;height:${(t.size||1)/rows*100}%">${brikInd(t)}</button>`).join("")}</div></div>`;
 }
 async function kortGem(id,aendret){
   if(K.skj[id]){ K.skj[id]={...K.skj[id],...aendret}; await setDoc(doc(db,"dm","mapskjult"),{t:K.skj}); }
@@ -1987,6 +2025,7 @@ function bindKort(dm){
     const b=e.target.closest("button"), bane=e.target.closest(".kbane"), d=b?b.dataset:{}, alle={...K.tok,...K.skj};
     try{
       if(d.zoom){ K.zoom=Number(d.zoom); return kortTegn(); }
+      if(d.tern!==undefined){ try{ localStorage.setItem("kortTern",d.tern); }catch{} return kortTegn(); }
       if(d.kv) return K.scene?.visning(d.kv==="ovenfra");
       if(d.k3d!==undefined){ try{ localStorage.setItem("kort3d",d.k3d); }catch{} return kortTegn(); }
       if(d.kvis!==undefined){ await kortSync(); return await kortVis(!!d.kvis); }
@@ -2312,7 +2351,7 @@ function advAct(t,redraw){
   const d=t.dataset, scene=advCur;
   if(d.ahide!==undefined) return advRun(async()=>{ await hideShow(); advSay("Spillerne ser ikke længere noget."); });
   if(d.aread!==undefined) return advRun(async()=>{ const r=scene().reads[Number(d.aread)]; await advShow(scene().title,"handout",r.t,""); advSay("Vist for spillerne: "+scene().title); });
-  if(d.amap!==undefined) return advRun(async()=>{ const m=A.maps.find(x=>x.key===d.amap); await advShow(m.title,"kort","",await advMapImg(m.key)); advSay("Vist for spillerne: "+m.title); });
+  if(d.amap!==undefined) return advRun(async()=>{ const m=A.maps.find(x=>x.key===d.amap); await advShow(m.title,"kort","",(await kortGitter(await advMapImg(m.key))).img); advSay("Vist for spillerne: "+m.title); });
   if(d.akamp!==undefined) return advRun(async()=>{ const k=(await getDoc(doc(db,"adventureImgs",A.id+"__"+d.akamp))).data(); await kortNytBillede(k.img,k.m3d); view="encounter"; render(); });
   if(d.aview!==undefined) return advRun(async()=>{ const img=await advMapImg(d.aview), o=document.createElement("div"); o.id="dmov"; o.innerHTML=`<img src="${esc(img)}" alt="">`; o.onclick=()=>o.remove(); document.body.appendChild(o); });
   if(d.aenc!==undefined) return advRun(async()=>{ const en=scene().encounters[Number(d.aenc)]; const n=await advSend(en); advSay(`${n} væsener lagt i trackeren (spillerne ser intet, før du starter kampen).`); drawCombat(); });
