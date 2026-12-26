@@ -438,7 +438,10 @@ const isDm = () => profile && profile.role==="dm";
 let somSpiller="";
 const skriv=f=>(...a)=>somSpiller?Promise.resolve({id:"vis"}):f(...a);
 const setDoc=skriv(fsSet), addDoc=skriv(fsAdd), updateDoc=skriv(fsUpdate), deleteDoc=skriv(fsDelete), runTransaction=skriv(fsTransaktion);
-const myChar = () => isDm() ? asChar : profile.character;
+// Skjult ekstra helt (characters/ekstra_{uid}): kun på sheet-siden. Alt andet sker som spillerens almindelige helt.
+let ekstraValgt=false, ekstraHelte=[];
+const skjultHelt=c=>String(c||"").startsWith("ekstra_");
+const myChar = () => isDm() ? asChar : view==="helt"&&ekstraValgt&&profile.ekstra ? "ekstra_"+user.uid : profile.character;
 const docs = async q => (await getDocs(q)).docs.map(d=>({id:d.id,...d.data()}));
 
 // ---------- Login ----------
@@ -469,7 +472,7 @@ function renderLogin(msg){
 
 onAuthStateChanged(auth, async u=>{
   user=u; document.body.classList.toggle("in",!!u);
-  if(!u){ profile=null; view="historie"; asChar=null; lvlOpen=false; stopShow(); stopBadges(); document.querySelectorAll(".velkomst").forEach(e=>e.remove()); T=null; trP=null; party={}; drawLogPill(); return renderLogin(); }
+  if(!u){ profile=null; view="historie"; asChar=null; lvlOpen=false; ekstraValgt=false; ekstraHelte=[]; stopShow(); stopBadges(); document.querySelectorAll(".velkomst").forEach(e=>e.remove()); T=null; trP=null; party={}; drawLogPill(); return renderLogin(); }
   try{
     const ref=doc(db,"users",u.uid); let s=await getDoc(ref);
     if(!s.exists()){ await setDoc(ref,{role:"pending",character:"",email:u.email}); s=await getDoc(ref); }
@@ -495,6 +498,7 @@ function start(){
     return;
   }
   if(isDm() && !asChar) asChar="dorin";
+  if(isDm()) hentEkstra().catch(e=>console.warn("Ekstra helte:",e.message));
   TABS=(isDm()?[
     ["bord","Spilbord",[["bord","Bordet"],["encounter","Kamp"]]],
     ["eventyr","Eventyr",[["kort","Historiekort"],["eventyr","Bibliotek"]]],
@@ -559,7 +563,7 @@ const HJAELP={
   eventyr:["<b>Kør på Spilbordet</b> vælger det eventyr, I spiller.","Nyt eventyr: bed Claude om <b>/importer-eventyr</b>, og vælg JSON-filen og alle kort på én gang.","Historiekort til et nyt eventyr laves med <b>/forgreninger</b>."],
   historie:["Her kan spillerne læse, hvad der er sket. Kun udgivne indlæg kan de se.","Efter spilaftenen: skriv <b>/efter-session</b> til Claude, og tryk <b>Udgiv</b> på udkastet."],
   helt:["Vælg helten øverst. Ændringer i HP og udstyr gemmes med det samme.","Level up gives herfra eller ved afslutningen af spilaftenen. Spilleren vælger selv i guiden."],
-  admin:["Nye konti kan intet se, før du giver dem adgang og en helt her."],
+  admin:["Nye konti kan intet se, før du giver dem adgang og en helt her.","Sæt flueben i \"Skjult ekstra helt\", så får spilleren et ekstra sheet, som kun I to kan se. Spilleren genindlæser siden og vælger det under Min helt. Du finder det under Sheets."],
   skatte:["Fund fra eventyret lander som ufordelt. Giv dem en ejer her.","Genstande under <b>Skjult / ikke hentet</b> kan spillerne ikke se."],
   noter:["<b>Kun mig</b> er private. Andre noter kan deles med udvalgte spillere."],
   beskeder:["Private beskeder mellem dig og én spiller ad gangen."]
@@ -661,8 +665,11 @@ async function render(){
   catch(e){ $("#main").innerHTML=`<div class="box">Kunne ikke hente data: ${esc(e.message)}</div>`; }
   Object.keys(frisk).forEach(v=>{ if(v!==view) frisk[v].clear(); else tjekNyt(v,true); });
 }
-const dmPicker = () => isDm() ? `<p class="subtle" style="text-align:center">Helt: <select id="asc" style="width:auto">${Object.keys(CHARS).map(k=>`<option value="${k}" ${k===asChar?"selected":""}>${CHARS[k]}</option>`).join("")}</select></p>` : "";
-const bindPicker = () => { const s=$("#asc"); if(s) s.onchange=()=>{asChar=s.value;sheetEdit=false;lvlOpen=false;render();}; };
+const dmPicker = () => isDm() ? `<p class="subtle" style="text-align:center">Helt: <select id="asc" style="width:auto">${[...Object.entries(CHARS),...(view==="helt"?ekstraHelte:[])].map(([k,n])=>`<option value="${esc(k)}" ${k===asChar?"selected":""}>${esc(n)}</option>`).join("")}</select></p>`
+  : view==="helt"&&profile.ekstra ? `<div class="row" style="justify-content:center;margin-bottom:10px">${[["",CHARS[profile.character]||"Min helt"],["1","Min skjulte helt"]].map(([v,n])=>`<button type="button" class="b small ${!!v===ekstraValgt?"red":""}" data-ekstra="${v}" aria-pressed="${!!v===ekstraValgt}">${esc(n)}</button>`).join("")}</div>` : "";
+const bindPicker = () => { const skift=()=>{sheetEdit=false;lvlOpen=false;render();};
+  const s=$("#asc"); if(s) s.onchange=()=>{asChar=s.value;skift();};
+  document.querySelectorAll("[data-ekstra]").forEach(b=>b.onclick=()=>{ekstraValgt=!!b.dataset.ekstra;skift();}); };
 
 // ---------- Character sheet ----------
 const ABS=[["str","Styrke"],["dex","Smidighed"],["con","Konstitution"],["int","Intelligens"],["wis","Visdom"],["cha","Karisma"]];
@@ -913,6 +920,7 @@ function bindGods(load,save){
   stopGods();
   const el=$("#gods"); if(!el) return;
   const char=myChar(); let loot=[], brug=[], msg="";
+  if(skjultHelt(char)) return;   // genstande og potions hører til de almindelige helte
   const tegn=()=>{
     const mine=loot.filter(l=>l.owner===char&&restAntal(l,brug)!==0), faelles=loot.filter(l=>l.owner!==char&&potionTerning(l.item)&&restAntal(l,brug)>0);
     const raekke=l=>{ const n=restAntal(l,brug), t=potionTerning(l.item); return `<li><span><button type="button" class="linkbtn" data-opslag="${esc(l.item)}">${esc(l.item)}</button>${(n??l.qty)!=1&&(n??l.qty)?` <b>× ${esc(n??l.qty)}</b>`:""}${l.note?`<small>${esc(l.note)}</small>`:""}</span>${t&&n>0?`<button type="button" class="b small" data-drik="${esc(l.id)}">Drik (${t})</button>`:""}</li>`; };
@@ -1207,7 +1215,7 @@ VIEWS.helt=async()=>{
 };
 bind.helt=()=>{
   bindPicker();
-  const ref=()=>doc(db,"characters",myChar());
+  const c0=myChar(), ref=()=>doc(db,"characters",c0);
   const load=async()=>(await getDoc(ref())).data().sd;
   const e=$("#sedit"); if(e) e.onclick=()=>{sheetEdit=true;render();};
   const gl=$("#glvl"); if(gl) gl.onclick=async()=>{ await setDoc(ref(),{levelup:!!gl.dataset.on},{merge:true}); render(); };
@@ -1387,12 +1395,18 @@ bind.noter=()=>{
 };
 
 // ---------- Spillere (DM) ----------
+// DM's liste over skjulte ekstra helte til vælgeren under Sheets
+async function hentEkstra(us){
+  us=us||await docs(collection(db,"users"));
+  ekstraHelte=await Promise.all(us.filter(u=>u.ekstra).map(async u=>{ const s=await getDoc(doc(db,"characters","ekstra_"+u.id));
+    return ["ekstra_"+u.id,`Skjult: ${(s.exists()&&s.data().sd?.name)||"ny helt"} (${String(u.email).split("@")[0]})`]; }));
+}
 VIEWS.admin=async()=>{
   const us=await docs(collection(db,"users"));
   const cur=u=>u.role==="dm"?"dm":u.role==="player"?(CHARS[u.character]?u.character:"player"):"pending";
   const opts=u=>{ const c=cur(u); return [["pending","Ingen adgang"],...Object.keys(CHARS).map(k=>[k,CHARS[k]]),["dm","DM"],...(c==="player"?[["player","Spiller uden helt"]]:[])]
     .map(([v,l])=>`<option value="${v}" ${v===c?"selected":""}>${esc(l)}</option>`).join(""); };
-  return `<h2>Spillere</h2><div class="tw"><table><tr><th>E-mail</th><th>Adgang</th><th></th></tr>${us.map(u=>`<tr><td>${esc(u.email)}</td><td><select data-u="${u.id}" ${user&&u.id===user.uid?"disabled":""}>${opts(u)}</select></td><td class="subtle" data-ust="${u.id}">${user&&u.id===user.uid?"Dig":""}</td></tr>`).join("")}</table></div>
+  return `<h2>Spillere</h2><div class="tw"><table><tr><th>E-mail</th><th>Adgang</th><th>Skjult ekstra helt</th><th></th></tr>${us.map(u=>`<tr><td>${esc(u.email)}</td><td><select data-u="${u.id}" ${user&&u.id===user.uid?"disabled":""}>${opts(u)}</select></td><td>${u.role==="player"?`<input type="checkbox" data-uekstra="${u.id}" ${u.ekstra?"checked":""} aria-label="Skjult ekstra helt til ${esc(u.email)}">`:""}</td><td class="subtle" data-ust="${u.id}">${user&&u.id===user.uid?"Dig":""}</td></tr>`).join("")}</table></div>
   <p class="subtle">Nye konti står som "Ingen adgang", til du vælger en helt eller DM. Valget gemmes med det samme.</p>
   <h3>Velkomst</h3><p>Spillerne ser den ved første login.</p><div class="row"><button class="b small" type="button" id="vkig">Se velkomsten</button></div>
   <h3>Backup</h3><p>Henter hele kampagnen som én fil på din computer. Spillernes "Kun mig"-noter er ikke med.</p>
@@ -1417,6 +1431,11 @@ bind.admin=()=>{
     catch(x){ st.textContent="Fejl: "+x.message; }
     b.disabled=false;
   };
+  document.querySelectorAll("[data-uekstra]").forEach(c=>c.onchange=async()=>{
+    const st=document.querySelector(`[data-ust="${c.dataset.uekstra}"]`);
+    try{ await updateDoc(doc(db,"users",c.dataset.uekstra),{ekstra:c.checked}); await hentEkstra(); st.textContent="Gemt"; }
+    catch(e){ st.textContent="Fejl: "+e.message; }
+  });
   document.querySelectorAll("[data-u]").forEach(sel=>sel.onchange=async()=>{
     const v=sel.value, st=document.querySelector(`[data-ust="${sel.dataset.u}"]`);
     try{ await updateDoc(doc(db,"users",sel.dataset.u),{role:v==="pending"?"pending":v==="dm"?"dm":"player",character:CHARS[v]?v:""}); st.textContent="Gemt"; }
@@ -2078,6 +2097,7 @@ function watchSlag(){
   },()=>{}));
 }
 async function sendSlag(who,label,r){
+  if(skjultHelt(who)) return visSlag({who,label,total:r.total,text:r.text,nat:r.nat||0});   // deles ikke med gruppen
   try{ await addDoc(collection(db,"rolls"),{who,label:String(label).slice(0,80),total:r.total,text:String(r.text).slice(0,300),nat:r.nat||0,created:Date.now()}); }
   catch(e){ visSlag({who,label:"kunne ikke deles med gruppen",total:r.total,text:r.text,nat:r.nat}); }
 }

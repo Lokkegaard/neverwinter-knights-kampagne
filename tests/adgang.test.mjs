@@ -34,6 +34,16 @@ const laes=(u,p)=>getDoc(doc(db(u),p));
 test("en spiller ser fælles og egne ting",async()=>{ for(const p of [...FAELLES,...EGNE]) await ja(laes("pd",p)); });
 test("en spiller ser ikke DM's eller andres ting",async()=>{ for(const p of [...DM_KUN,...ANDRES]) await nej(laes("pd",p)); });
 test("en ny konto og en udlogget ser intet",async()=>{ for(const p of [...DM_KUN,...FAELLES,...ANDRES,...EGNE.filter(p=>p!=="users/pd")]){ await nej(laes("ny",p)); await nej(laes(null,p)); } });
+test("en skjult ekstra helt ses kun af ejeren og DM",async()=>{
+  const p="characters/ekstra_rosi";
+  await env.withSecurityRulesDisabled(async c=>{ await setDoc(doc(c.firestore(),p),{x:1}); });
+  await nej(laes("rosi",p));                       // ikke uden DM's lov
+  await ja(setDoc(doc(db("dm"),"users/rosi"),{ekstra:true},{merge:true}));
+  await ja(laes("rosi",p)); await ja(setDoc(doc(db("rosi"),p),{x:2})); await ja(laes("dm",p));
+  await nej(laes("pd",p)); await nej(laes("ny",p)); await nej(laes(null,p)); await nej(setDoc(doc(db("pd"),p),{x:3}));
+  await nej(setDoc(doc(db("pd"),"characters/ekstra_pd"),{x:1}));
+  await nej(setDoc(doc(db("pd"),"users/pd"),{ekstra:true},{merge:true}));   // spilleren kan ikke give sig selv lov
+});
 test("DM ser ikke spillernes private noter",async()=>{ await nej(laes("dm","diaries/pd/entries/d1")); });
 test("hele samlinger kan ikke hentes udenom filtrene",async()=>{
   for(const c of ["users","characters","journal","threads","lore","loot","purse","notes",...DM_KUN.map(p=>p.split("/")[0])]) await nej(getDocs(collection(db("pd"),c)));

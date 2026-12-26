@@ -15,7 +15,9 @@ service cloud.firestore {
       allow update, delete: if isDm();
     }
     match /characters/{id} {
-      allow read, write: if isDm() || (member() && myChar() == id);
+      // Ud over egen helt: en skjult ekstra helt (ekstra_{uid}), når DM har givet lov. Kun ejeren og DM ser den.
+      allow read, write: if isDm() || (member() && (myChar() == id
+        || (id == 'ekstra_' + request.auth.uid && prof().get('ekstra', false) == true)));
     }
     match /journal/{id} {
       allow read: if isDm() || (member() && resource.data.published == true);
