@@ -19,6 +19,11 @@ service cloud.firestore {
       allow read, write: if isDm() || (member() && (myChar() == id
         || (id == 'ekstra_' + request.auth.uid && prof().get('ekstra', false) == true)));
     }
+    // Valg fra regelbøgerne (korte forklaringer): kun gruppen læser, kun DM skriver
+    match /bog/{id} {
+      allow read: if member();
+      allow write: if isDm();
+    }
     match /journal/{id} {
       allow read: if isDm() || (member() && resource.data.published == true);
       allow write: if isDm();

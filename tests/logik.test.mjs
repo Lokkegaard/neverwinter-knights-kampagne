@@ -88,11 +88,14 @@ test("heltebyggeren laver et 5.5E-sheet",()=>{
   const udsnit=(a,b)=>html.slice(html.indexOf(a),html.indexOf(b));
   const linje=n=>html.match(new RegExp("^const "+n+"=.*$","m"))[0];
   const kode=["ABS","amod","sg","lines","SKILLS","antalMestring"].map(linje).join("\n")+"\n"+udsnit("// Klasseressourcer i sd.res","const erPagt")+udsnit("// <levelup-logic>","// </levelup-logic>")+udsnit("// <byg-logic>","// </byg-logic>");
-  const M=new Function(kode+"\nreturn {BYG,VAABEN,nytByg,bygSheet,bygMangler,altidSpells,parseCls,ARTER,BAGGRUND,SKILLS,OM_KLASSE,OM_SUB,OM_ART,OM_BG,OM_MESTRING,OM_FAERD};")();
+  const M=new Function(kode+"\nreturn {brugPhb,BYG,VAABEN,nytByg,bygSheet,bygMangler,altidSpells,parseCls,ARTER,BAGGRUND,SKILLS,OM_KLASSE,OM_SUB,OM_ART,OM_BG,OM_MESTRING,OM_FAERD};")();
   for(const k in M.BYG) assert.ok(M.OM_KLASSE[k]&&M.OM_SUB[k],"beskrivelse "+k);
   for(const k in M.ARTER) assert.ok(M.OM_ART[k],k); for(const k in M.BAGGRUND) assert.ok(M.OM_BG[k],k);
   for(const w in M.VAABEN) assert.ok(M.OM_MESTRING[M.VAABEN[w][3]],w); for(const [k] of M.SKILLS) assert.ok(M.OM_FAERD[k],k);
   const info=n=>["Light","Fire Bolt"].includes(n)?0:1;
+  M.brugPhb({sub:{paladin:{"Oath of Test":{om:"x",f:{3:"Ny evne",7:"Senere"},altid:{3:"Testspell",5:"For højt"},res:[["Terning","cha","lang"]]}}},niv:{Testspell:1},bg:{},art:{},feat:{}});
+  const p=M.bygSheet({...M.nytByg(),cls:"paladin",level:4,sub:"Oath of Test",art:"human",bg:"soldier",ab:{str:15,dex:10,con:13,int:8,wis:12,cha:14}},info);
+  assert.ok(p.altid.includes("Testspell")&&!p.spells.includes("For højt")); assert.match(p.feat,/Oath of Test, level 3: Ny evne/); assert.doesNotMatch(p.feat,/Senere/); assert.match(p.res,/Terning \| 2/);
   const v={...M.nytByg(),cls:"paladin",level:3,sub:"Oath of Devotion",stil:"Defense",art:"human",artSk:"perception",artFeat:"Alert",bg:"soldier",plus2:"str",plus1:"con",
     ab:{str:15,dex:10,con:13,int:8,wis:12,cha:14},sk:["insight","persuasion"],rustning:"Chain Mail",skjold:true,vaaben:["Longsword","Javelin"],mestring:["Longsword","Javelin"],spells:["Bless","Cure Wounds","Command","Heroism"],navn:"Dorrin"};
   for(const t of ["klasse","oprindelse","evner","faerdigheder"]) assert.equal(M.bygMangler(v,t),"",t);

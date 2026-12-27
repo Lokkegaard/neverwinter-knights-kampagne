@@ -6,7 +6,7 @@ import fs from "node:fs";
 
 let env;
 const DM_KUN=["encounters/current","adventures/eventyr","adventureImgs/eventyr__kort","dm/screen","dm/plan","dm/log","dm/session","dm/map","handouts/h1","handoutImgs/h1"];
-const FAELLES=["journal/vist","lore/vist","aften/next","rolls/r1","brug/b1","live/current","live/map","live/show","tokens/t1","loot/faelles","loot/ufordelt","purse/faelles","notes/alle","notes/tildig"];
+const FAELLES=["journal/vist","lore/vist","aften/next","rolls/r1","brug/b1","live/current","live/map","live/show","tokens/t1","loot/faelles","loot/ufordelt","purse/faelles","notes/alle","notes/tildig","bog/valg"];
 const ANDRES=["characters/rosilys","journal/skjult","threads/vist","threads/skjult","lore/skjult","loot/andens","loot/skjult","loot/solgt","purse/rosilys","notes/privat","chats/rosilys/messages/m1","diaries/rosi/entries/d1","users/rosi"];
 const EGNE=["characters/dorin","loot/egen","purse/dorin","notes/egen","chats/dorin/messages/m1","diaries/pd/entries/d1","users/pd"];
 
@@ -16,7 +16,7 @@ before(async()=>{
   await env.withSecurityRulesDisabled(async c=>{
     const d=c.firestore(), s=(p,v={})=>setDoc(doc(d,p),v);
     for(const [u,role,character] of [["dm","dm",""],["pd","player","dorin"],["rosi","player","rosilys"],["ny","pending",""]]) await s("users/"+u,{role,character,email:u});
-    for(const p of [...DM_KUN,"characters/dorin","characters/rosilys","rolls/r1","brug/b1","aften/next","live/current","live/show"]) await s(p,{x:1});
+    for(const p of [...DM_KUN,"characters/dorin","characters/rosilys","rolls/r1","brug/b1","aften/next","live/current","live/show","bog/valg"]) await s(p,{x:1});
     await s("live/map",{on:true}); await s("tokens/t1",{char:"dorin",x:1,y:1});
     for(const k of ["journal","threads","lore"]){ await s(k+"/vist",{published:true}); await s(k+"/skjult",{published:false}); }
     for(const [id,owner] of [["faelles","faelles"],["ufordelt","ufordelt"],["egen","dorin"],["andens","rosilys"],["skjult","ikke-hentet"],["solgt","solgt"]]) await s("loot/"+id,{owner,item:"Potion of healing",qty:"1"});
@@ -82,3 +82,5 @@ test("skadesslag med mål: kun egen helt, og målet er en kort tekst",async()=>{
   await ja(setDoc(doc(db("rosi"),"rolls/s1"),{...r,maal:"abc"}));
   await nej(setDoc(doc(db("rosi"),"rolls/s2"),{...r,maal:"x".repeat(41)})); await nej(setDoc(doc(db("rosi"),"rolls/s3"),{...r,who:"dorin",maal:"abc"}));
 });
+
+test("kun DM kan rette bogens valg",async()=>{ await nej(setDoc(doc(db("pd"),"bog/valg"),{x:2})); await ja(setDoc(doc(db("dm"),"bog/valg"),{x:2})); });

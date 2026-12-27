@@ -3539,6 +3539,7 @@ function altidSpells(v){
   if(B) Object.entries(B.altid||{}).forEach(([l,t])=>{ const sub=Number(l)>=3&&!(v.cls==="paladin"&&Number(l)===2); if(v.level>=Number(l)&&(!sub||paaSub||(v.cls==="paladin"&&t.includes("Find Steed")))) ud.push(...liste(t).filter(n=>n!=="Find Steed"||v.level>=5)); });
   if(B&&v.cls==="paladin"&&v.level>=5&&!paaSub&&!ud.includes("Find Steed")) ud.push("Find Steed");
   tag(ARTER[v.art]?.spells?.[v.variant]);
+  tilLevel(phbSub(v)?.altid,v.level).forEach(([,t])=>ud.push(...navne(t)));
   if(v.subAnden&&v.level>=3&&v.cls!=="wizard") Object.entries(v.subSp).forEach(([l,t])=>{ if(Number(l)<=maxSpellNiveau(v)) ud.push(...navne(t)); });
   return [...new Set(ud)];
 }
@@ -3565,7 +3566,7 @@ function bygAngreb(v,ab,pb){
 }
 // v: valgene. info(navn) giver spellens niveau (0 = cantrip). Resultatet er et helt nyt sd.
 function bygSheet(v,srd){
-  const info=n=>srd(n)??egneNiveau(v,n);
+  const info=n=>srd(n)??egneNiveau(v,n)??PHB.niv[n];
   const B=BYG[v.cls], C=CLASSES[v.cls], A=ARTER[v.art], bg=bygBaggrund(v), ab=bygEvner(v), pb=pbFor(v.level), feats=bygFeats(v);
   const arten=A?A.n+(v.variant?` (${v.variant})`:""):v.variant.trim();
   const subNavn=v.level>=3?v.sub.trim():"";
@@ -3576,6 +3577,7 @@ function bygSheet(v,srd){
     const t=[k,s].filter(Boolean).join(", "); if(t) egenskaber.push(`Level ${n}: ${t}`);
   }
   if(subNavn) egenskaber.unshift("Subclass: "+subNavn);
+  tilLevel(phbSub(v)?.f,v.level).forEach(([l,t])=>egenskaber.push(`${subNavn}, level ${l}: ${t}`));
   if(subNavn&&v.subAnden&&v.subTekst.trim()) egenskaber.push(v.subTekst.trim());
   if(v.orden) egenskaber.push(`${v.cls==="cleric"?"Divine":"Primal"} Order: ${v.orden}`);
   if(v.andet.trim()) egenskaber.push(v.andet.trim());
@@ -3603,6 +3605,7 @@ function bygSheet(v,srd){
   if(v.art==="goliath") res.push({navn:v.variant||"Giant Ancestry",total:pb,brugt:0,hvile:"lang"});
   if(v.art==="orc") res.push({navn:"Adrenaline Rush",total:pb,brugt:0,hvile:"kort"},{navn:"Relentless Endurance",total:1,brugt:0,hvile:"lang"});
   if(subNavn&&v.subAnden&&v.subRes.trim()) res.push({navn:v.subRes.trim().replace(/\|/g,""),total:Number(v.subResAntal)||1,brugt:0,hvile:v.subResHvile});
+  [...(phbSub(v)?.res||[]),...(A?.res||[])].forEach(([navn,tal,hvile])=>res.push({navn,total:typeof tal==="number"?tal:tal==="pb"?pb:Math.max(1,amod(ab[tal])),brugt:0,hvile}));
   const gratisKast=(navn,total)=>res.push({navn:navn+" (gratis)",total,brugt:0,hvile:"lang"});
   if(v.variant==="Forest Gnome") gratisKast("Speak with Animals",pb);
   Object.entries(A?.spells?.[v.variant]||{}).forEach(([l,n])=>{ if(Number(l)>1&&v.level>=Number(l)) gratisKast(n,1); });
@@ -3632,6 +3635,14 @@ function bygMangler(v,trin){
   return "";
 }
 const pointPris=ab=>{ let s=0; for(const [k] of ABS){ const x=Number(ab[k]); if(!(x>=8&&x<=15)) return null; s+=x<14?x-8:x===14?7:9; } return s; };
+// Valg fra Player's Handbook ligger ikke her i koden, men i databasen (bog/valg), hvor kun gruppen kan læse dem
+const PHB={sub:{},niv:{}};
+function brugPhb(d){
+  Object.assign(PHB.sub,d.sub); Object.assign(PHB.niv,d.niv); Object.assign(BAGGRUND,d.bg); Object.assign(ARTER,d.art); Object.assign(OFEAT,d.feat);
+  for(const k in d.bg) OM_BG[k]=d.bg[k].om; for(const k in d.art) OM_ART[k]=d.art[k].om;
+}
+const phbSub=v=>v.level>=3&&!v.subAnden?PHB.sub[v.cls]?.[v.sub]:undefined;
+const tilLevel=(o,level)=>Object.entries(o||{}).filter(([l])=>Number(l)<=level);
 // Korte forklaringer til valgene i guiden (egne ord)
 const OM_KLASSE={
   barbarian:"Hårdfør nærkæmper. Går i Rage, tager mindre skade og slår hårdere. Hit Die d12, vigtigst: Styrke og Konstitution.",
@@ -3675,6 +3686,7 @@ const bygKey=c=>"byg_"+c;
 const bygGem=()=>localStorage.setItem(bygKey(byg.char),JSON.stringify({trin:byg.trin,v:byg.v}));
 async function startByg(c,sd){
   await hentOpslag();
+  try{ const d=(await getDoc(doc(db,"bog","valg"))).data(); if(d) brugPhb(JSON.parse(d.json)); }catch(e){ console.warn("Bogens valg blev ikke hentet:",e.message); }
   let gemt=null; try{ gemt=JSON.parse(localStorage.getItem(bygKey(c))); }catch(e){}
   const v={...nytByg(),navn:sd?.name||CHARS[c]||"",align:sd?.align||"",udstyr:sd?.equip||"",level:parseCls(sd?.cls)?.level||3,...(gemt?.v||{})};
   byg={char:c,trin:gemt?.trin||0,v,gammel:sd};
@@ -3694,10 +3706,10 @@ const bSpellValg=(felt,navne,valgt,max)=>`<div class="bliste">${navne.map(n=>`<d
 function bygKlasse(v){
   const B=BYG[v.cls];
   return bVaelg("cls","Klasse",Object.keys(BYG).map(k=>[k,CLASSES[k].n]),v.cls)+(B?om(OM_KLASSE[v.cls]):"")+bVaelg("level","Level",Array.from({length:20},(_,i)=>[i+1,"Level "+(i+1)]),v.level)
-    +(B&&v.level>=3?bVaelg("subValg","Subclass",[[B.sub,B.sub],["anden","Anden (skriv selv)"]],v.sub===B.sub?B.sub:v.subAnden?"anden":"")+(v.sub===B.sub?om(OM_SUB[v.cls]):"")+(v.subAnden?bTekst("sub","Navn på din subclass",v.sub,"fra Player's Handbook")+`<label>Dens egenskaber til dit level<textarea data-b="subTekst">${esc(v.subTekst)}</textarea></label>`+bTekst("subRes","Har den noget, der bruges op? Navn",v.subRes,"valgfrit")+(v.subRes?bTekst("subResAntal","Hvor mange gange",v.subResAntal,"1","number")+bVaelg("subResHvile","Fyldes op ved",[["lang","Lang hvile"],["kort","Kort hvile"],["kort1","Lang hvile, 1 ved kort"]],v.subResHvile):""):""):"")
+    +(B&&v.level>=3?bVaelg("subValg","Subclass",[B.sub,...Object.keys(PHB.sub[v.cls]||{}),["anden","Anden (skriv selv)"]],v.subAnden?"anden":v.sub)+(v.sub===B.sub?om(OM_SUB[v.cls]):"")+(phbSub(v)?om(phbSub(v).om)+`<ul class="hints">${tilLevel(phbSub(v).f,v.level).map(([l,t])=>`<li><b>Level ${l}</b>: ${esc(t)}</li>`).join("")}</ul>`:"")+(v.subAnden?bTekst("sub","Navn på din subclass",v.sub,"fra Player's Handbook")+`<label>Dens egenskaber til dit level<textarea data-b="subTekst">${esc(v.subTekst)}</textarea></label>`+bTekst("subRes","Har den noget, der bruges op? Navn",v.subRes,"valgfrit")+(v.subRes?bTekst("subResAntal","Hvor mange gange",v.subResAntal,"1","number")+bVaelg("subResHvile","Fyldes op ved",[["lang","Lang hvile"],["kort","Kort hvile"],["kort1","Lang hvile, 1 ved kort"]],v.subResHvile):""):""):"")
     +(v.cls==="cleric"?bVaelg("orden","Divine Order",["Protector","Thaumaturge"],v.orden)+om(OM_ORDEN[v.orden]):"")+(v.cls==="druid"?bVaelg("orden","Primal Order",[["Magician","Magician"],["Warden","Warden"]],v.orden)+om(OM_ORDEN[v.orden]):"")
     +(B&&harStil(v)?bVaelg("stil","Fighting Style",[...Object.keys(STIL),["anden","Anden (skriv selv)"]],v.stil)+(v.stil==="anden"?bTekst("stilTekst","Navn og hvad den gør",v.stilTekst):v.stil?`<p class="subtle">${esc(STIL[v.stil])}</p>`:""):"")
-    +(B&&(v.level>=3||harStil(v))?`<p class="subtle">Listerne viser kun de frie regler. Står din subclass${harStil(v)?" eller Fighting Style":""} ikke på listen, så vælg "Anden" og skriv navnet fra bogen.</p>`:"")
+    +(B&&harStil(v)?`<p class="subtle">Står din Fighting Style ikke på listen, så vælg "Anden" og skriv navnet fra bogen.</p>`:"")
     +(B?`<h4>Det får du</h4><ul class="hints">${omEvner(v,B.f1,FEATS[v.cls]).map(e=>`<li><b>${esc(e.navn)}</b> (level ${e.n}): ${esc(OM_EVNE[e.navn])}</li>`).join("")}</ul>`:"");
 }
 function bygOprindelse(v){
