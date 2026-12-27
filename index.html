@@ -1128,7 +1128,7 @@ function rivKanter(){
 }
 new ResizeObserver(rivKanter).observe(document.getElementById("main"));
 function sheetForm(d){
-  const ab=d.ab||{}, sv=d.sv||[], sk=d.sk||[];
+  const ab=d.ab||{}, sv=d.sv||[], sk=d.sk||[], ex=d.ex||[];
   const f=(id,l,v,t="text")=>`<div><label>${l}</label><input id="sf_${id}" type="${t}" value="${esc(v??"")}"></div>`;
   const ta=(id,l,v,h)=>`<label>${l}${h?` <span class="subtle">(${h})</span>`:""}</label><textarea id="sf_${id}">${esc(v||"")}</textarea>`;
   return `<form class="f" id="sheetf"><div class="ed">${f("name","Navn",d.name)}${f("cls","Klasse og level",d.cls)}${f("race","Race",d.race)}${f("bg","Baggrund",d.bg)}${f("align","Alignment",d.align)}
@@ -1136,6 +1136,7 @@ function sheetForm(d){
   <label>Egenskabsscores</label><div class="ed">${ABS.map(([k,n])=>f("ab_"+k,n,ab[k],"number")).join("")}</div>
   <label>Saving throws (kryds = færdighed)</label><div class="ed">${ABS.map(([k,n])=>`<label class="chk"><input type="checkbox" id="sv_${k}" ${sv.includes(k)?"checked":""}> ${n}</label>`).join("")}</div>
   <label>Færdigheder (kryds = færdighed)</label><div class="ed">${SKILLS.map(([k,n])=>`<label class="chk"><input type="checkbox" id="sk_${k}" ${sk.includes(k)?"checked":""}> ${n}</label>`).join("")}</div>
+  <details><summary>Expertise (dobbelt færdighedsbonus)</summary><div class="ed">${SKILLS.map(([k,n])=>`<label class="chk"><input type="checkbox" id="ex_${k}" ${ex.includes(k)?"checked":""}> ${n}</label>`).join("")}</div></details>
   ${ta("atk","Angreb",d.atk,"én pr. linje: Navn | bonus | skade")}${ta("mestring","Weapon Mastery",d.mestring,"én pr. linje: Våben | egenskab, fx Longsword | Sap")}${ta("feats","Feats",d.feats,"én pr. linje: Navn: hvad det gør")}${ta("feat","Egenskaber",d.feat)}${ta("langs","Sprog og øvrige færdigheder",d.langs)}${ta("equip","Udstyr",d.equip)}
   <div class="ed">${f("spab","Spellcasting-evne",d.spab)}${f("spdc","Spell save DC",d.spdc)}${f("spatk","Spell attack",d.spatk)}</div>
   ${ta("res","Ressourcer",d.res,"én pr. linje: navn | total | brugt | lang, kort, kort1 eller selv | note")}${ta("slots","Spell slots",d.slots,"én pr. linje: niveau | total | brugt")}${ta("spells","Besværgelser",d.spells,"én pr. linje: 0: cantrip1, cantrip2")}
@@ -1145,8 +1146,9 @@ function sheetCollect(){
   const g=id=>document.getElementById("sf_"+id).value;
   const n=id=>g(id)===""?"":Number(g(id));
   const ab={}; ABS.forEach(([k])=>ab[k]=n("ab_"+k));
+  const kryds=p=>SKILLS.map(([k])=>k).filter(k=>document.getElementById(p+k).checked), ex=kryds("ex_");
   return {name:g("name"),cls:g("cls"),race:g("race"),bg:g("bg"),align:g("align"),prof:n("prof"),ac:n("ac"),init:g("init"),speed:g("speed"),hpmax:n("hpmax"),hpcur:n("hpcur"),hptemp:n("hptemp"),hd:g("hd"),ab,
-    sv:ABS.map(([k])=>k).filter(k=>document.getElementById("sv_"+k).checked), sk:SKILLS.map(([k])=>k).filter(k=>document.getElementById("sk_"+k).checked),
+    sv:ABS.map(([k])=>k).filter(k=>document.getElementById("sv_"+k).checked), sk:[...new Set([...kryds("sk_"),...ex])], ex,
     atk:g("atk"),mestring:g("mestring"),feats:g("feats"),feat:g("feat"),langs:g("langs"),equip:g("equip"),spab:g("spab"),spdc:g("spdc"),spatk:g("spatk"),res:g("res"),slots:g("slots"),spells:g("spells")};
 }
 
