@@ -93,7 +93,10 @@ test("heltebyggeren laver et 5.5E-sheet",()=>{
   for(const k in M.ARTER) assert.ok(M.OM_ART[k],k); for(const k in M.BAGGRUND) assert.ok(M.OM_BG[k],k);
   for(const w in M.VAABEN) assert.ok(M.OM_MESTRING[M.VAABEN[w][3]],w); for(const [k] of M.SKILLS) assert.ok(M.OM_FAERD[k],k);
   const info=n=>["Light","Fire Bolt"].includes(n)?0:1;
-  M.brugPhb({sub:{paladin:{"Oath of Test":{om:"x",f:{3:"Ny evne",7:"Senere"},altid:{3:"Testspell",5:"For højt"},res:[["Terning","cha","lang"]]}}},niv:{Testspell:1},bg:{},art:{},feat:{}});
+  M.brugPhb({sub:{paladin:{"Oath of Test":{om:"x",f:{3:"Ny evne",7:"Senere"},altid:{3:"Testspell",5:"For højt"},res:[["Terning","cha","lang"]]}}},niv:{Testspell:1},bg:{},art:{},feat:{},feats:{Testfeat:{om:"gør noget",evne:["con"],min:4}},fx:{Testfeat:{hp:2,speed:10,res:[["Held","pb","lang"]]}},stil:{}});
+  const f={...M.nytByg(),cls:"paladin",level:4,sub:"Oath of Test",art:"human",bg:"soldier",ab:{str:15,dex:10,con:13,int:8,wis:12,cha:14}};
+  const u=M.bygSheet({...f,asi:{4:{feat:"Testfeat",evne:"con"}}},info), o=M.bygSheet({...f,asi:{4:{feat:"Andet",evne:"con"}}},info);
+  assert.equal(u.hpmax-o.hpmax,8); assert.equal(u.speed,"40 ft."); assert.match(u.feats,/Testfeat: gør noget/); assert.match(u.res,/Held \| 2/);
   const p=M.bygSheet({...M.nytByg(),cls:"paladin",level:4,sub:"Oath of Test",art:"human",bg:"soldier",ab:{str:15,dex:10,con:13,int:8,wis:12,cha:14}},info);
   assert.ok(p.altid.includes("Testspell")&&!p.spells.includes("For højt")); assert.match(p.feat,/Oath of Test, level 3: Ny evne/); assert.doesNotMatch(p.feat,/Senere/); assert.match(p.res,/Terning \| 2/);
   const v={...M.nytByg(),cls:"paladin",level:3,sub:"Oath of Devotion",stil:"Defense",art:"human",artSk:"perception",artFeat:"Alert",bg:"soldier",plus2:"str",plus1:"con",

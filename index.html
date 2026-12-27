@@ -3366,7 +3366,7 @@ function lvlForm(d){
   <div class="row"><input type="number" id="lv_roll" min="1" max="${C.die}" placeholder="1-${C.die}" style="width:100px"><button class="b small" type="button" id="lv_dice">Kast d${C.die}</button></div>
   ${asiAt(cls,n)?`<h4>Ability score improvement</h4><label class="chk"><input type="radio" name="lv_mode" value="asi" checked> +1 til to evner (vælg samme to gange for +2, højst 20)</label>
   <div class="row"><select id="lv_a1" style="width:auto">${opts}</select><select id="lv_a2" style="width:auto">${opts}</select></div>
-  <label class="chk"><input type="radio" name="lv_mode" value="feat"> Tag et feat i stedet</label><input id="lv_featname" placeholder="Navn på feat og hvad det gør">
+  <label class="chk"><input type="radio" name="lv_mode" value="feat"> Tag et feat i stedet</label><input id="lv_featname" list="lv_feats" placeholder="Navn på feat"><datalist id="lv_feats">${Object.keys(PHB.feats).filter(x=>PHB.feats[x].min<=n).sort().map(x=>`<option value="${esc(x)}">${esc(PHB.feats[x].om)}</option>`).join("")}</datalist>
   <label for="lv_fa">Giver dit feat +1 til en evne?</label><select id="lv_fa" style="width:auto">${opts.replace("Vælg ...","Nej")}</select>`:""}
   <h4>Nye egenskaber</h4><label>Føjes til dine egenskaber. Ret eller tilføj efter behov.</label><textarea id="lv_features">${esc((FEATS[cls][n]||"").split(", ").filter(x=>x!=="Ability Score Improvement"&&x!=="Epic Boon").join(", "))}</textarea>
   ${hints.length?`<ul class="hints">${hints.map(h=>`<li>${esc(h)}</li>`).join("")}</ul>`:""}
@@ -3380,7 +3380,7 @@ function lvlRead(){
   const pick=name=>{const e=document.querySelector(`input[name="${name}"]:checked`); return e?e.value:"";};
   const asi={}; let feat="", err="";
   if(pick("lv_mode")==="asi"){ const a=[v("lv_a1"),v("lv_a2")]; if(a.some(x=>!x)) err="Vælg to evner (eller tag et feat)."; a.filter(Boolean).forEach(k=>asi[k]=(asi[k]||0)+1); }
-  else if(pick("lv_mode")==="feat"){ feat=v("lv_featname").trim(); if(!feat) err="Skriv hvilket feat du tager."; const k=v("lv_fa"); if(k) asi[k]=1; }
+  else if(pick("lv_mode")==="feat"){ feat=v("lv_featname").trim(); if(!feat) err="Skriv hvilket feat du tager."; else if(PHB.feats[feat]) feat=`${feat}: ${PHB.feats[feat].om}`; const k=v("lv_fa"); if(k) asi[k]=1; }
   let roll=die/2+1;
   if(pick("lv_hp")==="roll"){ roll=Number(v("lv_roll")); if(!Number.isInteger(roll)||roll<1||roll>die){ err=err||`Skriv dit terningslag (1-${die}).`; roll=0; } }
   return {err,o:{cls,from,die:roll,asi,feat,features:v("lv_features"),spells:v("lv_spells"),atk:v("lv_atk")}};
@@ -3398,7 +3398,7 @@ function lvlPreview(d){
   el.innerHTML=`<ul>${r.join("")}</ul>${x.ab.dex!==(d.ab||{}).dex?`<div class="subtle">Tjek også din AC, når Smidighed ændres.</div>`:""}${["str","dex"].some(k=>amod(x.ab[k])!==amod((d.ab||{})[k]))?`<div class="subtle">Ret bonus og skade under Angreb, når Styrke eller Smidighed stiger.</div>`:""}`;
 }
 function bindLvl(){
-  const go=$("#lvlgo"); if(go) go.onclick=()=>{lvlOpen=true;render();};
+  const go=$("#lvlgo"); if(go) go.onclick=async()=>{ await hentPhb(); lvlOpen=true; render(); };
   const c=$("#lv_cancel"); if(c) c.onclick=()=>{lvlOpen=false;render();};
   const f=$("#lvlf"); if(!f) return;
   const ref=doc(db,"characters",myChar()); let d=null;
@@ -3540,6 +3540,7 @@ function altidSpells(v){
   if(B&&v.cls==="paladin"&&v.level>=5&&!paaSub&&!ud.includes("Find Steed")) ud.push("Find Steed");
   tag(ARTER[v.art]?.spells?.[v.variant]);
   tilLevel(phbSub(v)?.altid,v.level).forEach(([,t])=>ud.push(...navne(t)));
+  featFx(v).forEach(f=>ud.push(...(f.spells||[])));
   if(v.subAnden&&v.level>=3&&v.cls!=="wizard") Object.entries(v.subSp).forEach(([l,t])=>{ if(Number(l)<=maxSpellNiveau(v)) ud.push(...navne(t)); });
   return [...new Set(ud)];
 }
@@ -3548,6 +3549,7 @@ function bygHp(v,ab){
   let hp=Math.max(1,C.die+con)+(v.level-1)*Math.max(1,C.die/2+1+con);
   if(v.art==="dwarf") hp+=v.level;
   if(v.cls==="sorcerer"&&v.level>=3&&v.sub===BYG.sorcerer.sub) hp+=v.level;
+  featFx(v).forEach(f=>hp+=(f.hp||0)*v.level);
   return hp;
 }
 function bygAc(v,ab){
@@ -3589,12 +3591,12 @@ function bygSheet(v,srd){
   const slots=C.slots?Object.entries(slotTable(v.cls,v.level)).map(([k,t])=>`${k} | ${t} | 0`).join("\n"):"";
   const featLinjer=feats.map(f=>OFEAT[f]?`${f}: ${OFEAT[f]}`:f);
   if(harStil(v)&&v.stil) featLinjer.push(v.stil==="anden"?v.stilTekst.trim():`${v.stil}: ${STIL[v.stil]||""}`);
-  asiLevels(v.cls,v.level).forEach(n=>{ const a=v.asi[n]; if(a&&a.feat) featLinjer.push(a.feat.trim()); });
+  asiLevels(v.cls,v.level).forEach(n=>{ const a=v.asi[n]; if(a&&a.feat) featLinjer.push(PHB.feats[a.feat]?`${a.feat}: ${PHB.feats[a.feat].om}`:a.feat.trim()); });
   const sk=bygSkills(v), ex=v.ex.filter(k=>exMulige(v).includes(k)).slice(0,antalEx(v));
   const dex=amod(ab.dex), hp=Number(v.hpEgen)>0?Number(v.hpEgen):bygHp(v,ab);
   const fart=(A?.fart||30)+(v.variant==="Wood Elf"?5:0)+(v.cls==="barbarian"&&v.level>=5&&RUSTNING[v.rustning]?.[1]!=="H"?10:0)+(v.cls==="monk"&&v.level>=2&&!v.rustning&&!v.skjold?(v.level>=18?30:v.level>=14?25:v.level>=10?20:v.level>=6?15:10):0);
-  const sd={bygget:true,name:v.navn.trim(),cls:`${C.n} ${v.level}`,race:arten,bg:bg.n,align:v.align.trim(),prof:pb,ac:bygAc(v,ab),init:sg(dex+(feats.includes("Alert")?pb:0)),speed:fart+" ft.",hpmax:hp,hpcur:hp,hptemp:0,hd:`${v.level}d${C.die}`,hdbrugt:0,
-    ab,sv:[...B.sv],sk,ex,atk:bygAngreb(v,ab,pb),mestring:v.mestring.filter(n=>VAABEN[n]).slice(0,antalMestring(v.cls,v.level)).map(n=>`${n} | ${VAABEN[n][3]}`).join("\n"),
+  const sd={bygget:true,name:v.navn.trim(),cls:`${C.n} ${v.level}`,race:arten,bg:bg.n,align:v.align.trim(),prof:pb,ac:bygAc(v,ab),init:sg(dex+(feats.includes("Alert")?pb:0)),speed:featFx(v).reduce((t,f)=>t+(f.speed||0),fart)+" ft.",hpmax:hp,hpcur:hp,hptemp:0,hd:`${v.level}d${C.die}`,hdbrugt:0,
+    ab,sv:[...new Set([...B.sv,...asiLevels(v.cls,v.level).map(n=>v.asi[n]).filter(a=>PHB.fx[a?.feat]?.sv&&a.evne).map(a=>a.evne)])],sk,ex,atk:bygAngreb(v,ab,pb),mestring:v.mestring.filter(n=>VAABEN[n]).slice(0,antalMestring(v.cls,v.level)).map(n=>`${n} | ${VAABEN[n][3]}`).join("\n"),
     feats:featLinjer.join("\n"),feat:egenskaber.join("\n"),
     langs:[v.langs.trim()&&"Sprog: "+v.langs.trim(),bg.tool&&"Værktøj: "+bg.tool].filter(Boolean).join("\n"),
     equip:v.udstyr.trim(),spab:C.cast?ABS.find(a=>a[0]===C.cast)[1]:"",spdc:C.cast?String(8+pb+amod(ab[C.cast])):"",spatk:C.cast?sg(pb+amod(ab[C.cast])):"",
@@ -3605,7 +3607,7 @@ function bygSheet(v,srd){
   if(v.art==="goliath") res.push({navn:v.variant||"Giant Ancestry",total:pb,brugt:0,hvile:"lang"});
   if(v.art==="orc") res.push({navn:"Adrenaline Rush",total:pb,brugt:0,hvile:"kort"},{navn:"Relentless Endurance",total:1,brugt:0,hvile:"lang"});
   if(subNavn&&v.subAnden&&v.subRes.trim()) res.push({navn:v.subRes.trim().replace(/\|/g,""),total:Number(v.subResAntal)||1,brugt:0,hvile:v.subResHvile});
-  [...(phbSub(v)?.res||[]),...(A?.res||[])].forEach(([navn,tal,hvile])=>res.push({navn,total:typeof tal==="number"?tal:tal==="pb"?pb:Math.max(1,amod(ab[tal])),brugt:0,hvile}));
+  [...(phbSub(v)?.res||[]),...(A?.res||[]),...featFx(v).flatMap(f=>f.res||[])].forEach(([navn,tal,hvile])=>res.push({navn,total:typeof tal==="number"?tal:tal==="pb"?pb:Math.max(1,amod(ab[tal])),brugt:0,hvile}));
   const gratisKast=(navn,total)=>res.push({navn:navn+" (gratis)",total,brugt:0,hvile:"lang"});
   if(v.variant==="Forest Gnome") gratisKast("Speak with Animals",pb);
   Object.entries(A?.spells?.[v.variant]||{}).forEach(([l,n])=>{ if(Number(l)>1&&v.level>=Number(l)) gratisKast(n,1); });
@@ -3623,7 +3625,8 @@ function bygMangler(v,trin){
     if(v.metode==="std"&&ABS.map(([k])=>Number(v.ab[k])).sort((a,b)=>a-b).join()!=="8,10,12,13,14,15") return "Standard Array: brug 15, 14, 13, 12, 10 og 8 én gang hver.";
     if(v.metode==="point"){ const p=pointPris(v.ab); if(p===null) return "Point buy: hver evne skal være 8-15."; if(p>27) return `Point buy: du har brugt ${p} af 27 point.`; }
     if(!v.plusAlle&&(!v.plus2||!v.plus1||v.plus2===v.plus1)) return "Vælg +2 og +1 til to forskellige evner.";
-    for(const n of asiLevels(v.cls,v.level)){ const a=v.asi[n]||{}; if(a.feat!==undefined?!a.feat.trim():!(a.a1&&a.a2)) return `Level ${n}: vælg to gange +1, eller skriv et feat.`; } }
+    for(const n of asiLevels(v.cls,v.level)){ const a=v.asi[n]||{}; if(a.feat!==undefined?!a.feat.trim():!(a.a1&&a.a2)) return `Level ${n}: vælg to gange +1, eller vælg et feat.`;
+      if(PHB.feats[a.feat]&&!PHB.feats[a.feat].evne.includes(a.evne)) return `Level ${n}: vælg den evne, ${a.feat} giver +1 til.`; } }
   if(trin==="faerdigheder"){ if(v.sk.length!==BYG[v.cls].n) return `Vælg ${BYG[v.cls].n} klassefærdigheder.`; const x=Math.min(antalEx(v),exMulige(v).length); if(v.ex.filter(k=>exMulige(v).includes(k)).length!==x) return `Vælg ${x} med Expertise.`; }
   if(trin==="udstyr"){ const mx=antalMestring(v.cls,v.level), har=v.mestring.filter(n=>v.vaaben.includes(n)).length; if(har<mx) return `Vælg ${mx} våben med Weapon Mastery (du har ${har}).`; }
   if(trin==="magi"){
@@ -3636,13 +3639,16 @@ function bygMangler(v,trin){
 }
 const pointPris=ab=>{ let s=0; for(const [k] of ABS){ const x=Number(ab[k]); if(!(x>=8&&x<=15)) return null; s+=x<14?x-8:x===14?7:9; } return s; };
 // Valg fra Player's Handbook ligger ikke her i koden, men i databasen (bog/valg), hvor kun gruppen kan læse dem
-const PHB={sub:{},niv:{}};
+const PHB={sub:{},niv:{},feats:{},fx:{}};
 function brugPhb(d){
-  Object.assign(PHB.sub,d.sub); Object.assign(PHB.niv,d.niv); Object.assign(BAGGRUND,d.bg); Object.assign(ARTER,d.art); Object.assign(OFEAT,d.feat);
+  Object.assign(PHB.sub,d.sub); Object.assign(PHB.niv,d.niv); Object.assign(BAGGRUND,d.bg); Object.assign(ARTER,d.art); Object.assign(OFEAT,d.feat); Object.assign(PHB.feats,d.feats||{}); Object.assign(PHB.fx,d.fx); Object.assign(STIL,d.stil);
   for(const k in d.bg) OM_BG[k]=d.bg[k].om; for(const k in d.art) OM_ART[k]=d.art[k].om;
 }
 const phbSub=v=>v.level>=3&&!v.subAnden?PHB.sub[v.cls]?.[v.sub]:undefined;
 const tilLevel=(o,level)=>Object.entries(o||{}).filter(([l])=>Number(l)<=level);
+// Feats fra baggrund og art plus dem, der er valgt i stedet for +2 til evner
+const alleFeats=v=>[...bygFeats(v),...asiLevels(v.cls,v.level).map(n=>v.asi[n]?.feat).filter(Boolean)];
+const featFx=v=>alleFeats(v).map(f=>PHB.fx[f]).filter(Boolean);
 // Korte forklaringer til valgene i guiden (egne ord)
 const OM_KLASSE={
   barbarian:"Hårdfør nærkæmper. Går i Rage, tager mindre skade og slår hårdere. Hit Die d12, vigtigst: Styrke og Konstitution.",
@@ -3684,9 +3690,12 @@ const omEvner=(v,f1,feats)=>Array.from({length:v.level},(_,i)=>i+1).flatMap(n=>S
 let byg=null;
 const bygKey=c=>"byg_"+c;
 const bygGem=()=>localStorage.setItem(bygKey(byg.char),JSON.stringify({trin:byg.trin,v:byg.v}));
+async function hentPhb(){
+  try{ const d=(await getDoc(doc(db,"bog","valg"))).data(); if(d) brugPhb(JSON.parse(d.json)); }catch(e){ console.warn("Bogens valg blev ikke hentet:",e.message); }
+}
 async function startByg(c,sd){
   await hentOpslag();
-  try{ const d=(await getDoc(doc(db,"bog","valg"))).data(); if(d) brugPhb(JSON.parse(d.json)); }catch(e){ console.warn("Bogens valg blev ikke hentet:",e.message); }
+  await hentPhb();
   let gemt=null; try{ gemt=JSON.parse(localStorage.getItem(bygKey(c))); }catch(e){}
   const v={...nytByg(),navn:sd?.name||CHARS[c]||"",align:sd?.align||"",udstyr:sd?.equip||"",level:parseCls(sd?.cls)?.level||3,...(gemt?.v||{})};
   byg={char:c,trin:gemt?.trin||0,v,gammel:sd};
@@ -3731,7 +3740,14 @@ function bygEvnerTrin(v){
     +`<h4>Fra baggrunden (${esc(bg?.n||"")})</h4>${bKryds("plusAlle","1","+1 til alle tre",v.plusAlle,false)}${v.plusAlle?"":bVaelg("plus2","+2 til",bgn,v.plus2)+bVaelg("plus1","+1 til",bgn,v.plus1)}`
     +asiLevels(v.cls,v.level).map(n=>{ const a=v.asi[n]||{}, feat=a.feat!==undefined;
       return `<h4>Level ${n}: Ability Score Improvement</h4>`+bKryds("asifeat",String(n),"Tag et feat i stedet",feat,false)
-        +(feat?bTekst(`asi.${n}.feat`,"Feat",a.feat,"navn og hvad det gør")+bVaelg(`asi.${n}.evne`,"+1 til en evne",navne,a.evne,"Ingen"):bVaelg(`asi.${n}.a1`,"+1 til",navne,a.a1)+bVaelg(`asi.${n}.a2`,"+1 til",navne,a.a2)); }).join("");
+        +(feat?featValg(n,a,navne):bVaelg(`asi.${n}.a1`,"+1 til",navne,a.a1)+bVaelg(`asi.${n}.a2`,"+1 til",navne,a.a2)); }).join("");
+}
+// Listen fra bogen, hvis den er hentet. Ellers, og ved "Anden", skrives feat'et i hånden.
+function featValg(n,a,navne){
+  const liste=Object.keys(PHB.feats).filter(f=>PHB.feats[f].min<=n).sort(), f=PHB.feats[a.feat], egen=a.egen||!liste.length||(a.feat&&!f);
+  return (liste.length?bVaelg(`asi.${n}.fv`,"Feat",[...liste,["anden","Anden (skriv selv)"]],egen?"anden":a.feat):"")
+    +(egen?bTekst(`asi.${n}.feat`,liste.length?"Navn og hvad det gør":"Feat",a.feat,"navn og hvad det gør"):om(f?.om))
+    +bVaelg(`asi.${n}.evne`,"+1 til en evne",f&&!egen?navne.filter(([k])=>f.evne.includes(k)):navne,a.evne,"Ingen");
 }
 function bygFaerdTrin(v){
   const B=BYG[v.cls], fast=[...(bygBaggrund(v)?.sk||[]),v.artSk].filter(Boolean), alle=bygSkills(v), x=antalEx(v), sn=bygFeats(v).filter(f=>f==="Skilled").length*3;
@@ -3796,6 +3812,7 @@ function bygSaet(felt,val){
     if(v.metode==="std") ABS.forEach(([k])=>{ if(k!==p[1]&&String(v.ab[k])===val&&val) v.ab[k]=v.ab[p[1]]||""; });
     v.ab[p[1]]=val===""?"":Number(val); }
   else if(p[0]==="egne"||p[0]==="subSp") v[p[0]]={...v[p[0]],[p[1]]:val};
+  else if(p[0]==="asi"&&p[2]==="fv"){ const e=PHB.feats[val]?.evne; v.asi[p[1]]={feat:e?val:"",egen:val==="anden",evne:e?.length===1?e[0]:""}; }
   else if(p[0]==="asi") v.asi[p[1]]={...(v.asi[p[1]]||{}),[p[2]]:val};
   else if(felt==="subValg"){ v.subAnden=val==="anden"; v.sub=val==="anden"?"":val; }
   else if(felt==="cls"){ Object.assign(v,{cls:val,sub:"",subAnden:false,orden:"",stil:"",sk:[],ex:[],vaaben:[],mestring:[],rustning:"",skjold:false,cantrips:[],spells:[],forberedt:[],asi:{},egne:{},subSp:{},subTekst:"",subRes:""}); }
