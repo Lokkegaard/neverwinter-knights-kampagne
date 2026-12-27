@@ -1140,6 +1140,7 @@ function sheetForm(d){
   ${ta("atk","Angreb",d.atk,"én pr. linje: Navn | bonus | skade")}${ta("mestring","Weapon Mastery",d.mestring,"én pr. linje: Våben | egenskab, fx Longsword | Sap")}${ta("feats","Feats",d.feats,"én pr. linje: Navn: hvad det gør")}${ta("feat","Egenskaber",d.feat)}${ta("langs","Sprog og øvrige færdigheder",d.langs)}${ta("equip","Udstyr",d.equip)}
   <div class="ed">${f("spab","Spellcasting-evne",d.spab)}${f("spdc","Spell save DC",d.spdc)}${f("spatk","Spell attack",d.spatk)}</div>
   ${ta("res","Ressourcer",d.res,"én pr. linje: navn | total | brugt | lang, kort, kort1 eller selv | note")}${ta("slots","Spell slots",d.slots,"én pr. linje: niveau | total | brugt")}${ta("spells","Besværgelser",d.spells,"én pr. linje: 0: cantrip1, cantrip2")}
+  <label class="chk"><input type="checkbox" id="sf_hemmelig" ${d.hemmelig?"checked":""}> Hemmelig klasse: skjul navnene på mine slag for de andre</label>
   <div class="row"><button class="b" type="submit">Gem sheet</button><button class="b red" type="button" id="scancel">Annuller</button></div><div class="err" id="ser"></div></form>`;
 }
 function sheetCollect(){
@@ -1148,13 +1149,15 @@ function sheetCollect(){
   const ab={}; ABS.forEach(([k])=>ab[k]=n("ab_"+k));
   const kryds=p=>SKILLS.map(([k])=>k).filter(k=>document.getElementById(p+k).checked), ex=kryds("ex_");
   return {name:g("name"),cls:g("cls"),race:g("race"),bg:g("bg"),align:g("align"),prof:n("prof"),ac:n("ac"),init:g("init"),speed:g("speed"),hpmax:n("hpmax"),hpcur:n("hpcur"),hptemp:n("hptemp"),hd:g("hd"),ab,
-    sv:ABS.map(([k])=>k).filter(k=>document.getElementById("sv_"+k).checked), sk:[...new Set([...kryds("sk_"),...ex])], ex,
+    sv:ABS.map(([k])=>k).filter(k=>document.getElementById("sv_"+k).checked), sk:[...new Set([...kryds("sk_"),...ex])], ex, hemmelig:document.getElementById("sf_hemmelig").checked,
     atk:g("atk"),mestring:g("mestring"),feats:g("feats"),feat:g("feat"),langs:g("langs"),equip:g("equip"),spab:g("spab"),spdc:g("spdc"),spatk:g("spatk"),res:g("res"),slots:g("slots"),spells:g("spells")};
 }
 
 // <sheet-logic>
 // Kun de felter, der er ændret i formularen, gemmes. Så overskriver "Ret sheet" ikke skade, hvile eller potions, der er sket imens.
 const aendredeFelter=(foer,nu)=>Object.fromEntries(Object.entries(nu).filter(([k,v])=>JSON.stringify(v)!==JSON.stringify(foer[k])));
+// En helt med hemmelig klasse: navnet på et våben eller en spell må ikke røbe den i gruppens slag.
+const delNavn=(sd,label)=>sd?.hemmelig&&!/^(Initiativ|Dødssave)$/.test(label)?"Slag":label;
 // </sheet-logic>
 
 // ---------- Views ----------
@@ -2569,7 +2572,8 @@ function watchSlag(){
 }
 async function sendSlag(who,label,r,maal){
   if(skjultHelt(who)) return visSlag({who,label,total:r.total,text:r.text,nat:r.nat||0});   // deles ikke med gruppen
-  try{ await addDoc(collection(db,"rolls"),{who,label:String(label).slice(0,80),total:r.total,text:String(r.text).slice(0,300),nat:r.nat||0,created:Date.now(),...(maal?{maal}:{})}); }
+  try{ const delt=delNavn((await getDoc(doc(db,"characters",who))).data()?.sd,label);
+    await addDoc(collection(db,"rolls"),{who,label:String(delt).slice(0,80),total:r.total,text:String(r.text).slice(0,300),nat:r.nat||0,created:Date.now(),...(maal?{maal}:{})}); }
   catch(e){ visSlag({who,label:"kunne ikke deles med gruppen",total:r.total,text:r.text,nat:r.nat}); }
 }
 const DLOG=[];
@@ -3785,7 +3789,7 @@ async function bygGemHelt(){
     const sd=bygSheet(v,bygInfo); if(gammel?.xp) sd.xp=gammel.xp;
     // Et sheet, der ikke selv kommer fra byggeren, gemmes, så det kan hentes igen
     const gem=gammel&&!gammel.bygget;
-    await setDoc(ref,{sd,levelup:false,...(gem?{sdFoer:gammel}:{})},{mergeFields:["sd","levelup",...(gem?["sdFoer"]:[])]});
+    await setDoc(ref,{sd:{...sd,...(gammel?.hemmelig?{hemmelig:true}:{})},levelup:false,...(gem?{sdFoer:gammel}:{})},{mergeFields:["sd","levelup",...(gem?["sdFoer"]:[])]});
     localStorage.removeItem(bygKey(c)); byg=null; render(); window.scrollTo(0,0);
   }catch(e){ $("#berr").textContent="Fejl: "+e.message; }
 }

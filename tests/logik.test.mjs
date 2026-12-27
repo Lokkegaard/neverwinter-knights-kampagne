@@ -210,3 +210,10 @@ test("spell-terninger følger slot og level",()=>{
   assert.equal(f(L.find(o=>o.n==="Cure Wounds").x,"2d8+3",2,1,4),"4d8+3");
   assert.equal(slaa("Chill Touch",0,4),"1d10"); assert.equal(slaa("Chill Touch",0,5),"2d10"); assert.equal(slaa("Chill Touch",0,11),"3d10");
 });
+
+test("hemmelig klasse: slagets navn røber ikke klassen", () => {
+  const {delNavn}=blok("sheet","delNavn");
+  assert.equal(delNavn({hemmelig:true},"Divine Smite: 2d8"),"Slag");
+  assert.equal(delNavn({hemmelig:true},"Initiativ"),"Initiativ");
+  assert.equal(delNavn({},"Divine Smite: 2d8"),"Divine Smite: 2d8");
+});
