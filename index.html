@@ -70,7 +70,7 @@
   .cs .pre{white-space:pre-wrap;line-height:1.45;font-size:.95rem}
   .cs h4{margin:14px 0 6px;color:var(--mar-d);text-transform:uppercase;font-size:.85rem;border-bottom:1px solid var(--gold-l)}
   .byg label{display:block;margin:6px 0} .byg .chk{display:flex;gap:8px;align-items:center;color:var(--ink);margin:2px 0} .byg h4{margin:12px 0 4px} .byg h3{margin:0;text-align:center} .byg button:disabled{opacity:.5;cursor:default}
-  .bspell{display:flex;gap:6px;align-items:center} .bevner{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px} .bevner>div{text-align:center} .bevner label{margin:0}
+  .bspell{display:flex;gap:6px;align-items:center;flex-wrap:wrap} .bspell .om{flex:0 0 100%;color:var(--soft);padding-left:24px;margin:-2px 0 4px} .bliste{display:grid;gap:2px} .bevner{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px} .bevner>div{text-align:center} .bevner label{margin:0}
   .bsum li{display:flex;gap:10px;justify-content:space-between} .bsum b{text-align:right}
   .cs li.tael{flex-wrap:wrap} .cs li.tael .resn{flex:1 0 100%} .chip .condr{width:86px;display:inline-block;margin:0 4px;padding:1px 4px}
   .ed{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
@@ -3632,6 +3632,42 @@ function bygMangler(v,trin){
   return "";
 }
 const pointPris=ab=>{ let s=0; for(const [k] of ABS){ const x=Number(ab[k]); if(!(x>=8&&x<=15)) return null; s+=x<14?x-8:x===14?7:9; } return s; };
+// Korte forklaringer til valgene i guiden (egne ord)
+const OM_KLASSE={
+  barbarian:"Hårdfør nærkæmper. Går i Rage, tager mindre skade og slår hårdere. Hit Die d12, vigtigst: Styrke og Konstitution.",
+  bard:"Alsidig magibruger og støtte. God til færdigheder og til at hjælpe de andres slag. Hit Die d8, vigtigst: Karisma.",
+  cleric:"Guddommelig magi. Helbreder, beskytter og kan stå foran i kamp. Hit Die d8, vigtigst: Visdom.",
+  druid:"Naturens magi. Kan fra level 2 forvandle sig til dyr. Hit Die d8, vigtigst: Visdom.",
+  fighter:"Våbenmester med god rustning og mange angreb. Nem at spille. Hit Die d10, vigtigst: Styrke eller Smidighed.",
+  monk:"Hurtig kæmper uden rustning, slår med hænder og fødder. Hit Die d8, vigtigst: Smidighed og Visdom.",
+  paladin:"Ridder med hellig ed. Tung rustning, helbredelse og smite, der giver ekstra skade. Hit Die d10, vigtigst: Styrke og Karisma.",
+  ranger:"Jæger og stifinder. Bue eller to våben, lidt naturmagi. Hit Die d10, vigtigst: Smidighed og Visdom.",
+  rogue:"Snigende og snarrådig. Mange færdigheder og stor skade, når fjenden er uopmærksom. Hit Die d8, vigtigst: Smidighed.",
+  sorcerer:"Medfødt magi. Få spells, men kan vride dem til egne formål. Hit Die d6, vigtigst: Karisma.",
+  warlock:"Magi gennem en pagt med en mægtig skabning. Få spell slots, som fyldes op ved kort hvile. Hit Die d8, vigtigst: Karisma.",
+  wizard:"Lærd magiker med den største spell-liste, samlet i en spellbook. Skrøbelig i nærkamp. Hit Die d6, vigtigst: Intelligens."};
+const OM_SUB={
+  barbarian:"Ren vrede: ekstra skade i Rage, og senere kan du hverken charmes eller skræmmes, mens du raser.",
+  bard:"Viden og ord: tre ekstra færdigheder og Cutting Words, der trækker en terning fra fjendens slag.",
+  cleric:"Liv: din helbredelse giver ekstra HP, og du kan helbrede flere på én gang.",
+  druid:"Landet: ekstra spells efter naturtype, og din Wild Shape kan bruges til at skade og helbrede.",
+  fighter:"Enkel og stærk: kritiske træffere på 19 og 20 og fordel på initiativ og Athletics.",
+  monk:"Kampsport: dine hurtige slag kan skubbe, vælte eller forhindre fjenden i at reagere.",
+  paladin:"Ære og lys: gør dit våben helligt, så du rammer bedre, og beskyt senere dine venner mod Charmed.",
+  ranger:"Monsterjæger: afslører fjenders svagheder og giver ekstra skade eller et ekstra angreb.",
+  rogue:"Tyv: hurtige fingre som bonus action og god til at klatre og springe.",
+  sorcerer:"Dragens blod: flere HP, bedre AC uden rustning og drage-spells.",
+  warlock:"En djævel som herre: midlertidige HP, når du fælder fjender, og ild-spells.",
+  wizard:"Ødelæggende magi: to gratis Evocation-spells, og dine cantrips gør halv skade, selv når fjenden undslipper."};
+const OM_EVNE={"Rage":"Bonus action: mindre skade fra våben og ekstra skade med Styrke.","Unarmored Defense":"Bedre AC uden rustning.","Weapon Mastery":"Dine valgte våben får en ekstra virkning.","Bardic Inspiration":"Giv en ven en ekstra terning til et slag.","Spellcasting":"Du kan kaste spells.","Divine Order":"Vælg kriger eller lærd.","Druidic":"Druidernes hemmelige sprog.","Primal Order":"Vælg magiker eller vogter.","Fighting Style":"En fast kampfordel.","Second Wind":"Bonus action: helbred dig selv lidt.","Martial Arts":"Slag uden våben gør mere skade, og du får et ekstra som bonus action.","Lay on Hands":"En pulje af helbredelse, du deler ud ved berøring.","Favored Enemy":"Gratis Hunter's Mark nogle gange om dagen.","Expertise":"Dobbelt færdighedsbonus i udvalgte færdigheder.","Sneak Attack":"Ekstra skade, når du har fordel, eller en ven står ved målet.","Thieves' Cant":"Tyvenes kodesprog.","Innate Sorcery":"Bonus action: stærkere spells i et minut.","Eldritch Invocations":"Særlige magiske evner fra din pagt, som du selv vælger.","Pact Magic":"Spell slots, der fyldes op ved kort hvile.","Ritual Adept":"Kast ritualer fra bogen uden at forberede dem.","Arcane Recovery":"Få spell slots tilbage ved kort hvile.","Action Surge":"En ekstra action i din tur.","Reckless Attack":"Angrib med fordel, men fjender får også fordel mod dig.","Danger Sense":"Fordel på Smidigheds-saves.","Jack of All Trades":"Halv færdighedsbonus i resten.","Channel Divinity":"Guddommelig kraft, et par gange mellem hvile.","Wild Shape":"Forvandl dig til et dyr.","Cunning Action":"Dash, Disengage eller Hide som bonus action.","Steady Aim":"Stå stille og få fordel på næste angreb.","Extra Attack":"To angreb, når du bruger Attack.","Metamagic":"Vrid dine spells, fx længere rækkevidde.","Font of Magic":"Sorcery Points, der kan byttes til spell slots.","Monk's Focus":"Focus Points til ekstra slag, undvigelse og fart.","Paladin's Smite":"Divine Smite er altid forberedt og kan bruges gratis én gang.","Uncanny Dodge":"Halvér skaden fra et angreb.","Scholar":"Expertise i en lærd færdighed."};
+const OM_ORDEN={Protector:"Krigsvåben og tung rustning.",Thaumaturge:"En ekstra cantrip og bedre Arcana og Religion.",Magician:"En ekstra cantrip og bedre Arcana og Nature.",Warden:"Krigsvåben og medium rustning."};
+const OM_ART={dragonborn:"Drageblod med skælhud og et ildånde eller lignende.",dwarf:"Sejt bjergfolk, svære at forgifte.",elf:"Yndefulde og skarpe, med en smule magi i blodet.",gnome:"Små og kvikke, svære at snyde med magi.",goliath:"Store efterkommere af kæmper.",halfling:"Små, modige og heldige.",human:"Alsidige: en ekstra færdighed og et ekstra feat.",orc:"Stærke og udholdende, svære at slå ned.",tiefling:"Præget af de nedre planer, med medfødt magi."};
+const OM_BG={acolyte:"Du har tjent i et tempel.",criminal:"Du har levet på den forkerte side af loven.",sage:"Du har studeret i biblioteker og arkiver.",soldier:"Du har været soldat."};
+const OM_MESTRING={Cleave:"Rammer du, må du slå en mere, der står ved siden af (én gang pr. tur).",Graze:"Selv når du misser, gør du lidt skade.",Nick:"Det ekstra angreb med et let våben koster ikke din bonus action.",Push:"Skub målet 10 ft. væk.",Sap:"Målet har ulempe på sit næste angreb.",Slow:"Målet bliver 10 ft. langsommere.",Topple:"Målet skal klare et save eller vælte.",Vex:"Du får fordel på dit næste angreb mod samme mål."};
+const OM_FAERD={acrobatics:"balance og akrobatik",animal:"berolige og styre dyr",arcana:"viden om magi",athletics:"klatre, svømme, springe",deception:"lyve og bedrage",history:"viden om fortiden",insight:"gennemskue folk",intimidation:"true og skræmme",investigation:"finde spor og tænke sig frem",medicine:"pleje sår og sygdom",nature:"viden om dyr og planter",perception:"opdage ting",performance:"optræde",persuasion:"overtale",religion:"viden om guder",sleight:"fingerfærdighed",stealth:"snige og gemme sig",survival:"spor, vejr og overlevelse"};
+const OM_EVNER={str:"nærkamp, løft og spring",dex:"bue, finesse, AC og snigen",con:"HP og udholdenhed",int:"viden og wizard-magi",wis:"opmærksomhed og cleric-, druid- og ranger-magi",cha:"overtalelse og bard-, paladin-, sorcerer- og warlock-magi"};
+// Evnerne til og med det valgte level, med forklaring
+const omEvner=(v,f1,feats)=>Array.from({length:v.level},(_,i)=>i+1).flatMap(n=>String(n===1?f1:feats?.[n]||"").split(", ").map(x=>({n,navn:x.replace(/ \(?d?\d.*$/,"")}))).filter(e=>OM_EVNE[e.navn]);
 // </byg-logic>
 // Selve guiden. Valgene huskes i browseren, til helten er gemt.
 let byg=null;
@@ -3650,30 +3686,34 @@ const spellsFor=(klasse,niveau)=>(SPELLS||[]).filter(x=>x.l===niveau&&new RegExp
 const bVaelg=(felt,l,opts,val,tom="Vælg ...")=>`<label>${l}<select data-b="${felt}"><option value="">${tom}</option>${opts.map(o=>{ const [k,n]=Array.isArray(o)?o:[o,o]; return `<option value="${esc(k)}" ${String(val)===String(k)?"selected":""}>${esc(n)}</option>`; }).join("")}</select></label>`;
 const bTekst=(felt,l,val,ph="",type="text")=>`<label>${l}<input data-b="${felt}" type="${type}" value="${esc(val??"")}" placeholder="${esc(ph)}"></label>`;
 const bKryds=(felt,navn,vis,paa,laast,info="")=>`<label class="chk"><input type="checkbox" data-bl="${felt}" value="${esc(navn)}" ${paa?"checked":""} ${laast?"disabled":""}> ${esc(vis)}${info?` <small>${esc(info)}</small>`:""}</label>`;
-const bSpellValg=(felt,navne,valgt,max)=>`<div class="ed">${navne.map(n=>`<div class="bspell">${bKryds(felt,n,n,valgt.includes(n),!valgt.includes(n)&&valgt.length>=max)}<button type="button" class="linkbtn" data-spell="${esc(n)}" aria-label="Læs om ${esc(n)}">?</button></div>`).join("")}</div>`;
+const om=t=>t?`<p class="subtle">${esc(t)}</p>`:"";
+// Én linje om hver spell: tid, rækkevidde og første sætning. Hele teksten ligger bag ?
+const spellLinje=n=>{ const x=findOpslag(SPELLS||[],n); if(!x?.x) return "";
+  return `<small class="om">${esc([x.t,x.r,/^Concentration/.test(x.d||"")?"Concentration":""].filter(Boolean).join(" · "))}. ${esc(x.x.split(/(?<=\.)\s/)[0])}</small>`; };
+const bSpellValg=(felt,navne,valgt,max)=>`<div class="bliste">${navne.map(n=>`<div class="bspell">${bKryds(felt,n,n,valgt.includes(n),!valgt.includes(n)&&valgt.length>=max)}<button type="button" class="linkbtn" data-spell="${esc(n)}" aria-label="Læs om ${esc(n)}">?</button>${spellLinje(n)}</div>`).join("")}</div>`;
 function bygKlasse(v){
   const B=BYG[v.cls];
-  return bVaelg("cls","Klasse",Object.keys(BYG).map(k=>[k,CLASSES[k].n]),v.cls)+bVaelg("level","Level",Array.from({length:20},(_,i)=>[i+1,"Level "+(i+1)]),v.level)
-    +(B&&v.level>=3?bVaelg("subValg","Subclass",[[B.sub,B.sub],["anden","Anden (skriv selv)"]],v.sub===B.sub?B.sub:v.subAnden?"anden":"")+(v.subAnden?bTekst("sub","Navn på din subclass",v.sub,"fra Player's Handbook")+`<label>Dens egenskaber til dit level<textarea data-b="subTekst">${esc(v.subTekst)}</textarea></label>`+bTekst("subRes","Har den noget, der bruges op? Navn",v.subRes,"valgfrit")+(v.subRes?bTekst("subResAntal","Hvor mange gange",v.subResAntal,"1","number")+bVaelg("subResHvile","Fyldes op ved",[["lang","Lang hvile"],["kort","Kort hvile"],["kort1","Lang hvile, 1 ved kort"]],v.subResHvile):""):""):"")
-    +(v.cls==="cleric"?bVaelg("orden","Divine Order",["Protector","Thaumaturge"],v.orden):"")+(v.cls==="druid"?bVaelg("orden","Primal Order",[["Magician","Magician"],["Warden","Warden"]],v.orden):"")
+  return bVaelg("cls","Klasse",Object.keys(BYG).map(k=>[k,CLASSES[k].n]),v.cls)+(B?om(OM_KLASSE[v.cls]):"")+bVaelg("level","Level",Array.from({length:20},(_,i)=>[i+1,"Level "+(i+1)]),v.level)
+    +(B&&v.level>=3?bVaelg("subValg","Subclass",[[B.sub,B.sub],["anden","Anden (skriv selv)"]],v.sub===B.sub?B.sub:v.subAnden?"anden":"")+(v.sub===B.sub?om(OM_SUB[v.cls]):"")+(v.subAnden?bTekst("sub","Navn på din subclass",v.sub,"fra Player's Handbook")+`<label>Dens egenskaber til dit level<textarea data-b="subTekst">${esc(v.subTekst)}</textarea></label>`+bTekst("subRes","Har den noget, der bruges op? Navn",v.subRes,"valgfrit")+(v.subRes?bTekst("subResAntal","Hvor mange gange",v.subResAntal,"1","number")+bVaelg("subResHvile","Fyldes op ved",[["lang","Lang hvile"],["kort","Kort hvile"],["kort1","Lang hvile, 1 ved kort"]],v.subResHvile):""):""):"")
+    +(v.cls==="cleric"?bVaelg("orden","Divine Order",["Protector","Thaumaturge"],v.orden)+om(OM_ORDEN[v.orden]):"")+(v.cls==="druid"?bVaelg("orden","Primal Order",[["Magician","Magician"],["Warden","Warden"]],v.orden)+om(OM_ORDEN[v.orden]):"")
     +(B&&harStil(v)?bVaelg("stil","Fighting Style",[...Object.keys(STIL),["anden","Anden (skriv selv)"]],v.stil)+(v.stil==="anden"?bTekst("stilTekst","Navn og hvad den gør",v.stilTekst):v.stil?`<p class="subtle">${esc(STIL[v.stil])}</p>`:""):"")
     +(B&&(v.level>=3||harStil(v))?`<p class="subtle">Listerne viser kun de frie regler. Står din subclass${harStil(v)?" eller Fighting Style":""} ikke på listen, så vælg "Anden" og skriv navnet fra bogen.</p>`:"")
-    +(B?`<p class="subtle">Level 1: ${esc(B.f1)}</p>`:"");
+    +(B?`<h4>Det får du</h4><ul class="hints">${omEvner(v,B.f1,FEATS[v.cls]).map(e=>`<li><b>${esc(e.navn)}</b> (level ${e.n}): ${esc(OM_EVNE[e.navn])}</li>`).join("")}</ul>`:"");
 }
 function bygOprindelse(v){
   const A=ARTER[v.art], bg=bygBaggrund(v), of=Object.keys(OFEAT);
   return bVaelg("art","Art (species)",[...Object.entries(ARTER).map(([k,a])=>[k,a.n]),["anden","Anden (skriv selv)"]],v.art)
     +(A?.valg?bVaelg("variant",A.valg[0],A.valg[1],v.variant):"")+(v.art==="anden"?bTekst("variant","Artens navn",v.variant)+`<p class="subtle">Skriv artens egenskaber under "Andet" på sidste trin.</p>`:"")
-    +(A?`<ul class="hints">${A.tr.map(t=>`<li>${esc(t)}</li>`).join("")}</ul>`:"")
+    +om(OM_ART[v.art])+(A?`<ul class="hints">${A.tr.map(t=>`<li>${esc(t)}</li>`).join("")}</ul>`:"")
     +(A?.sk?bVaelg("artSk","Færdighed fra din art",SKILLS.filter(([k])=>A.sk==="alle"||A.sk.includes(k)).map(([k,n])=>[k,n]),v.artSk):"")
-    +(A?.feat?bVaelg("artFeat","Origin feat fra din art",of,v.artFeat):"")
+    +(A?.feat?bVaelg("artFeat","Origin feat fra din art",of,v.artFeat)+om(OFEAT[v.artFeat]):"")
     +bVaelg("bg","Baggrund",[...Object.entries(BAGGRUND).map(([k,b])=>[k,b.n]),["anden","Anden (skriv selv)"]],v.bg)
-    +(v.bg==="anden"?bTekst("bgNavn","Baggrundens navn",v.bgNavn)+`<p><b>3 evner</b></p><div class="ed">${ABS.map(([k,n])=>bKryds("bgAb",k,n,v.bgAb.includes(k),!v.bgAb.includes(k)&&v.bgAb.length>=3)).join("")}</div><p><b>2 færdigheder</b></p><div class="ed">${SKILLS.map(([k,n])=>bKryds("bgSk",k,n,v.bgSk.includes(k),!v.bgSk.includes(k)&&v.bgSk.length>=2)).join("")}</div>`+bTekst("bgFeat","Origin feat",v.bgFeat,"navnet på dit feat"):bg?`<p class="subtle">Evner: ${bg.ab.map(k=>ABS.find(a=>a[0]===k)[1]).join(", ")}. Feat: ${esc(bg.feat)}. Færdigheder: ${bg.sk.map(k=>SKILLS.find(s=>s[0]===k)[1]).join(", ")}.</p>`:"");
+    +(v.bg==="anden"?bTekst("bgNavn","Baggrundens navn",v.bgNavn)+`<p><b>3 evner</b></p><div class="ed">${ABS.map(([k,n])=>bKryds("bgAb",k,n,v.bgAb.includes(k),!v.bgAb.includes(k)&&v.bgAb.length>=3)).join("")}</div><p><b>2 færdigheder</b></p><div class="ed">${SKILLS.map(([k,n])=>bKryds("bgSk",k,n,v.bgSk.includes(k),!v.bgSk.includes(k)&&v.bgSk.length>=2)).join("")}</div>`+bTekst("bgFeat","Origin feat",v.bgFeat,"navnet på dit feat"):bg?om(OM_BG[v.bg])+om(OFEAT[bg.feat]&&`${bg.feat}: ${OFEAT[bg.feat]}`)+`<p class="subtle">Evner: ${bg.ab.map(k=>ABS.find(a=>a[0]===k)[1]).join(", ")}. Feat: ${esc(bg.feat)}. Færdigheder: ${bg.sk.map(k=>SKILLS.find(s=>s[0]===k)[1]).join(", ")}.</p>`:"");
 }
 function bygEvnerTrin(v){
   const bg=bygBaggrund(v), ud=bygEvner(v), navne=ABS.map(([k,n])=>[k,n]), bgn=navne.filter(([k])=>bg?.ab.includes(k));
   const tal=k=>v.metode==="std"?bVaelg("ab."+k,"",[15,14,13,12,10,8],v.ab[k],"-"):bTekst("ab."+k,"",v.ab[k],"",'number');
-  return bVaelg("metode","Metode",[["std","Standard Array"],["point","Point buy (27 point)"],["egne","Slå terninger / egne tal"]],v.metode)
+  return `<details><summary>Hvad bruges evnerne til?</summary><ul class="hints">${ABS.map(([k,n])=>`<li><b>${n}</b>: ${OM_EVNER[k]}</li>`).join("")}</ul></details>`+bVaelg("metode","Metode",[["std","Standard Array"],["point","Point buy (27 point)"],["egne","Slå terninger / egne tal"]],v.metode)
     +`<div class="row"><button type="button" class="b small" id="bforslag">Foreslå til ${esc(CLASSES[v.cls].n)}</button>${v.metode==="egne"?`<button type="button" class="b small" id="bslaa">Slå 4d6 seks gange</button>`:""}${v.metode==="point"?`<span class="subtle">Brugt ${pointPris(Object.fromEntries(ABS.map(([k])=>[k,v.ab[k]||8])))??"?"} af 27</span>`:""}</div>`
     +`<div class="bevner">${ABS.map(([k,n])=>`<div><b>${n}</b>${tal(k)}<span>${ud[k]&&v.ab[k]?`= ${ud[k]} (${sg(amod(ud[k]))})`:""}</span></div>`).join("")}</div>`
     +`<h4>Fra baggrunden (${esc(bg?.n||"")})</h4>${bKryds("plusAlle","1","+1 til alle tre",v.plusAlle,false)}${v.plusAlle?"":bVaelg("plus2","+2 til",bgn,v.plus2)+bVaelg("plus1","+1 til",bgn,v.plus1)}`
@@ -3683,7 +3723,7 @@ function bygEvnerTrin(v){
 }
 function bygFaerdTrin(v){
   const B=BYG[v.cls], fast=[...(bygBaggrund(v)?.sk||[]),v.artSk].filter(Boolean), alle=bygSkills(v), x=antalEx(v), sn=bygFeats(v).filter(f=>f==="Skilled").length*3;
-  return `<p><b>Klassefærdigheder: vælg ${B.n}</b> <span class="subtle">(de grå har du allerede)</span></p><div class="ed">${SKILLS.filter(([k])=>!B.sk||B.sk.includes(k)).map(([k,n])=>bKryds("sk",k,n,v.sk.includes(k)||fast.includes(k),fast.includes(k)||(!v.sk.includes(k)&&v.sk.length>=B.n))).join("")}</div>`
+  return `<details><summary>Hvad bruges færdighederne til?</summary><ul class="hints">${SKILLS.map(([k,n])=>`<li><b>${n}</b>: ${OM_FAERD[k]}</li>`).join("")}</ul></details><p><b>Klassefærdigheder: vælg ${B.n}</b> <span class="subtle">(de grå har du allerede)</span></p><div class="ed">${SKILLS.filter(([k])=>!B.sk||B.sk.includes(k)).map(([k,n])=>bKryds("sk",k,n,v.sk.includes(k)||fast.includes(k),fast.includes(k)||(!v.sk.includes(k)&&v.sk.length>=B.n))).join("")}</div>`
     +(sn?`<p><b>Skilled: vælg ${sn}</b></p><div class="ed">${SKILLS.map(([k,n])=>bKryds("skilled",k,n,v.skilled.includes(k),!v.skilled.includes(k)&&(alle.includes(k)||v.skilled.length>=sn))).join("")}</div>`:"")
     +(x?`<p><b>Expertise: vælg ${x}</b></p><div class="ed">${SKILLS.filter(([k])=>exMulige(v).includes(k)).map(([k,n])=>bKryds("ex",k,n,v.ex.includes(k),!v.ex.includes(k)&&v.ex.filter(e=>exMulige(v).includes(e)).length>=x)).join("")}</div>`:"");
 }
@@ -3693,7 +3733,7 @@ function bygUdstyrTrin(v){
     +bVaelg("rustning","Rustning",Object.entries(RUSTNING).filter(([,r])=>rt.includes(r[1])).map(([n,r])=>[n,`${n} (${r[0]})`]),v.rustning,"Ingen")
     +(rt.includes("S")?bKryds("skjold","1","Skjold (+2 AC)",v.skjold,false):"")+`<p><b>AC ${bygAc(v,ab)}</b></p>`
     +`<p><b>Våben</b></p><div class="ed">${Object.keys(VAABEN).filter(n=>maaBruge(v,n)).map(n=>bKryds("vaaben",n,n,v.vaaben.includes(n),false,VAABEN[n][0])).join("")}</div>`
-    +(mx?`<p><b>Weapon Mastery: vælg ${mx}</b></p>${v.vaaben.length?`<div class="ed">${v.vaaben.filter(n=>VAABEN[n]).map(n=>bKryds("mestring",n,n,v.mestring.includes(n),!v.mestring.includes(n)&&v.mestring.filter(m=>v.vaaben.includes(m)).length>=mx,VAABEN[n][3])).join("")}</div>`:`<div class="subtle">Vælg først dine våben.</div>`}`:"")
+    +(mx?`<p><b>Weapon Mastery: vælg ${mx}</b></p>${v.vaaben.length?`<div class="ed">${v.vaaben.filter(n=>VAABEN[n]).map(n=>bKryds("mestring",n,n,v.mestring.includes(n),!v.mestring.includes(n)&&v.mestring.filter(m=>v.vaaben.includes(m)).length>=mx,VAABEN[n][3])).join("")}</div>`:`<div class="subtle">Vælg først dine våben.</div>`}<ul class="hints">${[...new Set(v.vaaben.filter(n=>VAABEN[n]).map(n=>VAABEN[n][3]))].map(m=>`<li><b>${m}</b>: ${OM_MESTRING[m]}</li>`).join("")}</ul>`:"")
     +`<label>Øvrigt udstyr<textarea data-b="udstyr">${esc(v.udstyr)}</textarea></label><button type="button" class="b small" id="bkit">Tilføj startudstyret</button><p class="subtle">Magiske genstande og potions ligger under Skatte og røres ikke.</p>`;
 }
 function bygMagiTrin(v){
