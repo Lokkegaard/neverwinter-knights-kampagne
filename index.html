@@ -1005,7 +1005,8 @@ function findOpslag(liste,navn){
 const opslagListe=()=>[...(SPELLS||[]),...(REGLER?.ting||[]),...(REGLER?.regler||[])];
 async function hentOpslag(){
   const hent=async f=>{ try{ const r=await fetch(f); if(r.ok) return await r.json(); }catch(e){ console.warn("Kunne ikke hente "+f,e.message); } return null; };
-  [SPELLS,REGLER]=await Promise.all([SPELLS||hent("data/spells.json"),REGLER||hent("data/regler.json")]);
+  [SPELLS,REGLER]=await Promise.all([SPELLS||hent("data/spells.json"),REGLER||hent("data/regler.json"),hentPhb()]);
+  if(SPELLS) SPELLS=medBogSpells(SPELLS,PHB.spells);
 }
 function spellTekst(x){
   const felter=x.t===undefined?"":`<dl class="spm">${[["Casting Time",x.t],["Range",x.r],["Components",x.c],["Duration",x.d]].map(([k,v])=>`<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}</dl>`;
@@ -2150,7 +2151,7 @@ const afsenderVaelger=()=>{ const [id]=kaster(); return `<select data-afsender a
 // Egne spells fra sheetet først, derefter de almene effekter (DM bruger mest de almene)
 function spellValg(){
   const egne=[...new Set(String(K.spells||"").split("\n").flatMap(l=>l.replace(/^[^:]*:/,"").split(",")).map(x=>x.trim()).filter(Boolean))];
-  return [...egne.map(navn=>{ const x=(SPELLS||[]).find(o=>o.n.toLowerCase()===navn.replace(/\s*\(.*\)$/,"").toLowerCase()); return {navn,...(x?{...spellEffekt(x),lvl:x.l,varer:x.d,tekst:x.x}:{type:"magi",raek:60,r:0})}; }),
+  return [...egne.map(navn=>{ const x=(SPELLS||[]).find(o=>o.n.toLowerCase()===navn.replace(/\s*\(.*\)$/,"").toLowerCase()); return {navn,...(x?{...(x.eff||spellEffekt(x)),lvl:x.l,varer:x.d,tekst:x.u||x.x}:{type:"magi",raek:60,r:0})}; }),
     ...EFFEKTVALG.map(([type,navn,raek,r])=>({navn,type,raek,r,form:r?"sphere":"",tern:"",save:"",alm:true}))];
 }
 // Den, der kaster: den valgte brik, ellers spillerens egen
@@ -3639,9 +3640,11 @@ function bygMangler(v,trin){
 }
 const pointPris=ab=>{ let s=0; for(const [k] of ABS){ const x=Number(ab[k]); if(!(x>=8&&x<=15)) return null; s+=x<14?x-8:x===14?7:9; } return s; };
 // Valg fra Player's Handbook ligger ikke her i koden, men i databasen (bog/valg), hvor kun gruppen kan læse dem
-const PHB={sub:{},niv:{},feats:{},fx:{}};
+const PHB={sub:{},niv:{},feats:{},fx:{},spells:[]};
+// De frie spells plus bogens (hver kun én gang)
+const medBogSpells=(frie,bog)=>[...frie,...bog.filter(b=>!frie.some(x=>x.n===b.n))];
 function brugPhb(d){
-  Object.assign(PHB.sub,d.sub); Object.assign(PHB.niv,d.niv); Object.assign(BAGGRUND,d.bg); Object.assign(ARTER,d.art); Object.assign(OFEAT,d.feat); Object.assign(PHB.feats,d.feats||{}); Object.assign(PHB.fx,d.fx); Object.assign(STIL,d.stil);
+  Object.assign(PHB.sub,d.sub); Object.assign(PHB.niv,d.niv); Object.assign(BAGGRUND,d.bg); Object.assign(ARTER,d.art); Object.assign(OFEAT,d.feat); Object.assign(PHB.feats,d.feats||{}); Object.assign(PHB.fx,d.fx); Object.assign(STIL,d.stil); PHB.spells=d.spells||[];
   for(const k in d.bg) OM_BG[k]=d.bg[k].om; for(const k in d.art) OM_ART[k]=d.art[k].om;
 }
 const phbSub=v=>v.level>=3&&!v.subAnden?PHB.sub[v.cls]?.[v.sub]:undefined;
@@ -3690,8 +3693,10 @@ const omEvner=(v,f1,feats)=>Array.from({length:v.level},(_,i)=>i+1).flatMap(n=>S
 let byg=null;
 const bygKey=c=>"byg_"+c;
 const bygGem=()=>localStorage.setItem(bygKey(byg.char),JSON.stringify({trin:byg.trin,v:byg.v}));
-async function hentPhb(){
-  try{ const d=(await getDoc(doc(db,"bog","valg"))).data(); if(d) brugPhb(JSON.parse(d.json)); }catch(e){ console.warn("Bogens valg blev ikke hentet:",e.message); }
+let phbHentet=null;
+function hentPhb(){
+  return phbHentet||=getDoc(doc(db,"bog","valg")).then(x=>{ const d=x.data(); if(d) brugPhb(JSON.parse(d.json)); })
+    .catch(e=>{ phbHentet=null; console.warn("Bogens valg blev ikke hentet:",e.message); });
 }
 async function startByg(c,sd){
   await hentOpslag();
