@@ -227,3 +227,10 @@ test("hemmelig klasse: slagets navn røber ikke klassen", () => {
   assert.equal(delNavn({hemmelig:true},"Initiativ"),"Initiativ");
   assert.equal(delNavn({},"Divine Smite: 2d8"),"Divine Smite: 2d8");
 });
+
+test("Jack of All Trades: halv bonus på færdigheder uden proficiency", ()=>{
+  const {faerdMod:f}=blok("faerd","faerdMod"), d={cls:"Bard 3",prof:2,ab:{dex:14,cha:16},sk:["performance"],ex:[]};
+  assert.equal(f(d,"stealth","dex"),3); assert.equal(f(d,"performance","cha"),5);
+  assert.equal(f({...d,cls:"Bard 1"},"stealth","dex"),2); assert.equal(f({...d,cls:"Wizard 3"},"stealth","dex"),2);
+  assert.equal(f({...d,prof:3,cls:"bard 5"},"stealth","dex"),3);
+});

@@ -1069,7 +1069,7 @@ document.addEventListener("click",e=>{ const b=e.target.closest("[data-ark]"); i
   document.querySelectorAll("[data-arkdel]").forEach(x=>x.hidden=x.dataset.arkdel!==arkFane); });
 function sheetView(d){
   const ab=d.ab||{}, pb=Number(d.prof||2), sv=d.sv||[], sk=d.sk||[], ex=d.ex||[];
-  const fb=(k,a)=>amod(ab[a])+(sk.includes(k)?pb*(ex.includes(k)?2:1):0);
+  const fb=(k,a)=>faerdMod(d,k,a);
   const skilt=(l,v)=>`<div class="skilt"><b>${esc(v)}</b><span>${l}</span></div>`;
   const rk=(navn,bonus,indhold)=>`<button type="button" class="rk" data-slag="${esc(navn)}" data-bonus="${bonus}" title="Slå ${esc(navn)}">${indhold}</button>`;
   const abil=ABS.map(([k,n])=>`<div class="medalje"><span>${n}</span>${rk(n+"-check",amod(ab[k]),`<div class="ring"><b>${sg(amod(ab[k]))}</b></div>`)}<i>${esc(ab[k])}</i></div>`).join("");
@@ -3123,7 +3123,12 @@ bind.kort=()=>{
 };
 
 // ---------- DM-oversigt over gruppen ----------
-const passive=(d,k,a)=>10+amod((d.ab||{})[a])+((d.sk||[]).includes(k)?Number(d.prof||2)*((d.ex||[]).includes(k)?2:1):0);
+// <faerd-logic>
+// Færdighedsbonus. Jack of All Trades (bard fra level 2): halv proficiency, rundet ned, hvor man ikke har færdigheden.
+const faerdMod=(d,k,a)=>{ const pb=Number(d.prof||2), bard=/\bbard\D*(\d+)/i.exec(d.cls||"");
+  return Math.floor((Number((d.ab||{})[a]||10)-10)/2)+((d.sk||[]).includes(k)?pb*((d.ex||[]).includes(k)?2:1):bard&&Number(bard[1])>=2?Math.floor(pb/2):0); };
+// </faerd-logic>
+const passive=(d,k,a)=>10+faerdMod(d,k,a);
 const saveMod=(d,k)=>amod((d.ab||{})[k])+((d.sv||[]).includes(k)?Number(d.prof||2):0);
 const hpColor=p=>p>.5?"var(--green)":p>.25?"var(--gold)":"var(--mar)";
 // DM: advarsler øverst på Spilbordet og sammenligning nederst under Sheets
