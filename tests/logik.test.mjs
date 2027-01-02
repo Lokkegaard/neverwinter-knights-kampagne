@@ -234,3 +234,13 @@ test("Jack of All Trades: halv bonus på færdigheder uden proficiency", ()=>{
   assert.equal(f({...d,cls:"Bard 1"},"stealth","dex"),2); assert.equal(f({...d,cls:"Wizard 3"},"stealth","dex"),2);
   assert.equal(f({...d,prof:3,cls:"bard 5"},"stealth","dex"),3);
 });
+
+test("Potions skrevet i udstyret kan drikkes", ()=>{
+  const {egnePotions:e,drikEgen:d}=blok("potion","egnePotions,drikEgen");
+  const t="Rope, Potion of Healing: 2, 1 potion of healing\nRations x 10";
+  assert.deepEqual(e(t).map(x=>[x.antal,x.terning]),[[2,"2d4+2"],[1,"2d4+2"]]);
+  assert.equal(d(t,1),"Rope, Potion of Healing: 1, 1 potion of healing\nRations x 10");
+  assert.equal(d(t,2),"Rope, Potion of Healing: 2,Rations x 10");
+  assert.equal(d("Rope, Potion of healing",1),"Rope");
+  assert.equal(e("2x Potion of Greater Healing")[0].terning,"4d4+4");
+});

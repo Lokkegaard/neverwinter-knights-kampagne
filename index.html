@@ -946,6 +946,15 @@ async function slaaUdtryk(udtryk,titel){
 // <potion-logic>
 const potionTerning=navn=>{ const m=String(navn).match(/potions? of (greater |superior |supreme )?healing/i); return m?{"":"2d4+2",greater:"4d4+4",superior:"8d4+8",supreme:"10d4+20"}[(m[1]||"").trim().toLowerCase()]:""; };
 const restAntal=(l,brug)=>{ const q=parseInt(l.qty,10); return Number.isFinite(q)?Math.max(0,q-brug.filter(b=>b.loot===l.id).length):null; };
+// Potions skrevet i sheetets udstyr: "Potion of Healing: 2", "1 potion of healing", "Potion of healing".
+const egnePotions=equip=>String(equip||"").split(/[,\n]/).map((t,i)=>{ const terning=potionTerning(t); if(!terning) return null;
+  const m=t.match(/^\s*(\d+)\s*[x×]?\s*(?=potion)/i)||t.match(/(?:[:x×(]\s*)(\d+)\s*\)?\s*$/i);
+  return {i,terning,antal:m?Number(m[1]):1,navn:t.match(/potions? of (?:greater |superior |supreme )?healing/i)[0]}; }).filter(x=>x&&x.antal>0);
+// Én potion væk fra udstyret: tallet tælles ned, og ved nul fjernes posten. Resten af teksten røres ikke.
+const drikEgen=(equip,i)=>{ const dele=String(equip||"").split(/([,\n])/), n=i*2, x=egnePotions(equip).find(p=>p.i===i); if(!x) return equip;
+  if(x.antal>1) dele[n]=dele[n].replace(new RegExp("\\b"+x.antal+"\\b"),String(x.antal-1));
+  else if(n+1<dele.length) dele.splice(n,2); else dele.splice(Math.max(0,n-1),2);
+  return dele.join(""); };
 // </potion-logic>
 let godsStop=[];
 const stopGods=()=>{ godsStop.forEach(f=>f()); godsStop=[]; };
@@ -953,25 +962,38 @@ function bindGods(load,save){
   stopGods();
   const el=$("#gods"); if(!el) return;
   const char=myChar(); let loot=[], brug=[], msg="";
-  if(skjultHelt(char)) return;   // genstande og potions hører til de almindelige helte
+  const skjult=skjultHelt(char);   // en skjult helt har kun sine egne potions, ikke gruppens genstande
+  let sd={};
   const tegn=()=>{
+    const egne=egnePotions(sd.equip), egneHtml=egne.length?`<h4>Potions i dit udstyr</h4><ul class="godsl">${egne.map(p=>`<li><span>${esc(p.navn)}${p.antal>1?` <b>× ${p.antal}</b>`:""}</span><button type="button" class="b small" data-egen="${p.i}">Drik (${p.terning})</button></li>`).join("")}</ul>`:"";
+    if(skjult){ el.innerHTML=egneHtml+`<div class="subtle" role="status">${esc(msg)}</div>`; return; }
     const mine=loot.filter(l=>l.owner===char&&restAntal(l,brug)!==0), faelles=loot.filter(l=>l.owner!==char&&potionTerning(l.item)&&restAntal(l,brug)>0);
     const raekke=l=>{ const n=restAntal(l,brug), t=potionTerning(l.item); return `<li><span><button type="button" class="linkbtn" data-opslag="${esc(l.item)}">${esc(l.item)}</button>${(n??l.qty)!=1&&(n??l.qty)?` <b>× ${esc(n??l.qty)}</b>`:""}${l.note?`<small>${esc(l.note)}</small>`:""}</span>${t&&n>0?`<button type="button" class="b small" data-drik="${esc(l.id)}">Drik (${t})</button>`:""}</li>`; };
-    el.innerHTML=`<h4>Genstande</h4>${mine.length?`<ul class="godsl">${mine.map(raekke).join("")}</ul>`:`<p class="subtle">Ingen genstande på dit navn under Skatte.</p>`}${faelles.length?`<h4>Fælles potions</h4><ul class="godsl">${faelles.map(raekke).join("")}</ul>`:""}<div class="subtle" role="status">${esc(msg)}</div>`;
+    el.innerHTML=egneHtml+`<h4>Genstande</h4>${mine.length?`<ul class="godsl">${mine.map(raekke).join("")}</ul>`:`<p class="subtle">Ingen genstande på dit navn under Skatte.</p>`}${faelles.length?`<h4>Fælles potions</h4><ul class="godsl">${faelles.map(raekke).join("")}</ul>`:""}<div class="subtle" role="status">${esc(msg)}</div>`;
   };
   const fejl=e=>console.warn("Genstande:",e.message);
-  godsStop=[onSnapshot(query(collection(db,"loot"),where("owner","in",[char,...SHARED])),s=>{ loot=s.docs.map(d=>({id:d.id,...d.data()})); tegn(); },fejl),
+  load().then(d=>{ sd=d||{}; tegn(); }).catch(fejl);
+  // heler og gemmer; bruges af begge slags potions
+  const heal=async(navn,r,aendret={})=>{ const d=await load(), max=Number(d.hpmax)||0, hp=Math.min(max||Infinity,Math.max(0,Number(d.hpcur)||0)+r.total);
+    await save({...d,...aendret,hpcur:hp,ds:{s:0,f:0}}); if(!skjult) await sendSlag(char,`${navn}: +${r.total} HP`,{total:r.total,text:r.text,nat:0}); };
+  godsStop=skjult?[]:[onSnapshot(query(collection(db,"loot"),where("owner","in",[char,...SHARED])),s=>{ loot=s.docs.map(d=>({id:d.id,...d.data()})); tegn(); },fejl),
     onSnapshot(collection(db,"brug"),s=>{ brug=s.docs.map(d=>({id:d.id,...d.data()})); tegn(); },fejl)];
   el.onclick=async e=>{
+    const eb=e.target.closest("[data-egen]");
+    if(eb){ const p=egnePotions(sd.equip).find(x=>x.i===Number(eb.dataset.egen)); if(!p||!confirm(`Drik ${p.navn}? Det er en Bonus Action.`)) return;
+      eb.disabled=true;
+      try{ const r=await slaaUdtryk(p.terning,p.navn); if(!r){ eb.disabled=false; return; }
+        const d=await load(), q=egnePotions(d.equip).find(x=>x.i===p.i&&x.terning===p.terning); if(!q) throw new Error("Potionen står der ikke mere.");
+        await heal(p.navn,r,{equip:drikEgen(d.equip,p.i)}); render();
+      }catch(err){ msg="Kunne ikke drikke den: "+err.message; eb.disabled=false; tegn(); }
+      return; }
     const b=e.target.closest("[data-drik]"); if(!b) return;
     const l=loot.find(x=>x.id===b.dataset.drik); if(!l||!confirm(`Drik ${l.item}? Det er en Bonus Action.`)) return;
     b.disabled=true;
     try{
       const r=await slaaUdtryk(potionTerning(l.item),l.item); if(!r){ b.disabled=false; return; }
       await addDoc(collection(db,"brug"),{loot:l.id,who:char,created:Date.now()});
-      const d=await load(), max=Number(d.hpmax)||0, hp=Math.min(max||Infinity,Math.max(0,Number(d.hpcur)||0)+r.total);
-      await save({...d,hpcur:hp,ds:{s:0,f:0}});
-      await sendSlag(char,`${l.item}: +${r.total} HP`,{total:r.total,text:r.text,nat:0});
+      await heal(l.item,r);
       render();
     }catch(err){ msg="Kunne ikke drikke den: "+err.message; b.disabled=false; tegn(); }
   };
