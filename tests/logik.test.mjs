@@ -258,3 +258,13 @@ test("Great Weapon Fighting: 1 og 2 tæller som 3", ()=>{
   assert.deepEqual(g({total:10,text:"2d6 [1, 4] + 5"}),{total:12,text:"2d6 [1, 4] + 5 · GWF +2"});
   assert.equal(g({total:9,text:"2d6 [3, 4] + 2"}).total,9);
 });
+
+test("det i hænderne bestemmer skaden", ()=>{
+  globalThis.lines=t=>String(t||"").split("\n").map(x=>x.trim()).filter(Boolean);
+  const {haandAngreb:h}=blok("udstyr","haandAngreb"), atk="Longsword | +5 | 1d8+3 slashing\nShortsword | +5 | 1d6+3\nScimitar | +5 | 1d6+3";
+  assert.equal(h({atk,haand:{h:"Longsword",a:"to"}})[0].skade,"1d10+3 slashing");
+  assert.equal(h({atk,haand:{h:"Longsword",a:"skjold"},feats:"Dueling: x"})[0].skade,"1d8+5 slashing");
+  assert.equal(h({atk,haand:{h:"Shortsword",a:"Scimitar"},feats:"Dueling"})[1].uden,true);
+  assert.equal(h({atk,haand:{h:"Shortsword",a:"Scimitar"},feats:"Dueling"})[0].skade,"1d6+3");
+  assert.equal(h({atk})[0].skade,"1d8+3 slashing");
+});

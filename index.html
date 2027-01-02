@@ -200,7 +200,7 @@
   .box.session{margin-bottom:10px} .session .row{align-items:center} .session table{width:100%}
   .box.svaer{text-align:center} .xpbar{height:10px;border:1px solid var(--gold);border-radius:6px;overflow:hidden;margin:6px auto;max-width:420px} .xpbar i{display:block;height:100%;background:var(--gold)} .xpbar.over i{background:var(--mar-d)}
   details.stat .pre{white-space:pre-wrap}
-  .box.konc{border-color:var(--mar-d);text-align:center} .udenmod{display:inline-flex;align-items:center;gap:6px;margin:6px 0 0;font-size:.9rem} .udenmod input{width:auto;margin:0} .angrebvalg{display:flex;flex-wrap:wrap;gap:0 16px;justify-content:center} #maald small{font-size:.75rem} .dndcols{display:grid;grid-template-columns:minmax(200px,1fr) 2fr;gap:18px;align-items:start} .dndcols>div{min-width:0} .cs.dnd .cols{grid-template-columns:1fr} #mitsheet{margin-top:14px}
+  .box.konc{border-color:var(--mar-d);text-align:center} .udenmod{display:inline-flex;align-items:center;gap:6px;margin:6px 0 0;font-size:.9rem} .udenmod input{width:auto;margin:0} .angrebvalg{display:flex;flex-wrap:wrap;gap:0 16px;justify-content:center} #maald small{font-size:.75rem} .dndcols{display:grid;grid-template-columns:minmax(200px,1fr) 2fr;gap:18px;align-items:start} .dndcols>div{min-width:0} .cs.dnd .cols{grid-template-columns:1fr} #mitsheet{margin-top:14px} .haand{display:flex;flex-wrap:wrap;gap:6px 16px;margin-bottom:8px} .haand label{display:inline-flex;align-items:center;gap:6px;margin:0} .haand select{width:auto;margin:0} .cs tr.vaek{opacity:.55} 
   .cs.dnd .top{gap:12px;margin-bottom:8px} .cs.dnd .top .portraet{width:74px} .cs.dnd .top h3{font-size:1.8rem} .cs.dnd .medaljer{padding:8px 0;gap:4px} .cs.dnd .medalje span{margin-bottom:2px;font-size:.85rem} .cs.dnd .medalje .ring{width:62px;height:62px;font-size:1.1rem} .cs.dnd .skjold{zoom:.72} .cs.dnd .flaske{zoom:.65} .cs.dnd .skilt{min-height:0;border-width:10px;border-image-width:10px;padding:4px 2px}
   @media(max-width:700px){.dndcols{grid-template-columns:1fr}.dndv{order:2}} details.stat{text-align:left;white-space:normal;max-width:320px} details.stat[open]{min-width:280px}
   /* terningslag inde i statblokken er små knapper i teksten, ikke store billedknapper */
@@ -1075,8 +1075,9 @@ function bindSlag(rod,load){
     const evne=ABS.find(([k,n])=>navn===n+" save"), type=b.dataset.angreb!==undefined?"angreb":evne?"save:"+evne[0]:navn==="Initiativ"?"init":"check";
     const r=await heltSlag(myChar(),navn,Number(b.dataset.bonus),type,d); if(r&&b.dataset.angreb!==undefined) kritKlar=r.nat===20?myChar()+b.dataset.angreb:""; });
   rod.querySelectorAll("[data-skade]").forEach(b=>b.onclick=async()=>{ const vaaben=b.dataset.vaaben, krit=kritKlar===myChar()+vaaben;
-    const uden=rod.querySelector("[data-udenmod]"), savage=rod.querySelector("[data-savage]"), gwf=!!rod.querySelector("[data-gwf]")?.checked&&GWFVAABEN.test(vaaben);
-    const navn=`${vaaben}: skade${uden?.checked?" uden modifier":""}${krit?" (kritisk)":""}`, udtryk=skadeUdtryk(b.dataset.skade,krit,uden?.checked);
+    const uden=rod.querySelector("[data-udenmod]"), savage=rod.querySelector("[data-savage]"), gwf=!!rod.querySelector("[data-gwf]")?.checked&&(b.dataset.to!==undefined?b.dataset.to==="1":GWFVAABEN.test(vaaben));
+    const udenMod=!!uden?.checked||b.dataset.uden!==undefined;
+    const navn=`${vaaben}: skade${udenMod?" uden modifier":""}${krit?" (kritisk)":""}`, udtryk=skadeUdtryk(b.dataset.skade,krit,udenMod);
     const slag=async()=>{ const r=await slaaUdtryk(udtryk,navn+(gwf&&fysisk()?" (skriv 3 for hver 1'er og 2'er)":"")); return r&&gwf?gwfRet(r):r; };
     let r=await slag(); if(!r) return;
     if(savage?.checked){ const igen=await slag(); if(!igen) return; const valgt=await vaelgSkade("Savage Attacker",[r,igen]); r={...valgt,text:`${valgt.text} · Savage Attacker (${r.total} eller ${igen.total})`}; savage.checked=false; }
@@ -1088,6 +1089,7 @@ function bindArk(load,save){
   document.querySelectorAll("[data-spell]").forEach(b=>b.onclick=()=>visSpell(b.dataset.spell,load));
   const m=$("#smode"); if(m) m.onchange=()=>slagMode=m.value;
   bindSlag(document,load);
+  document.querySelectorAll("[data-haand]").forEach(v=>v.onchange=async()=>{ const d=await load(), k=v.dataset.haand; await save({...d,haand:k==="h"?{h:v.value,a:""}:{h:d.haand?.h||"",a:v.value}}); tegnIgen(); });
   document.querySelectorAll("[data-prep]").forEach(c=>c.onchange=async()=>{ const d=await load(), set=new Set(forberedte(d)); c.checked?set.add(c.dataset.prep):set.delete(c.dataset.prep); await save({...d,prep:[...set]}); tegnIgen(); });
   document.querySelectorAll("[data-ds]").forEach(c=>c.onchange=async()=>{ const d=await load(), n=Number(c.dataset.n); dsMsg=""; await save({...d,ds:{...(d.ds||{s:0,f:0}),[c.dataset.ds]:c.checked?n:n-1}}); tegnIgen(); });
   const r=$("#dsroll"); if(r) r.onclick=async()=>{ r.disabled=true; const d=await load(), n=fysisk()?(await spoergTerninger("Dødssave",[{l:"d20",min:1,max:20}]))?.[0]:1+Math.floor(Math.random()*20); if(!n){ r.disabled=false; return; }
@@ -1118,7 +1120,35 @@ function vaelgSkade(navn,slag){
     document.body.appendChild(el); el.showModal();
   });
 }
-const angrebRaekker=d=>lines(d.atk).map(l=>l.split("|").map(s=>s.trim())).map(a=>`<tr><td>${esc(a[0])}</td><td>${/^[+-]?\d+$/.test(a[1]||"")?`<button type="button" class="b small" data-slag="${esc(a[0])}: angreb" data-bonus="${Number(a[1])}" data-angreb="${esc(a[0])}">${esc(a[1])}</button>`:esc(a[1]||"")}</td><td>${skadeUdtryk(a[2])?`<button type="button" class="b small red" data-skade="${esc(a[2])}" data-vaaben="${esc(a[0])}">${esc(a[2])}</button>`:esc(a[2]||"")}</td></tr>`).join("");
+// <udstyr-logic>
+// Det, helten har i hænderne, bestemmer skaden (PHB 2024: Versatile, to våben, Dueling, Great Weapon Fighting)
+function vaabenType(navn){
+  const n=String(navn).toLowerCase(), v=[["longsword",8,10],["battle ?axe",8,10],["war ?hammer",8,10],["war ?pick",8,10],["trident",8,10],["quarterstaff",6,8],["spear",6,8]].find(x=>new RegExp(x[0]).test(n));
+  const skyd=/bow|crossbow|sling|dart|blowgun|musket|pistol/.test(n), haandbue=/hand crossbow/.test(n);
+  return {to:/great ?sword|great ?axe|great ?club|maul|glaive|halberd|pike|lance|long ?bow|short ?bow|crossbow|musket/.test(n)&&!haandbue,vers:v?[v[1],v[2]]:null,let:/dagger|short ?sword|scimitar|hand ?axe|light hammer|sickle|club(?!.*great)|hand crossbow/.test(n)&&!/great ?club/.test(n),naer:!skyd};
+}
+const angrebListe=d=>lines(d.atk).map(l=>l.split("|").map(s=>s.trim())).map(a=>({navn:a[0],bonus:a[1]||"",skade:a[2]||""}));
+// Rækkerne: først det i hænderne (med rettet skade), derefter resten. d.haand = {h: våben, a: ""|"to"|"skjold"|våben}
+function haandAngreb(d){
+  const L=angrebListe(d), h=L.find(x=>x.navn===d.haand?.h);
+  if(!h) return L.map(x=>({...x,i:null}));
+  const T=vaabenType(h.navn), f=String(d.feats||""), a=d.haand.a||"", anden=!T.to&&a&&a!=="to"&&a!=="skjold"?L.find(x=>x.navn===a):null, to=T.to||(a==="to"&&!!T.vers);
+  let skade=h.skade;
+  if(T.vers) skade=skade.replace(new RegExp(`(\\d*)d(${T.vers[0]}|${T.vers[1]})(?!\\d)`),(x,n)=>`${n||1}d${T.vers[to?1:0]}`);
+  if(/Dueling/i.test(f)&&T.naer&&!to&&!anden) skade=skade.replace(/\d*d\d+(\s*\+\s*\d+)?/,x=>{ const m=x.match(/^(.*?)\s*\+\s*(\d+)$/); return m?`${m[1]}+${Number(m[2])+2}`:x+"+2"; });
+  const ud=[{...h,skade,i:"haand",to}];
+  if(anden) ud.push({...anden,navn:anden.navn+" (anden hånd)",i:"anden",uden:!/Two-Weapon Fighting/i.test(f)});
+  return [...ud,...L.filter(x=>x!==h&&x!==anden).map(x=>({...x,i:null}))];
+}
+// </udstyr-logic>
+function haandHtml(d){
+  const L=angrebListe(d).filter(x=>x.navn); if(!L.length) return "";
+  const h=d.haand?.h||"", T=h?vaabenType(h):null, a=d.haand?.a||"", o=(v,t,valgt)=>`<option value="${esc(v)}" ${v===valgt?"selected":""}>${esc(t)}</option>`;
+  const andre=T?[["","Fri"],...(T.vers?[["to","Begge hænder på våbnet"]]:[]),["skjold","Skjold"],...(T.let?L.filter(x=>vaabenType(x.navn).let).map(x=>[x.navn,x.navn]):[])]:[];
+  return `<div class="haand"><label>I hånden <select data-haand="h">${o("","Vælg våben",h)}${L.map(x=>o(x.navn,x.navn,h)).join("")}</select></label>${T?`<label>Anden hånd ${T.to?`<select disabled><option>Tohåndsvåben</option></select>`:`<select data-haand="a">${andre.map(([v,t])=>o(v,t,a)).join("")}</select>`}</label>`:""}</div>`;
+}
+const angrebRaekker=d=>{ const L=haandAngreb(d), holdt=L.some(x=>x.i);
+  return L.map((x,n)=>`${holdt&&!x.i&&(n===0||L[n-1].i)?`<tr class="vaek"><td colspan="3">Ikke i hånden</td></tr>`:""}<tr class="${holdt&&!x.i?"vaek":""}"><td>${esc(x.navn)}</td><td>${/^[+-]?\d+$/.test(x.bonus)?`<button type="button" class="b small" data-slag="${esc(x.navn)}: angreb" data-bonus="${Number(x.bonus)}" data-angreb="${esc(x.navn)}">${esc(x.bonus)}</button>`:esc(x.bonus)}</td><td>${skadeUdtryk(x.skade)?`<button type="button" class="b small red" data-skade="${esc(x.skade)}" data-vaaben="${esc(x.navn)}"${x.uden?" data-uden":""}${x.i?` data-to="${x.to?1:0}"`:""}>${esc(x.uden?skadeUdtryk(x.skade,false,true):x.skade)}</button>`:esc(x.skade)}</td></tr>`).join(""); };
 function sheetView(d,kamp){
   const ab=d.ab||{}, pb=Number(d.prof||2), sv=d.sv||[], sk=d.sk||[], ex=d.ex||[];
   const fb=(k,a)=>faerdMod(d,k,a);
@@ -1150,7 +1180,7 @@ function sheetView(d,kamp){
   ${tilstandHtml(d)}
   <div class="tilst" id="tilst" data-char="${esc(myChar())}"></div>
   <div class="row terning"><label for="smode">Næste d20-slag</label><select id="smode" style="width:auto">${[["","Normalt"],["adv","Fordel"],["dis","Ulempe"]].map(([v,l])=>`<option value="${v}" ${v===slagMode?"selected":""}>${l}</option>`).join("")}</select></div>`;
-  const kampDel=`<div class="cols"><div><h4>Angreb</h4>${atk?`<div class="tw"><table><tr><th>Navn</th><th>Bonus</th><th>Skade</th></tr>${atk}</table></div>${angrebValg(d)}`:"<div class=subtle>Ingen</div>"}${mestringHtml(d)}</div>
+  const kampDel=`<div class="cols"><div><h4>Angreb</h4>${haandHtml(d)}${atk?`<div class="tw"><table><tr><th>Navn</th><th>Bonus</th><th>Skade</th></tr>${atk}</table></div>${angrebValg(d)}`:"<div class=subtle>Ingen</div>"}${mestringHtml(d)}</div>
       <div>${resHtml(d)}${manglerRes(d)!==null?`<div class="row" style="margin-bottom:8px"><button class="b small" type="button" id="hentres">${d.res?"Opdatér klassens ressourcer":"Tilføj klassens ressourcer"}</button></div>`:""}${tidHtml(d)}${hvilHtml(d)}</div></div>
       <div class="box terning"><p class="subtle">Tryk på en evne, et save, en færdighed eller et angreb for at slå. Hele gruppen ser slaget.</p>${slagHtml()}</div>`;
   const magiDel=slots||lines(d.spells).length||d.spab?`<h4>Besværgelser${(t=>t?` (${t})`:"")([d.spab&&esc(d.spab),d.spdc&&"DC "+esc(d.spdc),d.spatk&&"angreb "+esc(d.spatk)].filter(Boolean).join(", "))}</h4>${slots?`<ul>${slots}</ul>`:""}${spellsHtml(d)}`:"";
