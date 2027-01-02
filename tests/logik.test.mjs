@@ -252,3 +252,9 @@ test("skade uden modifier fjerner kun det faste plus", ()=>{
   assert.equal(u("1d4 - 1",false,true),"1d4-1");
   assert.equal(u("1d6+3",false,false),"1d6+3");
 });
+
+test("Great Weapon Fighting: 1 og 2 tæller som 3", ()=>{
+  const {gwfRet:g}=blok("dice","gwfRet");
+  assert.deepEqual(g({total:10,text:"2d6 [1, 4] + 5"}),{total:12,text:"2d6 [1, 4] + 5 · GWF +2"});
+  assert.equal(g({total:9,text:"2d6 [3, 4] + 2"}).total,9);
+});

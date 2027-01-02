@@ -200,7 +200,7 @@
   .box.session{margin-bottom:10px} .session .row{align-items:center} .session table{width:100%}
   .box.svaer{text-align:center} .xpbar{height:10px;border:1px solid var(--gold);border-radius:6px;overflow:hidden;margin:6px auto;max-width:420px} .xpbar i{display:block;height:100%;background:var(--gold)} .xpbar.over i{background:var(--mar-d)}
   details.stat .pre{white-space:pre-wrap}
-  .box.konc{border-color:var(--mar-d);text-align:center} .udenmod{display:inline-flex;align-items:center;gap:6px;margin:6px 0 0;font-size:.9rem} .udenmod input{width:auto;margin:0} .box.angreb{margin-bottom:10px} .box.angreb h4{margin:0 0 4px} .box.angreb table{width:100%} details.stat{text-align:left;white-space:normal;max-width:320px} details.stat[open]{min-width:280px}
+  .box.konc{border-color:var(--mar-d);text-align:center} .udenmod{display:inline-flex;align-items:center;gap:6px;margin:6px 0 0;font-size:.9rem} .udenmod input{width:auto;margin:0} .angrebvalg{display:flex;flex-wrap:wrap;gap:0 16px;justify-content:center} #maald small{font-size:.75rem} .box.angreb{margin-bottom:10px} .box.angreb h4{margin:0 0 4px} .box.angreb table{width:100%} details.stat{text-align:left;white-space:normal;max-width:320px} details.stat[open]{min-width:280px}
   /* terningslag inde i statblokken er små knapper i teksten, ikke store billedknapper */
   details.stat .pre button.b,details.stat .pre button.b.small{border:1px solid #c9a66b;border-image:none;border-radius:4px;background:var(--mar);color:#fbeecb;padding:0 5px;margin:1px;font-size:.95em;line-height:1.35;filter:none;text-shadow:none}
   details.stat .pre button.b.red{background:#3b2a20}
@@ -1072,8 +1072,13 @@ function bindSlag(rod,load){
   rod.querySelectorAll("[data-slag]").forEach(b=>b.onclick=async()=>{ const d=await load(), navn=b.dataset.slag;
     const evne=ABS.find(([k,n])=>navn===n+" save"), type=b.dataset.angreb!==undefined?"angreb":evne?"save:"+evne[0]:navn==="Initiativ"?"init":"check";
     const r=await heltSlag(myChar(),navn,Number(b.dataset.bonus),type,d); if(r&&b.dataset.angreb!==undefined) kritKlar=r.nat===20?myChar()+b.dataset.angreb:""; });
-  rod.querySelectorAll("[data-skade]").forEach(b=>b.onclick=async()=>{ const krit=kritKlar===myChar()+b.dataset.vaaben, boks=rod.querySelector("[data-udenmod]"), uden=!!boks?.checked, navn=`${b.dataset.vaaben}: skade${uden?" uden modifier":""}${krit?" (kritisk)":""}`, r=await slaaUdtryk(skadeUdtryk(b.dataset.skade,krit,uden),navn); if(!r) return;
-    if(boks) boks.checked=false;
+  rod.querySelectorAll("[data-skade]").forEach(b=>b.onclick=async()=>{ const vaaben=b.dataset.vaaben, krit=kritKlar===myChar()+vaaben;
+    const uden=rod.querySelector("[data-udenmod]"), savage=rod.querySelector("[data-savage]"), gwf=!!rod.querySelector("[data-gwf]")?.checked&&GWFVAABEN.test(vaaben);
+    const navn=`${vaaben}: skade${uden?.checked?" uden modifier":""}${krit?" (kritisk)":""}`, udtryk=skadeUdtryk(b.dataset.skade,krit,uden?.checked);
+    const slag=async()=>{ const r=await slaaUdtryk(udtryk,navn+(gwf&&fysisk()?" (skriv 3 for hver 1'er og 2'er)":"")); return r&&gwf?gwfRet(r):r; };
+    let r=await slag(); if(!r) return;
+    if(savage?.checked){ const igen=await slag(); if(!igen) return; const valgt=await vaelgSkade("Savage Attacker",[r,igen]); r={...valgt,text:`${valgt.text} · Savage Attacker (${r.total} eller ${igen.total})`}; savage.checked=false; }
+    if(uden) uden.checked=false;
     kritKlar=""; await sendSkade(myChar(),navn,{total:Math.max(0,r.total),text:r.text,nat:0}); });
 }
 function bindArk(load,save){
@@ -1097,7 +1102,20 @@ function arkHtml(dele){
 document.addEventListener("click",e=>{ const b=e.target.closest("[data-ark]"); if(!b) return; arkFane=b.dataset.ark;
   document.querySelectorAll("[data-ark]").forEach(x=>{ x.classList.toggle("on",x===b); x.setAttribute("aria-pressed",x===b); });
   document.querySelectorAll("[data-arkdel]").forEach(x=>x.hidden=x.dataset.arkdel!==arkFane); });
-const udenModHtml='<label class="udenmod"><input type="checkbox" data-udenmod> Næste skade uden modifier</label>';
+// Valg til næste skadesslag; feats fra sheetet giver deres eget flueben
+function angrebValg(d){
+  const f=String(d.feats||""), valg=(attr,tekst,paa)=>`<label class="udenmod"><input type="checkbox" ${attr}${paa?" checked":""}> ${tekst}</label>`;
+  return `<div class="angrebvalg">${/Savage Attacker/i.test(f)?valg("data-savage","Savage Attacker: slå to gange og vælg"):""}${/Great Weapon Fighting/i.test(f)?valg("data-gwf","Great Weapon Fighting: 1 og 2 tæller 3",true):""}${valg("data-udenmod","Næste skade uden modifier")}</div>`;
+}
+const GWFVAABEN=/great ?sword|great ?axe|maul|glaive|halberd|pike|lance|trident|long ?sword|battle ?axe|war ?hammer|quarterstaff|spear/i;   // to hænder eller versatile
+function vaelgSkade(navn,slag){
+  return new Promise(res=>{
+    const el=document.createElement("dialog"); el.id="maald";
+    el.innerHTML=`<form method="dialog" class="f"><h3>${esc(navn)}: hvilket slag bruger du?</h3><div class="maalvalg">${slag.map((r,i)=>`<button class="b" value="${i}">${r.total}<br><small>${esc(r.text)}</small></button>`).join("")}</div></form>`;
+    el.onclose=()=>{ const v=Number(el.returnValue)||0; el.remove(); res(slag[v]); };
+    document.body.appendChild(el); el.showModal();
+  });
+}
 const angrebRaekker=d=>lines(d.atk).map(l=>l.split("|").map(s=>s.trim())).map(a=>`<tr><td>${esc(a[0])}</td><td>${/^[+-]?\d+$/.test(a[1]||"")?`<button type="button" class="b small" data-slag="${esc(a[0])}: angreb" data-bonus="${Number(a[1])}" data-angreb="${esc(a[0])}">${esc(a[1])}</button>`:esc(a[1]||"")}</td><td>${skadeUdtryk(a[2])?`<button type="button" class="b small red" data-skade="${esc(a[2])}" data-vaaben="${esc(a[0])}">${esc(a[2])}</button>`:esc(a[2]||"")}</td></tr>`).join("");
 function sheetView(d){
   const ab=d.ab||{}, pb=Number(d.prof||2), sv=d.sv||[], sk=d.sk||[], ex=d.ex||[];
@@ -1132,7 +1150,7 @@ function sheetView(d){
   <div class="tilst" id="tilst" data-char="${esc(myChar())}"></div>
   <div class="row terning"><label for="smode">Næste d20-slag</label><select id="smode" style="width:auto">${[["","Normalt"],["adv","Fordel"],["dis","Ulempe"]].map(([v,l])=>`<option value="${v}" ${v===slagMode?"selected":""}>${l}</option>`).join("")}</select></div>
   ${arkHtml([
-    ["kamp","Kamp",`<div class="cols"><div><h4>Angreb</h4>${atk?`<div class="tw"><table><tr><th>Navn</th><th>Bonus</th><th>Skade</th></tr>${atk}</table></div>${udenModHtml}`:"<div class=subtle>Ingen</div>"}${mestringHtml(d)}</div>
+    ["kamp","Kamp",`<div class="cols"><div><h4>Angreb</h4>${atk?`<div class="tw"><table><tr><th>Navn</th><th>Bonus</th><th>Skade</th></tr>${atk}</table></div>${angrebValg(d)}`:"<div class=subtle>Ingen</div>"}${mestringHtml(d)}</div>
       <div>${resHtml(d)}${manglerRes(d)!==null?`<div class="row" style="margin-bottom:8px"><button class="b small" type="button" id="hentres">${d.res?"Opdatér klassens ressourcer":"Tilføj klassens ressourcer"}</button></div>`:""}${tidHtml(d)}${hvilHtml(d)}</div></div>
       <div class="box terning"><p class="subtle">Tryk på en evne, et save, en færdighed eller et angreb for at slå. Hele gruppen ser slaget.</p>${slagHtml()}</div>`],
     ["faerd","Færdigheder",`<div class="medaljer">${abil}</div><div class="cols"><div><h4>Saving throws</h4><ul>${saves}</ul><h4>Færdigheder</h4><ul>${skills}</ul></div>
@@ -2481,7 +2499,7 @@ bind.kamp=()=>{
   let mig=myChar(), angrebStop=()=>{};
   if(mig) angrebStop=onSnapshot(doc(db,"characters",mig),s=>{ const el=$("#mineangreb"), d=s.exists()&&s.data().sd; if(!el||!d) return;
     const r=angrebRaekker(d), sa=parseInt(d.spatk,10);
-    el.innerHTML=r||Number.isFinite(sa)?`<div class="box angreb"><h4>Mine angreb</h4><div class="trw"><table>${r}${Number.isFinite(sa)?`<tr><td>Spell attack</td><td><button type="button" class="b small" data-slag="Spell attack" data-bonus="${sa}">${sg(sa)}</button></td><td></td></tr>`:""}</table></div>${r?udenModHtml:""}</div>`:"";
+    el.innerHTML=r||Number.isFinite(sa)?`<div class="box angreb"><h4>Mine angreb</h4><div class="trw"><table>${r}${Number.isFinite(sa)?`<tr><td>Spell attack</td><td><button type="button" class="b small" data-slag="Spell attack" data-bonus="${sa}">${sg(sa)}</button></td><td></td></tr>`:""}</table></div>${r?angrebValg(d):""}</div>`:"";
     bindSlag(el,async()=>(await getDoc(doc(db,"characters",mig))).data().sd); },e=>console.warn("Angreb:",e.message));
   const kortStop=bindKort(false), liveStop=onSnapshot(doc(db,"live","current"),s=>{ const el=$("#live"); if(el) el.innerHTML=liveHtml(s.exists()?s.data():null); },
     e=>{ const el=$("#live"); if(el) el.innerHTML=`<div class="box">Kunne ikke hente kampen: ${esc(e.message)}</div>`; });
@@ -2546,6 +2564,11 @@ function d20Slag(bonus,mode,udm,rnd=Math.random){
 const skadeUdtryk=(t,krit,udenMod)=>{ const m=String(t||"").replace(/\s+/g,"").match(/\d*d\d+([+-](\d*d\d+|\d+))*/i); if(!m) return "";
   const u=udenMod?m[0].replace(/\+\d+(?![\dd])/gi,""):m[0];   // fx det ekstra angreb med to våben
   return krit?u.replace(/(\d*)d(\d+)/gi,(x,n,f)=>`${2*(Number(n)||1)}d${f}`):u; };
+// Great Weapon Fighting (2024): 1 og 2 på skadesterningen tæller som 3
+function gwfRet(r){
+  let ekstra=0; for(const m of String(r.text).matchAll(/\d+d\d+ \[([\d, ]+)\]/g)) for(const v of m[1].split(",").map(Number)) if(v<3) ekstra+=3-v;
+  return ekstra?{...r,total:r.total+ekstra,text:`${r.text} · GWF +${ekstra}`}:r;
+}
 // Tilstande (5.5E) og hvad de gør ved ens egne d20-slag. type: check, init, angreb eller save:<evne>
 const ULEMPE={angreb:["Bange","Blind","Fastholdt","Forgiftet","Liggende"],check:["Bange","Forgiftet"],init:["Bange","Forgiftet","Uarbejdsdygtig","Lammet","Forstenet","Bedøvet","Bevidstløs"],"save:dex":["Fastholdt"]};
 const FORDEL={angreb:["Usynlig"],init:["Usynlig"]};
