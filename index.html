@@ -200,7 +200,7 @@
   .box.session{margin-bottom:10px} .session .row{align-items:center} .session table{width:100%}
   .box.svaer{text-align:center} .xpbar{height:10px;border:1px solid var(--gold);border-radius:6px;overflow:hidden;margin:6px auto;max-width:420px} .xpbar i{display:block;height:100%;background:var(--gold)} .xpbar.over i{background:var(--mar-d)}
   details.stat .pre{white-space:pre-wrap}
-  .box.konc{border-color:var(--mar-d);text-align:center} details.stat{text-align:left;white-space:normal;max-width:320px} details.stat[open]{min-width:280px}
+  .box.konc{border-color:var(--mar-d);text-align:center} .box.angreb{margin-bottom:10px} .box.angreb h4{margin:0 0 4px} .box.angreb table{width:100%} details.stat{text-align:left;white-space:normal;max-width:320px} details.stat[open]{min-width:280px}
   /* terningslag inde i statblokken er små knapper i teksten, ikke store billedknapper */
   details.stat .pre button.b,details.stat .pre button.b.small{border:1px solid #c9a66b;border-image:none;border-radius:4px;background:var(--mar);color:#fbeecb;padding:0 5px;margin:1px;font-size:.95em;line-height:1.35;filter:none;text-shadow:none}
   details.stat .pre button.b.red{background:#3b2a20}
@@ -1067,15 +1067,19 @@ async function visSpell(navn,load){
 document.addEventListener("click",e=>{ document.querySelectorAll(".menu[open]").forEach(m=>{ if(!m.contains(e.target)) m.open=false; }); });
 // data-opslag uden for sheetet (Skatte, Spilbord, genstandslisten)
 document.addEventListener("click",e=>{ const b=e.target.closest("[data-opslag]"); if(b) visSpell(b.dataset.opslag); });
+// Angreb og skade (og d20-slag) på sheetet og under Kamp
+function bindSlag(rod,load){
+  rod.querySelectorAll("[data-slag]").forEach(b=>b.onclick=async()=>{ const d=await load(), navn=b.dataset.slag;
+    const evne=ABS.find(([k,n])=>navn===n+" save"), type=b.dataset.angreb!==undefined?"angreb":evne?"save:"+evne[0]:navn==="Initiativ"?"init":"check";
+    const r=await heltSlag(myChar(),navn,Number(b.dataset.bonus),type,d); if(r&&b.dataset.angreb!==undefined) kritKlar=r.nat===20?myChar()+b.dataset.angreb:""; });
+  rod.querySelectorAll("[data-skade]").forEach(b=>b.onclick=async()=>{ const krit=kritKlar===myChar()+b.dataset.vaaben, r=await slaaUdtryk(skadeUdtryk(b.dataset.skade,krit),`${b.dataset.vaaben}: skade${krit?" (kritisk)":""}`); if(!r) return;
+    kritKlar=""; await sendSkade(myChar(),`${b.dataset.vaaben}: skade${krit?" (kritisk)":""}`,{total:Math.max(0,r.total),text:r.text,nat:0}); });
+}
 function bindArk(load,save){
   bindTilst(load,save); bindGods(load,save); bindTid(load,save);
   document.querySelectorAll("[data-spell]").forEach(b=>b.onclick=()=>visSpell(b.dataset.spell,load));
   const m=$("#smode"); if(m) m.onchange=()=>slagMode=m.value;
-  document.querySelectorAll("[data-slag]").forEach(b=>b.onclick=async()=>{ const d=await load(), navn=b.dataset.slag;
-    const evne=ABS.find(([k,n])=>navn===n+" save"), type=b.dataset.angreb!==undefined?"angreb":evne?"save:"+evne[0]:navn==="Initiativ"?"init":"check";
-    const r=await heltSlag(myChar(),navn,Number(b.dataset.bonus),type,d); if(r&&b.dataset.angreb!==undefined) kritKlar=r.nat===20?myChar()+b.dataset.angreb:""; });
-  document.querySelectorAll("[data-skade]").forEach(b=>b.onclick=async()=>{ const krit=kritKlar===myChar()+b.dataset.vaaben, r=await slaaUdtryk(skadeUdtryk(b.dataset.skade,krit),`${b.dataset.vaaben}: skade${krit?" (kritisk)":""}`); if(!r) return;
-    kritKlar=""; await sendSkade(myChar(),`${b.dataset.vaaben}: skade${krit?" (kritisk)":""}`,{total:Math.max(0,r.total),text:r.text,nat:0}); });
+  bindSlag(document,load);
   document.querySelectorAll("[data-prep]").forEach(c=>c.onchange=async()=>{ const d=await load(), set=new Set(forberedte(d)); c.checked?set.add(c.dataset.prep):set.delete(c.dataset.prep); await save({...d,prep:[...set]}); render(); });
   document.querySelectorAll("[data-ds]").forEach(c=>c.onchange=async()=>{ const d=await load(), n=Number(c.dataset.n); dsMsg=""; await save({...d,ds:{...(d.ds||{s:0,f:0}),[c.dataset.ds]:c.checked?n:n-1}}); render(); });
   const r=$("#dsroll"); if(r) r.onclick=async()=>{ r.disabled=true; const d=await load(), n=fysisk()?(await spoergTerninger("Dødssave",[{l:"d20",min:1,max:20}]))?.[0]:1+Math.floor(Math.random()*20); if(!n){ r.disabled=false; return; }
@@ -1092,6 +1096,7 @@ function arkHtml(dele){
 document.addEventListener("click",e=>{ const b=e.target.closest("[data-ark]"); if(!b) return; arkFane=b.dataset.ark;
   document.querySelectorAll("[data-ark]").forEach(x=>{ x.classList.toggle("on",x===b); x.setAttribute("aria-pressed",x===b); });
   document.querySelectorAll("[data-arkdel]").forEach(x=>x.hidden=x.dataset.arkdel!==arkFane); });
+const angrebRaekker=d=>lines(d.atk).map(l=>l.split("|").map(s=>s.trim())).map(a=>`<tr><td>${esc(a[0])}</td><td>${/^[+-]?\d+$/.test(a[1]||"")?`<button type="button" class="b small" data-slag="${esc(a[0])}: angreb" data-bonus="${Number(a[1])}" data-angreb="${esc(a[0])}">${esc(a[1])}</button>`:esc(a[1]||"")}</td><td>${skadeUdtryk(a[2])?`<button type="button" class="b small red" data-skade="${esc(a[2])}" data-vaaben="${esc(a[0])}">${esc(a[2])}</button>`:esc(a[2]||"")}</td></tr>`).join("");
 function sheetView(d){
   const ab=d.ab||{}, pb=Number(d.prof||2), sv=d.sv||[], sk=d.sk||[], ex=d.ex||[];
   const fb=(k,a)=>faerdMod(d,k,a);
@@ -1102,7 +1107,7 @@ function sheetView(d){
   const saves=ABS.map(([k,n])=>`<li>${rk(n+" save",amod(ab[k])+(sv.includes(k)?pb:0),`<span>${mk(sv.includes(k))}${n}</span><b>${sg(amod(ab[k])+(sv.includes(k)?pb:0))}</b>`)}</li>`).join("");
   const skills=SKILLS.map(([k,n,a])=>`<li>${rk(n,fb(k,a),`<span>${mk(sk.includes(k))}${n} <small>(${a.toUpperCase()}${ex.includes(k)?", expertise":""})</small></span><b>${sg(fb(k,a))}</b>`)}</li>`).join("");
   const pp=10+fb("perception","wis");
-  const atk=lines(d.atk).map(l=>l.split("|").map(s=>s.trim())).map(a=>`<tr><td>${esc(a[0])}</td><td>${/^[+-]?\d+$/.test(a[1]||"")?`<button type="button" class="b small" data-slag="${esc(a[0])}: angreb" data-bonus="${Number(a[1])}" data-angreb="${esc(a[0])}">${esc(a[1])}</button>`:esc(a[1]||"")}</td><td>${skadeUdtryk(a[2])?`<button type="button" class="b small red" data-skade="${esc(a[2])}" data-vaaben="${esc(a[0])}">${esc(a[2])}</button>`:esc(a[2]||"")}</td></tr>`).join("");
+  const atk=angrebRaekker(d);
   const slots=lines(d.slots).map(l=>l.split("|").map(s=>s.trim())).map((a,i)=>`<li><span>Niveau ${esc(a[0])}</span><span><input type="number" class="slotu" data-i="${i}" value="${esc(a[2]||0)}" style="width:60px;display:inline-block"> brugt af ${esc(a[1])}</span></li>`).join("");
   const feats=lines(d.feats).map(l=>`<li>${esc(l)}</li>`).join("");
   return `<div class="cs">
@@ -2461,7 +2466,7 @@ function liveHtml(L,me=myChar()){
     (yours?`<div class="turnbox">${portraet(me,"mid")}Det er din tur!</div>`:cur?`<p class="subtle">Tur nu: ${esc(cur.name)}</p>`:"")+
     `<div class="trw live"><table><tr><th></th><th>Init</th><th>Navn</th><th>Helbred</th><th>Tilstande</th></tr>${rows}</table></div>`;
 }
-VIEWS.kamp=async()=>`<h2>Kamp</h2>${dmPicker()}<p class="subtle">Rækkefølgen opdateres live, mens din DM styrer kampen.</p>${myChar()?`<div class="row" style="margin-bottom:10px"><button type="button" class="b red" id="slaginit">Slå initiativ</button> <span id="initsvar" role="status" class="subtle"></span></div>`:""}<div id="kort"><div id="kbane"></div></div><div id="live"><div class="box">Indlæser ...</div></div><h3>Gruppens slag</h3>${slagHtml()}`;
+VIEWS.kamp=async()=>`<h2>Kamp</h2>${dmPicker()}<p class="subtle">Rækkefølgen opdateres live, mens din DM styrer kampen.</p>${myChar()?`<div class="row" style="margin-bottom:10px"><button type="button" class="b red" id="slaginit">Slå initiativ</button> <span id="initsvar" role="status" class="subtle"></span></div>`:""}<div id="mineangreb"></div><div id="kort"><div id="kbane"></div></div><div id="live"><div class="box">Indlæser ...</div></div><h3>Gruppens slag</h3>${slagHtml()}`;
 bind.kamp=()=>{
   bindPicker();
   const ib=$("#slaginit"); if(ib) ib.onclick=async()=>{ ib.disabled=true;
@@ -2469,9 +2474,15 @@ bind.kamp=()=>{
       const r=await heltSlag(myChar(),"Initiativ",m?Number(m[0]):amod((d.ab||{}).dex),"init",d); if(r) $("#initsvar").textContent=`Du slog ${r.total}.`; }
     catch(e){ $("#initsvar").textContent="Kunne ikke slå: "+e.message; }
     ib.disabled=false; };
+  // spillerens egne angreb, så man ikke skal tilbage til sheetet midt i kampen
+  let mig=myChar(), angrebStop=()=>{};
+  if(mig) angrebStop=onSnapshot(doc(db,"characters",mig),s=>{ const el=$("#mineangreb"), d=s.exists()&&s.data().sd; if(!el||!d) return;
+    const r=angrebRaekker(d), sa=parseInt(d.spatk,10);
+    el.innerHTML=r||Number.isFinite(sa)?`<div class="box angreb"><h4>Mine angreb</h4><div class="trw"><table>${r}${Number.isFinite(sa)?`<tr><td>Spell attack</td><td><button type="button" class="b small" data-slag="Spell attack" data-bonus="${sa}">${sg(sa)}</button></td><td></td></tr>`:""}</table></div></div>`:"";
+    bindSlag(el,async()=>(await getDoc(doc(db,"characters",mig))).data().sd); },e=>console.warn("Angreb:",e.message));
   const kortStop=bindKort(false), liveStop=onSnapshot(doc(db,"live","current"),s=>{ const el=$("#live"); if(el) el.innerHTML=liveHtml(s.exists()?s.data():null); },
     e=>{ const el=$("#live"); if(el) el.innerHTML=`<div class="box">Kunne ikke hente kampen: ${esc(e.message)}</div>`; });
-  unsub=()=>{ liveStop(); kortStop(); luk3d(); };
+  unsub=()=>{ liveStop(); kortStop(); angrebStop(); luk3d(); };
 };
 
 // ---------- Terninger, hurtigreference og DM-noter (vises på Spilbordet) ----------
