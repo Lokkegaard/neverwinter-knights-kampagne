@@ -1777,7 +1777,7 @@ function trStart(group){
 }
 function trEnd(){
   if(!confirm("Afslutte kampen? Monstre fjernes, heltene beholdes.")) return;
-  const m=T.cs.filter(x=>x.kind==="monster"), down=T.cs.filter(x=>x.kind==="pc"&&x.hpmax>0&&x.hp<=0).map(x=>x.name);
+  const m=T.cs.filter(x=>x.kind==="monster"&&!x.ven), down=T.cs.filter(x=>x.kind==="pc"&&x.hpmax>0&&x.hp<=0).map(x=>x.name);
   if(T.active) logAuto(`Kamp afsluttet efter ${T.round} ${T.round===1?"runde":"runder"}: ${T.name||"uden navn"}. ${m.filter(trSkip).length} af ${m.length} monstre nedkæmpet.${down.length?" Nede: "+down.join(", ")+".":""}${Object.keys(T.sum||{}).length?" Skade givet: "+Object.entries(T.sum).map(([k,v])=>`${k} ${v}`).join(", ")+".":""}`);
   if(T.active) sesXpFraKamp(m.filter(trSkip)).catch(e=>console.warn("XP ikke talt med:",e.message));
   delete T.log; delete T.brugt; delete T.sum; T.cs=T.cs.filter(x=>x.kind==="pc"); T.cs.forEach(x=>x.init=null); T.active=false; T.round=1; T.turnId=null; T.name="";
@@ -1983,7 +1983,7 @@ function kortFri(brikker,cols,rows,nede){
 // Hvilke brikker skal der være, ud fra heltene og trackeren? Eksisterende brikker beholder plads og størrelse.
 function kortSamle(helte,cs,gamle,cols,rows){
   const oensket=[...Object.entries(helte).map(([k,n])=>({id:k,name:n,kind:"pc",char:k,dead:false,hid:false})),
-    ...cs.filter(c=>c.kind==="monster").map(c=>({id:c.id,name:c.name,kind:"monster",char:"",dead:c.hpmax>0&&c.hp<=0,hid:!!c.hidden}))];
+    ...cs.filter(c=>c.kind==="monster").map(c=>({id:c.id,name:c.name,kind:c.ven?"pc":"monster",char:"",dead:c.hpmax>0&&c.hp<=0,hid:!!c.hidden}))];
   const alle={};
   for(const {id} of oensket) if(gamle[id]) alle[id]=gamle[id];
   const ud={};
@@ -2151,7 +2151,7 @@ async function kort3dTegn(el,alle,rows,ti){
   el.querySelector("#k3top").innerHTML=`${maalKnap()}${spellKnap()}${visHtml(`<button class="b small" data-kv="skraat">Skråt</button><button class="b small" data-kv="ovenfra">Ovenfra</button>${ternKnap()}<button class="b small red" data-k3d="0">Fladt kort</button>`)}<span class="subtle" role="status">${kortTekst(sel)}</span>`;
   const k=K, holder=el.querySelector("#k3d");
   try{
-    kort3dModul=kort3dModul||await import("./lib/kort3d.js?v=daa8bb18");
+    kort3dModul=kort3dModul||await import("./lib/kort3d.js?v=1730e185");
     if(k!==K||!holder.isConnected) return;
     const noegle=[K.iid,c.cols,rows,K.billede].join("|");
     if(!K.scene||K.scene.noegle!==noegle||K.scene.el.parentNode!==holder){
@@ -2264,7 +2264,7 @@ async function visEffekt(e){
   try{
     if(K.scene) return K.scene.effekt(e);
     const bane=document.querySelector("#kbane .kbane"); if(!bane) return;
-    (await import("./lib/effekter.js?v=daa8bb18")).effektFlad(bane,K.cfg.cols,kortRows(K.cfg),e);
+    (await import("./lib/effekter.js?v=1730e185")).effektFlad(bane,K.cfg.cols,kortRows(K.cfg),e);
   }catch(err){ console.warn("Effekten kunne ikke vises:",err.message); }
 }
 const maalKnap=()=>`<button class="b small ${K.maal?"":"red"}" data-maal aria-pressed="${K.maal}">Målebånd</button>`;
@@ -2715,8 +2715,12 @@ async function advMapImg(key){ return (await getDoc(doc(db,"adventureImgs",A.id+
 async function advSend(en){
   await trLoad(); const made=[];
   for(const m of en.monsters||[]){ const n=Math.max(1,Number(m.count)||1);
-    for(let i=1;i<=n;i++){ trAdd(T,{name:n>1?`${m.name} ${i}`:m.name,kind:"monster",bonus:Number(m.bonus)||0,hp:Number(m.hp)||0,hpmax:Number(m.hp)||0,ac:m.ac===undefined||m.ac===""?"":Number(m.ac),stat:String(m.stat||""),...(m.xp?{xp:Number(m.xp)}:{})}); made.push(T.cs[T.cs.length-1]); } }
-  trRoll(made,true); if(!T.name) T.name=en.name; await trSave(); return made.length;
+    for(let i=1;i<=n;i++){ trAdd(T,{name:n>1?`${m.name} ${i}`:m.name,kind:"monster",bonus:Number(m.bonus)||0,hp:Number(m.hp)||0,hpmax:Number(m.hp)||0,ac:m.ac===undefined||m.ac===""?"":Number(m.ac),stat:String(m.stat||""),...(m.ven?{ven:true,xp:0}:m.xp!==undefined&&m.xp!==""?{xp:Number(m.xp)}:{})}); made.push(T.cs[T.cs.length-1]); } }
+  trRoll(made,true); if(!T.name) T.name=en.name; await trSave();
+  // scenens kort (ikke DM-kort) lægges klar som kampkort, så der ikke skal vælges kort bagefter
+  const sc=(A?.scenes||[]).find(s=>(s.encounters||[]).includes(en)), kort=(sc?.maps||[]).map(k=>(A.maps||[]).find(m=>m.key===k)).find(m=>m&&!m.dm);
+  if(kort&&!T.active){ try{ const k=(await getDoc(doc(db,"adventureImgs",A.id+"__"+kort.key))).data(); if(k) await kortNytBillede(k.img,k.m3d); }catch(e){ console.warn("Kampkort ikke skiftet:",e.message); } }
+  return made.length;
 }
 const advSay=m=>{ advMsg=m; const e=$("#amsg"); if(e) e.textContent=m; };
 const advRun=async fn=>{ try{ await fn(); }catch(e){ advSay("Fejl: "+e.message); } };
