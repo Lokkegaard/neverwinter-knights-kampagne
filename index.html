@@ -1697,7 +1697,7 @@ function svaerhedHtml(){
 const bibHtml=()=>`<details class="add" id="trbibd" ${trBibOpen?"open":""}><summary>+ Monster</summary><form class="f" id="trbf"><div class="row"><div><label for="trbn">Navn (fra reglerne på engelsk, eller dit eget)</label><input id="trbn" list="trbibl" required placeholder="fx Goblin Warrior" autocomplete="off"></div><div><label for="trbc">Antal</label><input id="trbc" type="number" min="1" max="30" value="1" style="width:70px"></div></div>
   <datalist id="trbibl">${(MONSTRE||[]).map(m=>`<option value="${esc(m.n)}">CR ${m.cr} · ${m.xp} XP</option>`).join("")}</datalist><div class="subtle" id="trbinfo" role="status"></div>
   <details id="tregne"><summary>Egne tal (kræves for egne monstre)</summary><div class="row"><div><label for="trh">HP</label><input id="trh" type="number" min="1" style="width:80px"></div><div><label for="tra">AC</label><input id="tra" type="number" style="width:70px"></div><div><label for="trb">Init-bonus</label><input id="trb" type="number" style="width:80px"></div></div><label for="trs">Statblok (angreb, saves og særtræk)</label><textarea id="trs" rows="2" placeholder="Scimitar +4 (1d6+2). Nimble Escape."></textarea></details>
-  <label><input type="checkbox" id="trg" checked> Gruppen slår initiativ samlet</label><div class="row"><button class="b" type="submit">Læg i kampen</button></div>
+  <div class="row"><button class="b" type="submit">Læg i kampen</button></div>
   <p class="subtle"><small>This work includes material from the System Reference Document 5.2.1 ("SRD 5.2.1") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.</small></p></form></details>`;
 const findMonster=v=>(MONSTRE||[]).find(m=>m.n.toLowerCase()===String(v).trim().toLowerCase());
 const trStat=new Set();
@@ -1763,10 +1763,8 @@ async function trAddPc(k){
   const m=String(sd.init??"").match(/[-+]?\d+/);
   trAdd(T,{name:CHARS[k],kind:"pc",char:k,bonus:m?Number(m[0]):amod((sd.ab||{}).dex),hp:Number(sd.hpcur)||0,hpmax:Number(sd.hpmax)||0,ac:acNu(sd)});
 }
-function trRoll(list,group){
-  const g={};
-  list.forEach(c=>{ const key=group?c.name.replace(/\s\d+$/,""):c.id; if(!(key in g)) g[key]=d20(); c.init=g[key]+(c.bonus||0); });
-}
+// Hver modstander slår sit eget initiativ
+function trRoll(list){ list.forEach(c=>c.init=d20()+(c.bonus||0)); }
 let trP=null;
 async function trLoad(){ if(!T){ trP=trP||getDoc(doc(db,"encounters","current")).then(s=>{ T=s.exists()?{...newT(),...s.data()}:newT(); trP=null; }); await trP; } return T; }
 // Kun DM. Følger ændringer fra en anden enhed, så en åben fane ikke gemmer en gammel kamp oven i den nye.
@@ -1777,8 +1775,8 @@ function watchTracker(){
     T=ny; if($("#tr")) trDraw(); else drawCombat();
   },e=>console.warn("Trackeren følger ikke med:",e.message)));
 }
-function trStart(group){
-  trRoll(T.cs.filter(x=>x.kind==="monster"&&x.init==null),group);
+function trStart(){
+  trRoll(T.cs.filter(x=>x.kind==="monster"&&x.init==null));
   const miss=T.cs.filter(x=>x.init==null).map(x=>x.name);
   if(miss.length&&!confirm("Mangler initiativ: "+miss.join(", ")+". Start alligevel?")) return;
   T.active=true; T.round=1; T.talt=1; T.turnId=null; trStep(T,1);
@@ -1874,11 +1872,11 @@ bind.encounter=()=>{
       }
     }
     switch(a.tr){
-      case "start": trStart($("#trg")&&$("#trg").checked); return trCommit();
+      case "start": trStart(); return trCommit();
       case "next": trNaeste(); return trCommit();
       case "prev": trStep(T,-1); return trCommit();
       case "end": trEnd(); return trCommit();
-      case "rollm": trRoll(T.cs.filter(x=>x.kind==="monster"),true); return trCommit();
+      case "rollm": trRoll(T.cs.filter(x=>x.kind==="monster")); return trCommit();
       case "reset": if(!confirm("Nulstille hele trackeren?")) return; T=newT(); return trCommit();
     }
   });
@@ -1891,7 +1889,7 @@ bind.encounter=()=>{
     if(!hp){ $("#trbinfo").textContent="Ikke i reglerne: udfyld HP under Egne tal."; $("#tregne").open=true; return; }
     const n=m?m.n:navn, cnt=Math.max(1,Math.min(30,Number($("#trbc").value)||1)), findes=T.cs.filter(c=>String(c.name).replace(/\s\d+$/,"")===n).length, made=[];
     for(let i=1;i<=cnt;i++){ trAdd(T,{name:cnt>1||findes?`${n} ${findes+i}`:n,kind:"monster",bonus:felt("#trb",m?.init||0),hp,hpmax:hp,ac:felt("#tra",m?.ac??""),stat:$("#trs").value.trim()||m?.stat||"",...(m?{xp:m.xp}:{})}); made.push(T.cs[T.cs.length-1]); }
-    trRoll(made,$("#trg").checked); trCommit();
+    trRoll(made); trCommit();
   });
 };
 
@@ -2736,7 +2734,7 @@ async function advSend(en){
   await trLoad(); const made=[];
   for(const m of en.monsters||[]){ const n=Math.max(1,Number(m.count)||1);
     for(let i=1;i<=n;i++){ trAdd(T,{name:n>1?`${m.name} ${i}`:m.name,kind:"monster",bonus:Number(m.bonus)||0,hp:Number(m.hp)||0,hpmax:Number(m.hp)||0,ac:m.ac===undefined||m.ac===""?"":Number(m.ac),stat:String(m.stat||""),...(m.ven?{ven:true,xp:0}:m.xp!==undefined&&m.xp!==""?{xp:Number(m.xp)}:{})}); made.push(T.cs[T.cs.length-1]); } }
-  trRoll(made,true); if(!T.name) T.name=en.name; await trSave();
+  trRoll(made); if(!T.name) T.name=en.name; await trSave();
   // scenens kort (ikke DM-kort) lægges klar som kampkort, så der ikke skal vælges kort bagefter
   const sc=(A?.scenes||[]).find(s=>(s.encounters||[]).includes(en)), kort=(sc?.maps||[]).map(k=>(A.maps||[]).find(m=>m.key===k)).find(m=>m&&!m.dm);
   if(kort&&!T.active){ try{ const k=(await getDoc(doc(db,"adventureImgs",A.id+"__"+kort.key))).data(); if(k) await kortNytBillede(k.img,k.m3d); }catch(e){ console.warn("Kampkort ikke skiftet:",e.message); } }
