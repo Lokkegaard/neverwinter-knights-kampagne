@@ -200,7 +200,9 @@
   .box.session{margin-bottom:10px} .session .row{align-items:center} .session table{width:100%}
   .box.svaer{text-align:center} .xpbar{height:10px;border:1px solid var(--gold);border-radius:6px;overflow:hidden;margin:6px auto;max-width:420px} .xpbar i{display:block;height:100%;background:var(--gold)} .xpbar.over i{background:var(--mar-d)}
   details.stat .pre{white-space:pre-wrap}
-  .box.konc{border-color:var(--mar-d);text-align:center} .udenmod{display:inline-flex;align-items:center;gap:6px;margin:6px 0 0;font-size:.9rem} .udenmod input{width:auto;margin:0} .angrebvalg{display:flex;flex-wrap:wrap;gap:0 16px;justify-content:center} #maald small{font-size:.75rem} .box.angreb{margin-bottom:10px} .box.angreb h4{margin:0 0 4px} .box.angreb table{width:100%} details.stat{text-align:left;white-space:normal;max-width:320px} details.stat[open]{min-width:280px}
+  .box.konc{border-color:var(--mar-d);text-align:center} .udenmod{display:inline-flex;align-items:center;gap:6px;margin:6px 0 0;font-size:.9rem} .udenmod input{width:auto;margin:0} .angrebvalg{display:flex;flex-wrap:wrap;gap:0 16px;justify-content:center} #maald small{font-size:.75rem} .dndcols{display:grid;grid-template-columns:minmax(200px,1fr) 2fr;gap:18px;align-items:start} .dndcols>div{min-width:0} .cs.dnd .cols{grid-template-columns:1fr} #mitsheet{margin-top:14px}
+  .cs.dnd .top{gap:12px;margin-bottom:8px} .cs.dnd .top .portraet{width:74px} .cs.dnd .top h3{font-size:1.8rem} .cs.dnd .medaljer{padding:8px 0;gap:4px} .cs.dnd .medalje span{margin-bottom:2px;font-size:.85rem} .cs.dnd .medalje .ring{width:62px;height:62px;font-size:1.1rem} .cs.dnd .skjold{zoom:.72} .cs.dnd .flaske{zoom:.65} .cs.dnd .skilt{min-height:0;border-width:10px;border-image-width:10px;padding:4px 2px}
+  @media(max-width:700px){.dndcols{grid-template-columns:1fr}.dndv{order:2}} details.stat{text-align:left;white-space:normal;max-width:320px} details.stat[open]{min-width:280px}
   /* terningslag inde i statblokken er små knapper i teksten, ikke store billedknapper */
   details.stat .pre button.b,details.stat .pre button.b.small{border:1px solid #c9a66b;border-image:none;border-radius:4px;background:var(--mar);color:#fbeecb;padding:0 5px;margin:1px;font-size:.95em;line-height:1.35;filter:none;text-shadow:none}
   details.stat .pre button.b.red{background:#3b2a20}
@@ -749,22 +751,22 @@ function hvilHtml(d){
 }
 function bindHvil(load,save){
   const k=$("#hv_kort"); if(!k) return;
-  k.onclick=()=>{ hvil=hvil===myChar()?null:myChar(); hvilMsg=""; render(); };
+  k.onclick=()=>{ hvil=hvil===myChar()?null:myChar(); hvilMsg=""; tegnIgen(); };
   $("#hv_lang").onclick=async()=>{ if(!confirm("Tag en lang hvile? HP, spell slots og Hit Dice fyldes op, og ét trin Udmattelse forsvinder.")) return;
-    await save(langHvile(await load())); hvil=null; hvilMsg="Udhvilet."; render(); };
+    await save(langHvile(await load())); hvil=null; hvilMsg="Udhvilet."; tegnIgen(); };
   const slag=$("#hv_slag");
   if(slag){
     $("#hv_roll").onclick=async()=>{ const h=hitDice(await load()); slag.value=1+Math.floor(Math.random()*h.die); };
     $("#hv_brug").onclick=async e=>{ const b=e.currentTarget; b.disabled=true;
       const d=await load(), h=hitDice(d), v=Number(slag.value);
-      if(!h||!h.rest) return render();
-      if(!Number.isInteger(v)||v<1||v>h.die){ hvilMsg=`Skriv et slag fra 1 til ${h.die}, eller tryk Slå.`; return render(); }
-      const r=brugHitDie(d,v); await save(r.sd); hvilMsg=`Du fik ${r.fik} HP.`; render(); };
+      if(!h||!h.rest) return tegnIgen();
+      if(!Number.isInteger(v)||v<1||v>h.die){ hvilMsg=`Skriv et slag fra 1 til ${h.die}, eller tryk Slå.`; return tegnIgen(); }
+      const r=brugHitDie(d,v); await save(r.sd); hvilMsg=`Du fik ${r.fik} HP.`; tegnIgen(); };
   }
   const done=$("#hv_done"); if(done) done.onclick=async()=>{ const d=await load(), pagt=erPagt(d), kort=resRaekker(d.res).filter(x=>x.hvile==="kort"||(x.hvile==="kort1"&&x.brugt>0));
     if(pagt||kort.length) await save({...d,...(pagt?{slots:nulSlots(d.slots)}:{}),...(d.res?{res:nulRes(d.res,true)}:{})});
     hvilMsg=[pagt?"Dine pact slots er tilbage.":"",kort.length?"Fyldt op: "+kort.map(x=>x.navn).join(", ")+".":""].filter(Boolean).join(" ");
-    hvil=null; render(); };
+    hvil=null; tegnIgen(); };
 }
 // Udmattelse (-2 på d20 og -5 ft. fart pr. trin) og Heroic Inspiration
 function tilstandHtml(d){
@@ -851,10 +853,10 @@ function bindTid(load,save){
     if(!$("#tilst")) return;
     const d=await load(), x=foelgKamp(d,KAMP); if(!x) return;
     await save(x.sd);
-    if((d.tid||[]).length||(d.condr||[]).length){ if(x.udlobet.length) tidMsg="Udløbet: "+x.udlobet.join(", ")+"."; render(); }
+    if((d.tid||[]).length||(d.condr||[]).length){ if(x.udlobet.length) tidMsg="Udløbet: "+x.udlobet.join(", ")+"."; tegnIgen(); }
   }).catch(e=>console.warn("Runder:",e.message)); };
   kampFoelg?.();
-  const gem=async f=>{ const d=await load(); await save(f(d)); render(); };
+  const gem=async f=>{ const d=await load(); await save(f(d)); tegnIgen(); };
   const res=f=>gem(d=>{ const r=resRaekker(d.res); f(r); return {...d,res:resTekst(r)}; });
   const nr=$("#nyrunde"); if(nr) nr.onclick=()=>gem(d=>{ const x=nyRunde(d); tidMsg=x.udlobet.length?"Udløbet: "+x.udlobet.join(", ")+".":"En runde er gået."; return x.sd; });
   const tf=$("#tidf"); if(tf) tf.onsubmit=e=>{ e.preventDefault(); const n=rensFelt($("#tidn").value), r=Math.max(1,Math.round(Number($("#tidt").value))||1); if(n){ tidMsg=""; gem(d=>({...d,tid:[...(d.tid||[]),{n,r}]})); } };
@@ -886,11 +888,11 @@ function bindTilst(load,save){
   load().then(tegnTilst).catch(e=>console.warn("Tilstande:",e.message));
   const gem=async f=>{ const d=await load(), ny={...d,cond:f(d.cond||[])}; await save(ny); tegnTilst(ny); };
   el.onchange=async e=>{ if(e.target.id==="nytcond"&&e.target.value){ const v=e.target.value; gem(c=>[...c,v]); }
-    else if(e.target.dataset.cond){ const n=e.target.dataset.cond, r=Math.max(0,Math.round(Number(e.target.value))||0), d=await load(); await save({...d,condr:[...(d.condr||[]).filter(x=>x.n!==n),...(r?[{n,r}]:[])]}); render(); } };
-  el.onclick=async e=>{ const v=e.target.dataset.fjern; if(!v) return; const d=await load(); await save({...d,cond:(d.cond||[]).filter(x=>x!==v),condr:(d.condr||[]).filter(x=>x.n!==v)}); render(); };
+    else if(e.target.dataset.cond){ const n=e.target.dataset.cond, r=Math.max(0,Math.round(Number(e.target.value))||0), d=await load(); await save({...d,condr:[...(d.condr||[]).filter(x=>x.n!==n),...(r?[{n,r}]:[])]}); tegnIgen(); } };
+  el.onclick=async e=>{ const v=e.target.dataset.fjern; if(!v) return; const d=await load(); await save({...d,cond:(d.cond||[]).filter(x=>x!==v),condr:(d.condr||[]).filter(x=>x.n!==v)}); tegnIgen(); };
 }
 function watchKamp(){
-  badgeUnsubs.push(onSnapshot(doc(db,"live","current"),s=>{ const foer=KAMP?.active; KAMP=s.exists()?s.data():null; tegnTilst(); kampFoelg?.(); if(!!foer!==!!KAMP?.active&&$("#tidf")) render(); },()=>{}));
+  badgeUnsubs.push(onSnapshot(doc(db,"live","current"),s=>{ const foer=KAMP?.active; KAMP=s.exists()?s.data():null; tegnTilst(); kampFoelg?.(); if(!!foer!==!!KAMP?.active&&$("#tidf")) tegnIgen(); },()=>{}));
 }
 // Ét d20-slag for en helt, hvor tilstande og udmattelse er regnet med. Deles med gruppen.
 async function heltSlag(char,label,bonus,type,d){
@@ -1086,12 +1088,12 @@ function bindArk(load,save){
   document.querySelectorAll("[data-spell]").forEach(b=>b.onclick=()=>visSpell(b.dataset.spell,load));
   const m=$("#smode"); if(m) m.onchange=()=>slagMode=m.value;
   bindSlag(document,load);
-  document.querySelectorAll("[data-prep]").forEach(c=>c.onchange=async()=>{ const d=await load(), set=new Set(forberedte(d)); c.checked?set.add(c.dataset.prep):set.delete(c.dataset.prep); await save({...d,prep:[...set]}); render(); });
-  document.querySelectorAll("[data-ds]").forEach(c=>c.onchange=async()=>{ const d=await load(), n=Number(c.dataset.n); dsMsg=""; await save({...d,ds:{...(d.ds||{s:0,f:0}),[c.dataset.ds]:c.checked?n:n-1}}); render(); });
+  document.querySelectorAll("[data-prep]").forEach(c=>c.onchange=async()=>{ const d=await load(), set=new Set(forberedte(d)); c.checked?set.add(c.dataset.prep):set.delete(c.dataset.prep); await save({...d,prep:[...set]}); tegnIgen(); });
+  document.querySelectorAll("[data-ds]").forEach(c=>c.onchange=async()=>{ const d=await load(), n=Number(c.dataset.n); dsMsg=""; await save({...d,ds:{...(d.ds||{s:0,f:0}),[c.dataset.ds]:c.checked?n:n-1}}); tegnIgen(); });
   const r=$("#dsroll"); if(r) r.onclick=async()=>{ r.disabled=true; const d=await load(), n=fysisk()?(await spoergTerninger("Dødssave",[{l:"d20",min:1,max:20}]))?.[0]:1+Math.floor(Math.random()*20); if(!n){ r.disabled=false; return; }
     const straf=2*(Number(d.udm)||0), x=doedsSlag(d.ds,n,straf);
     await sendSlag(myChar(),"Dødssave",{total:n-straf,text:`d20 ${n}${straf?` - ${straf} udmattelse`:""}${fysisk()?" · fysisk":""}`,nat:n});
-    dsMsg=`Du slog ${n}.${x.hp?" Du vågner med 1 HP.":""}`; await save({...d,ds:x.ds,...(x.hp?{hpcur:x.hp}:{})}); render(); };
+    dsMsg=`Du slog ${n}.${x.hp?" Du vågner med 1 HP.":""}`; await save({...d,ds:x.ds,...(x.hp?{hpcur:x.hp}:{})}); tegnIgen(); };
 }
 // Sheetet er delt i faner. Alt ligger i siden, så fanerne kun viser og skjuler.
 let arkFane="kamp";
@@ -1117,7 +1119,7 @@ function vaelgSkade(navn,slag){
   });
 }
 const angrebRaekker=d=>lines(d.atk).map(l=>l.split("|").map(s=>s.trim())).map(a=>`<tr><td>${esc(a[0])}</td><td>${/^[+-]?\d+$/.test(a[1]||"")?`<button type="button" class="b small" data-slag="${esc(a[0])}: angreb" data-bonus="${Number(a[1])}" data-angreb="${esc(a[0])}">${esc(a[1])}</button>`:esc(a[1]||"")}</td><td>${skadeUdtryk(a[2])?`<button type="button" class="b small red" data-skade="${esc(a[2])}" data-vaaben="${esc(a[0])}">${esc(a[2])}</button>`:esc(a[2]||"")}</td></tr>`).join("");
-function sheetView(d){
+function sheetView(d,kamp){
   const ab=d.ab||{}, pb=Number(d.prof||2), sv=d.sv||[], sk=d.sk||[], ex=d.ex||[];
   const fb=(k,a)=>faerdMod(d,k,a);
   const skilt=(l,v)=>`<div class="skilt"><b>${esc(v)}</b><span>${l}</span></div>`;
@@ -1130,8 +1132,7 @@ function sheetView(d){
   const atk=angrebRaekker(d);
   const slots=lines(d.slots).map(l=>l.split("|").map(s=>s.trim())).map((a,i)=>`<li><span>Niveau ${esc(a[0])}</span><span><input type="number" class="slotu" data-i="${i}" value="${esc(a[2]||0)}" style="width:60px;display:inline-block"> brugt af ${esc(a[1])}</span></li>`).join("");
   const feats=lines(d.feats).map(l=>`<li>${esc(l)}</li>`).join("");
-  return `<div class="cs">
-  <div class="top">
+  const hoved=`  <div class="top">
     ${portraet(myChar())}
     <div class="navn"><h3>${esc(d.name)}</h3><div class="titel">${[d.cls,d.race].filter(Boolean).map(esc).join(" · ")}</div>${d.xp?`<div class="subtle">${tal(d.xp)} XP${parseCls(d.cls)&&naesteXp(parseCls(d.cls).level)!==null?` · level ${parseCls(d.cls).level+1} ved ${tal(naesteXp(parseCls(d.cls).level))}`:""}</div>`:""}<div class="subtle">${[d.bg,d.align].filter(Boolean).map(esc).join(" · ")}</div></div>
   </div>
@@ -1148,15 +1149,20 @@ function sheetView(d){
   ${doedsHtml(d)}
   ${tilstandHtml(d)}
   <div class="tilst" id="tilst" data-char="${esc(myChar())}"></div>
-  <div class="row terning"><label for="smode">Næste d20-slag</label><select id="smode" style="width:auto">${[["","Normalt"],["adv","Fordel"],["dis","Ulempe"]].map(([v,l])=>`<option value="${v}" ${v===slagMode?"selected":""}>${l}</option>`).join("")}</select></div>
-  ${arkHtml([
-    ["kamp","Kamp",`<div class="cols"><div><h4>Angreb</h4>${atk?`<div class="tw"><table><tr><th>Navn</th><th>Bonus</th><th>Skade</th></tr>${atk}</table></div>${angrebValg(d)}`:"<div class=subtle>Ingen</div>"}${mestringHtml(d)}</div>
+  <div class="row terning"><label for="smode">Næste d20-slag</label><select id="smode" style="width:auto">${[["","Normalt"],["adv","Fordel"],["dis","Ulempe"]].map(([v,l])=>`<option value="${v}" ${v===slagMode?"selected":""}>${l}</option>`).join("")}</select></div>`;
+  const kampDel=`<div class="cols"><div><h4>Angreb</h4>${atk?`<div class="tw"><table><tr><th>Navn</th><th>Bonus</th><th>Skade</th></tr>${atk}</table></div>${angrebValg(d)}`:"<div class=subtle>Ingen</div>"}${mestringHtml(d)}</div>
       <div>${resHtml(d)}${manglerRes(d)!==null?`<div class="row" style="margin-bottom:8px"><button class="b small" type="button" id="hentres">${d.res?"Opdatér klassens ressourcer":"Tilføj klassens ressourcer"}</button></div>`:""}${tidHtml(d)}${hvilHtml(d)}</div></div>
-      <div class="box terning"><p class="subtle">Tryk på en evne, et save, en færdighed eller et angreb for at slå. Hele gruppen ser slaget.</p>${slagHtml()}</div>`],
-    ["faerd","Færdigheder",`<div class="medaljer">${abil}</div><div class="cols"><div><h4>Saving throws</h4><ul>${saves}</ul><h4>Færdigheder</h4><ul>${skills}</ul></div>
-      <div>${feats?`<h4>Feats</h4><ul class="mst">${feats}</ul>`:""}<h4>Egenskaber</h4><div class="pre">${esc(d.feat)}</div><h4>Sprog og øvrige færdigheder</h4><div class="pre">${esc(d.langs)}</div></div></div>`],
-    ["magi","Magi",slots||lines(d.spells).length||d.spab?`<h4>Besværgelser${(t=>t?` (${t})`:"")([d.spab&&esc(d.spab),d.spdc&&"DC "+esc(d.spdc),d.spatk&&"angreb "+esc(d.spatk)].filter(Boolean).join(", "))}</h4>${slots?`<ul>${slots}</ul>`:""}${spellsHtml(d)}`:""],
-    ["udstyr","Udstyr",`<div id="gods"></div><h4>Udstyr</h4><div class="pre">${esc(d.equip)}</div>`]])}</div>`;
+      <div class="box terning"><p class="subtle">Tryk på en evne, et save, en færdighed eller et angreb for at slå. Hele gruppen ser slaget.</p>${slagHtml()}</div>`;
+  const magiDel=slots||lines(d.spells).length||d.spab?`<h4>Besværgelser${(t=>t?` (${t})`:"")([d.spab&&esc(d.spab),d.spdc&&"DC "+esc(d.spdc),d.spatk&&"angreb "+esc(d.spatk)].filter(Boolean).join(", "))}</h4>${slots?`<ul>${slots}</ul>`:""}${spellsHtml(d)}`:"";
+  const udstyrDel=`<div id="gods"></div><h4>Udstyr</h4><div class="pre">${esc(d.equip)}</div>`;
+  const evner=`<div class="medaljer">${abil}</div>`, saveDel=`<h4>Saving throws</h4><ul>${saves}</ul><h4>Færdigheder</h4><ul>${skills}</ul>`;
+  const omDel=`${feats?`<h4>Feats</h4><ul class="mst">${feats}</ul>`:""}<h4>Egenskaber</h4><div class="pre">${esc(d.feat)}</div><h4>Sprog og øvrige færdigheder</h4><div class="pre">${esc(d.langs)}</div>`;
+  if(kamp) return `<div class="cs dnd">
+  ${hoved.replace('<div class="vitale">',evner+'<div class="vitale">')}
+  <div class="dndcols"><div class="dndv">${saveDel}</div><div class="dndh">${arkHtml([["kamp","Handlinger",kampDel],["magi","Magi",magiDel],["udstyr","Udstyr",udstyrDel],["faerd","Egenskaber",omDel]])}</div></div></div>`;
+  return `<div class="cs">
+  ${hoved}
+  ${arkHtml([["kamp","Kamp",kampDel],["faerd","Færdigheder",`${evner}<div class="cols"><div>${saveDel}</div><div>${omDel}</div></div>`],["magi","Magi",magiDel],["udstyr","Udstyr",udstyrDel]])}</div>`;
 }
 document.addEventListener("input",e=>{
   if(e.target.id!=="hpc") return;
@@ -1288,6 +1294,23 @@ bind.historie=()=>{
 };
 
 // ---------- Min helt (DM: Sheets): character sheet, baggrundshistorie og DM's spørgsmål ----------
+// Alt, der kan trykkes og skrives i på sheetet (under Min helt og under Kamp)
+function bindSheet(load,save){
+  bindHvil(load,save);
+  bindArk(load,save);
+  const hp=$("#hpc"); if(hp) hp.onchange=async()=>{ const d=await load(), foer=Number(d.hpcur)||0; d.hpcur=Number(hp.value); if(d.hpcur>0) d.ds={s:0,f:0}; dsMsg=""; await save(d); if((foer<=0)!==(d.hpcur<=0)) tegnIgen(); };
+  const act=$("#act"); if(act) act.onchange=async()=>{ const d=await load(); await save({...d,actemp:Math.round(Number(act.value))||0}); tegnIgen(); };
+  document.querySelectorAll("[data-hpd]").forEach(b=>b.onclick=async()=>{ const n=Math.abs(Math.round(Number($("#hpd").value))||0); if(!n) return; b.disabled=true; dsMsg=""; await save(hpAendring(await load(),n,b.dataset.hpd==="skade")); tegnIgen(); });
+  const ht=$("#hpt"); if(ht) ht.onchange=async()=>{ const d=await load(); d.hptemp=Number(ht.value); await save(d); };
+  const felt=async(k,v)=>{ const d=await load(); await save({...d,[k]:v}); tegnIgen(); };
+  const insp=$("#insp"); if(insp) insp.onchange=()=>felt("insp",insp.checked);
+  const udm=$("#udm"); if(udm) udm.onchange=()=>felt("udm",Number(udm.value));
+  const hr=$("#hentres"); if(hr) hr.onclick=async()=>{ const d=await load(), t=manglerRes(d); if(t!==null) await save({...d,res:t}); tegnIgen(); };
+  document.querySelectorAll(".resu").forEach(i=>i.onchange=async()=>{ const d=await load(), r=resRaekker(d.res), x=r[Number(i.dataset.i)]; x.brugt=Math.max(0,Math.min(x.total,Math.round(Number(i.value)||0))); i.value=x.brugt; await save({...d,res:resTekst(r)}); });
+  document.querySelectorAll(".slotu").forEach(i=>i.onchange=async()=>{ const d=await load(); const L=lines(d.slots).map(l=>l.split("|").map(s=>s.trim())); L[Number(i.dataset.i)][2]=i.value; d.slots=L.map(a=>a.join(" | ")).join("\n"); await save(d); });
+}
+let arkOpfrisk=null;
+const tegnIgen=()=>arkOpfrisk?arkOpfrisk():render();
 VIEWS.helt=async()=>{
   const title=isDm()?"Sheets":"Min helt", c=myChar();
   if(!c) return `<h2>${title}</h2>${dmPicker()}<div class="box">Ingen karakter tildelt.</div>`;
@@ -1315,8 +1338,8 @@ bind.helt=()=>{
   const bs=$("#bygstart"); if(bs) bs.onclick=async()=>{ const s=await getDoc(ref()); await startByg(myChar(),s.exists()?s.data().sd:null); lvlOpen=false; await render(); $("#bygf")?.scrollIntoView(); };
   const bfo=$("#bygfoer"); if(bfo) bfo.onclick=async()=>{ if(!confirm("Skift sheet? Det nuværende gemmes, så du kan skifte tilbage.")) return; const d=(await getDoc(ref())).data(); await setDoc(ref(),{sd:d.sdFoer,sdFoer:d.sd},{mergeFields:["sd","sdFoer"]}); render(); };
   bindLvl();
-  bindHvil(load,d=>setDoc(ref(),{sd:d},{merge:true}));
-  bindArk(load,d=>setDoc(ref(),{sd:d},{merge:true}));
+  const gemSd=d=>setDoc(ref(),{sd:d},{merge:true});
+  bindSheet(load,gemSd);
   const bf=$("#bf"); if(bf) bf.onsubmit=async ev=>{ev.preventDefault(); await setDoc(ref(),{bio:$("#bt").value},{merge:true}); render();};
   const qs=async()=>{const s=await getDoc(ref()); return (s.exists()&&s.data().qs)||[];};
   const qf=$("#qf"); if(qf) qf.onsubmit=async ev=>{ev.preventDefault(); const q=await qs(); q.push({t:$("#qt").value,a:""}); await setDoc(ref(),{qs:q},{merge:true}); render();};
@@ -1325,16 +1348,6 @@ bind.helt=()=>{
   const f=$("#sheetf"), aabnet=f&&sheetCollect(); if(f) f.onsubmit=async ev=>{ev.preventDefault();
     try{ const nu=sheetCollect(), findes=(await getDoc(ref())).data()?.sd, ret=findes?aendredeFelter(aabnet,nu):nu;
       if(Object.keys(ret).length) await setDoc(ref(),{sd:ret},{merge:true}); sheetEdit=false; render(); }catch(x){ $("#ser").textContent="Fejl: "+x.message; } };
-  const hp=$("#hpc"); if(hp) hp.onchange=async()=>{ const d=await load(), foer=Number(d.hpcur)||0; d.hpcur=Number(hp.value); if(d.hpcur>0) d.ds={s:0,f:0}; dsMsg=""; await setDoc(ref(),{sd:d},{merge:true}); if((foer<=0)!==(d.hpcur<=0)) render(); };
-  const act=$("#act"); if(act) act.onchange=async()=>{ const d=await load(); await setDoc(ref(),{sd:{...d,actemp:Math.round(Number(act.value))||0}},{merge:true}); render(); };
-  document.querySelectorAll("[data-hpd]").forEach(b=>b.onclick=async()=>{ const n=Math.abs(Math.round(Number($("#hpd").value))||0); if(!n) return; b.disabled=true; dsMsg=""; await setDoc(ref(),{sd:hpAendring(await load(),n,b.dataset.hpd==="skade")},{merge:true}); render(); });
-  const ht=$("#hpt"); if(ht) ht.onchange=async()=>{ const d=await load(); d.hptemp=Number(ht.value); await setDoc(ref(),{sd:d},{merge:true}); };
-  const felt=async(k,v)=>{ const d=await load(); await setDoc(ref(),{sd:{...d,[k]:v}},{merge:true}); render(); };
-  const insp=$("#insp"); if(insp) insp.onchange=()=>felt("insp",insp.checked);
-  const udm=$("#udm"); if(udm) udm.onchange=()=>felt("udm",Number(udm.value));
-  const hr=$("#hentres"); if(hr) hr.onclick=async()=>{ const d=await load(), t=manglerRes(d); if(t!==null) await setDoc(ref(),{sd:{...d,res:t}},{merge:true}); render(); };
-  document.querySelectorAll(".resu").forEach(i=>i.onchange=async()=>{ const d=await load(), r=resRaekker(d.res), x=r[Number(i.dataset.i)]; x.brugt=Math.max(0,Math.min(x.total,Math.round(Number(i.value)||0))); i.value=x.brugt; await setDoc(ref(),{sd:{...d,res:resTekst(r)}},{merge:true}); });
-  document.querySelectorAll(".slotu").forEach(i=>i.onchange=async()=>{ const d=await load(); const L=lines(d.slots).map(l=>l.split("|").map(s=>s.trim())); L[Number(i.dataset.i)][2]=i.value; d.slots=L.map(a=>a.join(" | ")).join("\n"); await setDoc(ref(),{sd:d},{merge:true}); });
 };
 
 // ---------- Skatte: alt loot ét sted, filtreret efter ejer ----------
@@ -2487,7 +2500,7 @@ function liveHtml(L,me=myChar()){
     (yours?`<div class="turnbox">${portraet(me,"mid")}Det er din tur!</div>`:cur?`<p class="subtle">Tur nu: ${esc(cur.name)}</p>`:"")+
     `<div class="trw live"><table><tr><th></th><th>Init</th><th>Navn</th><th>Helbred</th><th>Tilstande</th></tr>${rows}</table></div>`;
 }
-VIEWS.kamp=async()=>`<h2>Kamp</h2>${dmPicker()}<p class="subtle">Rækkefølgen opdateres live, mens din DM styrer kampen.</p>${myChar()?`<div class="row" style="margin-bottom:10px"><button type="button" class="b red" id="slaginit">Slå initiativ</button> <span id="initsvar" role="status" class="subtle"></span></div>`:""}<div id="mineangreb"></div><div id="kort"><div id="kbane"></div></div><div id="live"><div class="box">Indlæser ...</div></div><h3>Gruppens slag</h3>${slagHtml()}`;
+VIEWS.kamp=async()=>`<h2>Kamp</h2>${dmPicker()}<p class="subtle">Rækkefølgen opdateres live, mens din DM styrer kampen.</p>${myChar()?`<div class="row" style="margin-bottom:10px"><button type="button" class="b red" id="slaginit">Slå initiativ</button> <span id="initsvar" role="status" class="subtle"></span></div>`:""}<div id="kort"><div id="kbane"></div></div><div id="live"><div class="box">Indlæser ...</div></div><div id="mitsheet"></div><h3>Gruppens slag</h3>${slagHtml()}`;
 bind.kamp=()=>{
   bindPicker();
   const ib=$("#slaginit"); if(ib) ib.onclick=async()=>{ ib.disabled=true;
@@ -2495,15 +2508,23 @@ bind.kamp=()=>{
       const r=await heltSlag(myChar(),"Initiativ",m?Number(m[0]):amod((d.ab||{}).dex),"init",d); if(r) $("#initsvar").textContent=`Du slog ${r.total}.`; }
     catch(e){ $("#initsvar").textContent="Kunne ikke slå: "+e.message; }
     ib.disabled=false; };
-  // spillerens egne angreb, så man ikke skal tilbage til sheetet midt i kampen
-  let mig=myChar(), angrebStop=()=>{};
-  if(mig) angrebStop=onSnapshot(doc(db,"characters",mig),s=>{ const el=$("#mineangreb"), d=s.exists()&&s.data().sd; if(!el||!d) return;
-    const r=angrebRaekker(d), sa=parseInt(d.spatk,10);
-    el.innerHTML=r||Number.isFinite(sa)?`<div class="box angreb"><h4>Mine angreb</h4><div class="trw"><table>${r}${Number.isFinite(sa)?`<tr><td>Spell attack</td><td><button type="button" class="b small" data-slag="Spell attack" data-bonus="${sa}">${sg(sa)}</button></td><td></td></tr>`:""}</table></div>${r?angrebValg(d):""}</div>`:"";
-    bindSlag(el,async()=>(await getDoc(doc(db,"characters",mig))).data().sd); },e=>console.warn("Angreb:",e.message));
+  // spillerens sheet på kampsiden. Kun sheetet tegnes igen, så kortet ikke blinker.
+  const mig=myChar(); let sheetStop=()=>{}, sd=null;
+  if(mig){
+    const ref=doc(db,"characters",mig), load=async()=>(await getDoc(ref)).data().sd, save=d=>setDoc(ref,{sd:d},{merge:true});
+    const tegn=()=>{ const el=$("#mitsheet"); if(!el||!sd) return;
+      const a=document.activeElement;   // der skrives i et felt: vent, til det slippes
+      if(a&&el.contains(a)&&a.matches("input[type=number],input:not([type]),textarea")){ a.addEventListener("blur",()=>setTimeout(tegn),{once:true}); return; }
+      const valg=[...el.querySelectorAll(".angrebvalg input")].map(i=>i.checked);
+      el.innerHTML=sheetView(sd,true);
+      el.querySelectorAll(".angrebvalg input").forEach((i,n)=>{ if(n<valg.length) i.checked=valg[n]; });
+      bindSheet(load,save); };
+    arkOpfrisk=tegn;
+    sheetStop=onSnapshot(ref,s=>{ sd=(s.exists()&&s.data().sd)||null; tegn(); },e=>console.warn("Sheet:",e.message));
+  }
   const kortStop=bindKort(false), liveStop=onSnapshot(doc(db,"live","current"),s=>{ const el=$("#live"); if(el) el.innerHTML=liveHtml(s.exists()?s.data():null); },
     e=>{ const el=$("#live"); if(el) el.innerHTML=`<div class="box">Kunne ikke hente kampen: ${esc(e.message)}</div>`; });
-  unsub=()=>{ liveStop(); kortStop(); angrebStop(); luk3d(); };
+  unsub=()=>{ liveStop(); kortStop(); sheetStop(); stopGods(); arkOpfrisk=null; kampFoelg=null; luk3d(); };
 };
 
 // ---------- Terninger, hurtigreference og DM-noter (vises på Spilbordet) ----------
