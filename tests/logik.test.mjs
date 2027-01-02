@@ -276,3 +276,10 @@ test("AC følger den valgte rustning", ()=>{
   assert.equal(a({ac:15,ab,rustning:"Breastplate",actemp:2}),18);
   assert.equal(a({ac:15,ab,rustning:"ingen"}),13);
 });
+
+test("AC-spells regnes med", ()=>{
+  const {acNu:a}=blok("hp","acNu"), ab={dex:14};
+  assert.equal(a({ac:12,ab,acsp:["Mage Armor"]}),15);
+  assert.equal(a({ac:12,ab,acsp:["Mage Armor","Shield"]}),20);
+  assert.equal(a({ac:16,ab,rustning:"Chain Mail",acsp:["Mage Armor","Shield of Faith"]}),18);
+});

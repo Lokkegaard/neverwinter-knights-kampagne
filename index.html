@@ -737,7 +737,7 @@ const manglerRes=d=>{ const p=parseCls(d.cls); if(!p) return null;
     if(!x){ har.push(k); aendret=true; } else if(x.total!==k.total||x.hvile!==k.hvile){ x.total=k.total; x.hvile=k.hvile; x.brugt=Math.min(x.brugt,k.total); aendret=true; } });
   return aendret?resTekst(har):null; };
 const langHvile=d=>{ const h=hitDice(d), max=Number(d.hpmax)||0;
-  return {...d,hpcur:max||d.hpcur,hptemp:0,...(d.actemp?{actemp:0}:{}),ds:{s:0,f:0},slots:nulSlots(d.slots),...(d.res?{res:nulRes(d.res)}:{}),...(h?{hdbrugt:0}:{}),udm:Math.max(0,(Number(d.udm)||0)-1),...(d.tid?{tid:[]}:{}),...(d.condr?{condr:[]}:{})}; };
+  return {...d,hpcur:max||d.hpcur,hptemp:0,...(d.actemp?{actemp:0}:{}),...(d.acsp?{acsp:[]}:{}),ds:{s:0,f:0},slots:nulSlots(d.slots),...(d.res?{res:nulRes(d.res)}:{}),...(h?{hdbrugt:0}:{}),udm:Math.max(0,(Number(d.udm)||0)-1),...(d.tid?{tid:[]}:{}),...(d.condr?{condr:[]}:{})}; };
 const brugHitDie=(d,slag)=>{ const h=hitDice(d), cur=Number(d.hpcur)||0, max=Number(d.hpmax)||0;
   const hp=Math.min(Math.max(max,cur),cur+Math.max(0,slag+amod((d.ab||{}).con)));
   return {sd:{...d,hpcur:hp,hdbrugt:h.brugt+1,...(hp>0?{ds:{s:0,f:0}}:{})},fik:hp-cur}; };
@@ -816,7 +816,14 @@ function acBase(d){
   if(/monk/i.test(d.cls)&&!skjold) return 10+dex+mod("wis");
   return 10+dex+skjold;
 }
-const acNu=d=>{ const b=acBase(d); return b===""?"":b+(Number(d.actemp)||0); };
+// Spells, der ændrer AC. sd.acsp er dem, der virker på helten lige nu.
+const ACSPELLS=["Mage Armor","Shield of Faith","Shield","Barkskin","Haste"];
+const acSpell=navn=>ACSPELLS.find(x=>x.toLowerCase()===String(navn).replace(/\s*\(.*\)$/,"").trim().toLowerCase());
+const acNu=d=>{ let b=acBase(d); if(b==="") return "";
+  const har=n=>(d.acsp||[]).includes(n), dex=Math.floor(((Number(d.ab?.dex)||10)-10)/2);
+  if(har("Mage Armor")&&!RUSTNING[d.rustning]) b=Math.max(b,13+dex+(d.rustning&&d.haand?.a==="skjold"?2:0));
+  if(har("Barkskin")) b=Math.max(b,17);
+  return b+(har("Shield of Faith")?2:0)+(har("Haste")?2:0)+(har("Shield")?5:0)+(Number(d.actemp)||0); };
 // Skade går først fra midlertidig HP. Helbredelse går aldrig over HP max.
 function hpAendring(d,n,skade){
   let hp=Math.max(0,Number(d.hpcur)||0), tmp=Number(d.hptemp)||0;
@@ -831,7 +838,8 @@ function hpAendring(d,n,skade){
 function nyRunde(d){
   const condr=(d.condr||[]).map(x=>({...x,r:x.r-1})), slut=condr.filter(x=>x.r<=0).map(x=>x.n);
   const tid=(d.tid||[]).filter(x=>x.r>0).map(x=>({...x,r:x.r-1}));
-  return {sd:{...d,tid,condr:condr.filter(x=>x.r>0),cond:(d.cond||[]).filter(x=>!slut.includes(x))},udlobet:[...slut,...tid.filter(x=>x.r===0).map(x=>x.n)]};
+  const vaek=tid.filter(x=>x.r===0).map(x=>String(x.n).replace(/ \(koncentration\)$/,""));
+  return {sd:{...d,tid,...(d.acsp?{acsp:d.acsp.filter(n=>n!=="Shield"&&!vaek.includes(n))}:{}),condr:condr.filter(x=>x.r>0),cond:(d.cond||[]).filter(x=>!slut.includes(x))},udlobet:[...slut,...tid.filter(x=>x.r===0).map(x=>x.n)]};
 }
 // Følger DM's tracker: sd.runde er den runde, sheetet sidst har talt. Null betyder, at intet skal gemmes.
 function foelgKamp(d,live){
@@ -1060,11 +1068,13 @@ async function visSpell(navn,load){
     ${d.spatk||d.spdc?`<p><b>${d.spdc?"Spell save DC "+esc(d.spdc):""}</b> ${d.spatk?`<button type="button" class="b small" data-spatk="${parseInt(d.spatk,10)||0}">Spell attack ${esc(d.spatk)}</button>`:""}</p>`:""}
     <div id="spres" role="status"></div><div id="spx"></div>
     <p class="subtle"><small>This work includes material from the System Reference Document 5.2.1 ("SRD 5.2.1") by Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode.</small></p>`;
-  const vis=n=>{ const x=find(n); $("#spx").innerHTML=x?spellTekst(x):n?`<p>"${esc(n)}" findes ikke i de frie regler. Slå den op i din bog.</p>`:""; $("#spres").textContent=""; };
+  const vis=n=>{ const x=find(n), ac=who&&x&&acSpell(x.n); $("#spx").innerHTML=x?(ac?`<p><button type="button" class="b small" data-acpaa="${esc(ac)}">Jeg har ${esc(ac)} på mig (ret AC)</button></p>`:"")+spellTekst(x):n?`<p>"${esc(n)}" findes ikke i de frie regler. Slå den op i din bog.</p>`:""; $("#spres").textContent=""; };
   vis(navn);
   $("#spq").oninput=e=>{ if(alle.some(x=>x.n.toLowerCase()===e.target.value.trim().toLowerCase())) vis(e.target.value); };
   $("#spq").onchange=e=>vis(e.target.value);
   el.onclick=async e=>{
+    const ac=e.target.closest("[data-acpaa]");
+    if(ac){ ac.disabled=true; await saetAc(who,ac.dataset.acpaa); $("#spres").textContent="AC er rettet."; tegnIgen(); return; }
     const b=e.target.closest("[data-mr],[data-mb],[data-spatk]"); if(!b) return;
     const navnet=$("#spx h3")?.textContent||"Spell";
     const angreb=b.dataset.mr===undefined, label=`${navnet}: ${angreb?"spell attack":b.dataset.mr}`, r=angreb?await heltSlag(who,label,Number(b.dataset.spatk??b.dataset.mb),"angreb",d):await slaaUdtryk(b.dataset.mr,label);
@@ -1100,6 +1110,7 @@ function bindArk(load,save){
   const m=$("#smode"); if(m) m.onchange=()=>slagMode=m.value;
   bindSlag(document,load);
   document.querySelectorAll("[data-haand]").forEach(v=>v.onchange=async()=>{ const d=await load(), k=v.dataset.haand; await save({...d,haand:k==="h"?{h:v.value,a:""}:{h:d.haand?.h||"",a:v.value}}); tegnIgen(); });
+  document.querySelectorAll("[data-acx]").forEach(b=>b.onclick=async()=>{ const d=await load(); await save({...d,acsp:(d.acsp||[]).filter(x=>x!==b.dataset.acx)}); tegnIgen(); });
   document.querySelectorAll("[data-rustning]").forEach(v=>v.onchange=async()=>{ const d=await load(); await save({...d,rustning:v.value}); tegnIgen(); });
   document.querySelectorAll("[data-prep]").forEach(c=>c.onchange=async()=>{ const d=await load(), set=new Set(forberedte(d)); c.checked?set.add(c.dataset.prep):set.delete(c.dataset.prep); await save({...d,prep:[...set]}); tegnIgen(); });
   document.querySelectorAll("[data-ds]").forEach(c=>c.onchange=async()=>{ const d=await load(), n=Number(c.dataset.n); dsMsg=""; await save({...d,ds:{...(d.ds||{s:0,f:0}),[c.dataset.ds]:c.checked?n:n-1}}); tegnIgen(); });
@@ -1181,7 +1192,7 @@ function sheetView(d,kamp){
   <div class="vitale">
     <div><div class="skjold"><img src="img/skjold.webp" alt="" aria-hidden="true">
       <b>${esc(acNu(d))}</b><span>AC</span></div>
-      <div class="hpmidl"><label for="act">AC-bonus</label><input type="number" id="act" value="${esc(d.actemp||0)}" title="Midlertidig AC, fx Shield of Faith (+2) eller Mage Armor (+3)"></div></div>
+      <div class="hpmidl"><label for="act">AC-bonus</label><input type="number" id="act" value="${esc(d.actemp||0)}" title="Anden midlertidig AC, fx magisk rustning eller dække"></div>${(d.acsp||[]).map(n=>`<div><span class="chip">${esc(n)} <button type="button" data-acx="${esc(n)}" aria-label="Fjern ${esc(n)}">×</button></span></div>`).join("")}</div>
     <div class="liv">${hpFlaske(d.hpcur,d.hpmax)}
       <div class="hpfelt"><input type="number" id="hpc" value="${esc(d.hpcur)}" aria-label="HP nu" data-max="${esc(d.hpmax)}"> <span>/ ${esc(d.hpmax)} HP</span></div>
       <div class="hpmidl"><span>Midlertidig</span><input type="number" id="hpt" value="${esc(d.hptemp||0)}" aria-label="Midlertidig HP"></div>
@@ -1336,6 +1347,11 @@ bind.historie=()=>{
 };
 
 // ---------- Min helt (DM: Sheets): character sheet, baggrundshistorie og DM's spørgsmål ----------
+async function saetAc(helt,n){
+  try{ const r=doc(db,"characters",helt), d=(await getDoc(r)).data()?.sd; if(!d) return;
+    await setDoc(r,{sd:{acsp:[...new Set([...(d.acsp||[]),n])]}},{merge:true}); }
+  catch(e){ console.warn("AC ikke opdateret:",e.message); }
+}
 // Alt, der kan trykkes og skrives i på sheetet (under Min helt og under Kamp)
 function bindSheet(load,save){
   bindHvil(load,save);
@@ -2311,6 +2327,10 @@ async function kastSpell(){
   if(egen&&id===egen&&!isDm()&&(v.lvl>0||konc||v.tern)) tilbydSheet(egen,v.navn,v.lvl||0,konc,spellRunder(v.varer),{tern:/^\d+d\d+(\+\d+)?$/.test(v.tern||"")?v.tern:"",mod:!!v.mod,tekst:v.tekst||"",enkelt:!v.r&&!v.selv&&v.type!=="hel"});
   // En DM's liste deles ikke: den kan indeholde skjulte væsener
   if(ids.length&&!isDm()&&(v.r||v.selv||v.type==="hel")) Object.assign(e,ramt);
+  // AC-spells rettes selv: Shield på kasteren, ellers på den helt, der sigtes på
+  const ac=acSpell(v.navn), ramtHelt=Object.entries(K.tok).find(([k,t])=>CHARS[k]&&maal.x>=t.x&&maal.x<t.x+(t.size||1)&&maal.y>=t.y&&maal.y<t.y+(t.size||1))?.[0];
+  const paaHelt=ac&&(ac==="Shield"?id:ramtHelt||id);
+  if(paaHelt&&CHARS[paaHelt]&&!somSpiller){ if(isDm()||paaHelt===egen) saetAc(paaHelt,ac); else e.acsp={n:ac,helt:paaHelt}; }
   K.msg=`${v.navn} kastet.`; K.spell=null; kortTegn(); visEffekt(e);
   if(somSpiller) return;
   try{ await setDoc(doc(db,"effekter",auth.currentUser.uid),e); }catch(err){ console.warn("Effekten kunne ikke deles:",err.message); }
@@ -2442,7 +2462,7 @@ function bindKort(dm){
   (dm?Object.keys(CHARS):[myChar()].filter(Boolean)).forEach(c=>getDoc(doc(db,"characters",c)).then(d=>{ const sd=d.data()?.sd; k.fart[c]=sd?.speed; k.magi[c]=sd?kanSpells(sd):[]; if(k===K) kortTegn(); }).catch(fejl));
   // Andres spells: hver bruger har ét dokument med sin seneste. Kun ændringer efter første hentning vises (urene behøver ikke passe sammen).
   const set_={}; let foerste=true;
-  stop.push(onSnapshot(collection(db,"effekter"),s=>{ for(const d of s.docs){ const e=d.data(); if(!foerste&&set_[d.id]!==e.t&&d.id!==auth.currentUser?.uid&&K.cfg&&K.img) { visEffekt(e); if(dm&&e.ramt?.length) visRamte(e); if(dm&&e.konc) trKonc(e.konc); } set_[d.id]=e.t; } foerste=false; },fejl));
+  stop.push(onSnapshot(collection(db,"effekter"),s=>{ for(const d of s.docs){ const e=d.data(); if(!foerste&&set_[d.id]!==e.t&&d.id!==auth.currentUser?.uid&&K.cfg&&K.img) { visEffekt(e); if(dm&&e.ramt?.length) visRamte(e); if(dm&&e.konc) trKonc(e.konc); if(dm&&e.acsp&&CHARS[e.acsp.helt]&&ACSPELLS.includes(e.acsp.n)) saetAc(e.acsp.helt,e.acsp.n); } set_[d.id]=e.t; } foerste=false; },fejl));
   const root=$("#kort");
   root.addEventListener("change",e=>{ if(e.target.dataset.slotniv!==undefined&&K.brug){ K.brug.slot=Number(e.target.value); kortTegn(); } if(e.target.dataset.raek!==undefined){ K.raek=e.target.value; kortTegn(); } if(e.target.dataset.spellvalg!==undefined){ K.spell={i:Number(e.target.value),fra:K.spell?.fra}; K.msg=""; kortTegn(); } if(e.target.dataset.afsender!==undefined){ K.spell.fra=e.target.value; K.spell.i=0; K.spell.sigte=null; K.msg=""; kortTegn(); } });
   root.addEventListener("toggle",e=>{ if(e.target.id==="kvisn") K.visOpen=e.target.open; },true);

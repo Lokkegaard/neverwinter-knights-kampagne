@@ -109,7 +109,10 @@ service cloud.firestore {
     match /effekter/{uid} {
       allow read: if member();
       allow create, update: if member() && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['type','fra','til','r','t','spell','tern','save','ramt','konc'])
+        && request.resource.data.keys().hasOnly(['type','fra','til','r','t','spell','tern','save','ramt','konc','acsp'])
+        && (!('acsp' in request.resource.data) || (request.resource.data.acsp.keys().hasOnly(['n','helt'])
+            && request.resource.data.acsp.n in ['Mage Armor','Shield of Faith','Shield','Barkskin','Haste']
+            && request.resource.data.acsp.helt in ['dorin','rosilys','saelos']))
         && (!('konc' in request.resource.data) || request.resource.data.konc in ['dorin','rosilys','saelos'])
         && (!('spell' in request.resource.data) || (request.resource.data.spell is string && request.resource.data.spell.size() <= 60))
         && (!('ramt' in request.resource.data) || (request.resource.data.ramt is list && request.resource.data.ramt.size() <= 20));

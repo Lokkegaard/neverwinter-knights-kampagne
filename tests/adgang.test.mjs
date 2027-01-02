@@ -75,6 +75,8 @@ test("spell-effekter: kun egen, kun kendte felter, ingen udefra",async()=>{
   await ja(setDoc(doc(db("pd"),"effekter/pd"),{...e,spell:"Fireball",tern:"8d6",save:"Dexterity",ramt:["a","b"]}));
   await nej(setDoc(doc(db("pd"),"effekter/pd"),{...e,spell:"x".repeat(61)})); await nej(setDoc(doc(db("pd"),"effekter/pd"),{...e,ramt:Array(21).fill("a")}));
   await nej(setDoc(doc(db("pd"),"effekter/rosi"),e)); await nej(setDoc(doc(db("pd"),"effekter/pd"),{...e,navn:"x"}));
+  await ja(setDoc(doc(db("pd"),"effekter/pd"),{...e,acsp:{n:"Shield of Faith",helt:"rosilys"}}));
+  await nej(setDoc(doc(db("pd"),"effekter/pd"),{...e,acsp:{n:"Gud",helt:"rosilys"}})); await nej(setDoc(doc(db("pd"),"effekter/pd"),{...e,acsp:{n:"Shield",helt:"x"}}));
   await nej(getDocs(collection(db("ny"),"effekter"))); await nej(setDoc(doc(db("ny"),"effekter/ny"),e)); await nej(laes(null,"effekter/pd"));
 });
 test("skadesslag med mål: kun egen helt, og målet er en kort tekst",async()=>{
