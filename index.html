@@ -806,7 +806,17 @@ function doedsHtml(d){
 }
 // ---------- Varighed i runder: egne effekter (sd.tid) og egne tilstande (sd.condr) ----------
 // <hp-logic>
-const acNu=d=>d.ac===""||d.ac===undefined?"":(Number(d.ac)||0)+(Number(d.actemp)||0);
+const RUSTNING={"Padded Armor":[11,"L"],"Leather Armor":[11,"L"],"Studded Leather Armor":[12,"L"],"Hide Armor":[12,"M"],"Chain Shirt":[13,"M"],"Scale Mail":[14,"M"],"Breastplate":[14,"M"],"Half Plate Armor":[15,"M"],"Ring Mail":[14,"H"],"Chain Mail":[16,"H"],"Splint Armor":[17,"H"],"Plate Armor":[18,"H"]};
+// Uden valgt rustning gælder AC fra sheetet. Ellers regnes den ud: rustning, skjold i anden hånd og Defense.
+function acBase(d){
+  if(!d.rustning) return d.ac===""||d.ac===undefined?"":Number(d.ac)||0;
+  const mod=k=>Math.floor(((Number(d.ab?.[k])||10)-10)/2), r=RUSTNING[d.rustning], f=String(d.feats||""), skjold=d.haand?.a==="skjold"?2:0, dex=mod("dex");
+  if(r) return r[0]+(r[1]==="L"?dex:r[1]==="M"?Math.min(/Medium Armor Master/i.test(f)?3:2,dex):0)+skjold+(/Defense/i.test(f)?1:0);
+  if(/barbarian/i.test(d.cls)) return 10+dex+mod("con")+skjold;
+  if(/monk/i.test(d.cls)&&!skjold) return 10+dex+mod("wis");
+  return 10+dex+skjold;
+}
+const acNu=d=>{ const b=acBase(d); return b===""?"":b+(Number(d.actemp)||0); };
 // Skade går først fra midlertidig HP. Helbredelse går aldrig over HP max.
 function hpAendring(d,n,skade){
   let hp=Math.max(0,Number(d.hpcur)||0), tmp=Number(d.hptemp)||0;
@@ -1090,6 +1100,7 @@ function bindArk(load,save){
   const m=$("#smode"); if(m) m.onchange=()=>slagMode=m.value;
   bindSlag(document,load);
   document.querySelectorAll("[data-haand]").forEach(v=>v.onchange=async()=>{ const d=await load(), k=v.dataset.haand; await save({...d,haand:k==="h"?{h:v.value,a:""}:{h:d.haand?.h||"",a:v.value}}); tegnIgen(); });
+  document.querySelectorAll("[data-rustning]").forEach(v=>v.onchange=async()=>{ const d=await load(); await save({...d,rustning:v.value}); tegnIgen(); });
   document.querySelectorAll("[data-prep]").forEach(c=>c.onchange=async()=>{ const d=await load(), set=new Set(forberedte(d)); c.checked?set.add(c.dataset.prep):set.delete(c.dataset.prep); await save({...d,prep:[...set]}); tegnIgen(); });
   document.querySelectorAll("[data-ds]").forEach(c=>c.onchange=async()=>{ const d=await load(), n=Number(c.dataset.n); dsMsg=""; await save({...d,ds:{...(d.ds||{s:0,f:0}),[c.dataset.ds]:c.checked?n:n-1}}); tegnIgen(); });
   const r=$("#dsroll"); if(r) r.onclick=async()=>{ r.disabled=true; const d=await load(), n=fysisk()?(await spoergTerninger("Dødssave",[{l:"d20",min:1,max:20}]))?.[0]:1+Math.floor(Math.random()*20); if(!n){ r.disabled=false; return; }
@@ -1142,10 +1153,11 @@ function haandAngreb(d){
 }
 // </udstyr-logic>
 function haandHtml(d){
-  const L=angrebListe(d).filter(x=>x.navn); if(!L.length) return "";
+  const L=angrebListe(d).filter(x=>x.navn);
   const h=d.haand?.h||"", T=h?vaabenType(h):null, a=d.haand?.a||"", o=(v,t,valgt)=>`<option value="${esc(v)}" ${v===valgt?"selected":""}>${esc(t)}</option>`;
   const andre=T?[["","Fri"],...(T.vers?[["to","Begge hænder på våbnet"]]:[]),["skjold","Skjold"],...(T.let?L.filter(x=>vaabenType(x.navn).let).map(x=>[x.navn,x.navn]):[])]:[];
-  return `<div class="haand"><label>I hånden <select data-haand="h">${o("","Vælg våben",h)}${L.map(x=>o(x.navn,x.navn,h)).join("")}</select></label>${T?`<label>Anden hånd ${T.to?`<select disabled><option>Tohåndsvåben</option></select>`:`<select data-haand="a">${andre.map(([v,t])=>o(v,t,a)).join("")}</select>`}</label>`:""}</div>`;
+  const ru=d.rustning||"", rust=`<label>Rustning <select data-rustning>${o("",`AC fra sheetet (${d.ac??"?"})`,ru)}${o("ingen","Ingen rustning",ru)}${Object.keys(RUSTNING).map(n=>o(n,n,ru)).join("")}</select></label>`;
+  return `<div class="haand">${rust}<label>I hånden <select data-haand="h">${o("","Vælg våben",h)}${L.map(x=>o(x.navn,x.navn,h)).join("")}</select></label>${T?`<label>Anden hånd ${T.to?`<select disabled><option>Tohåndsvåben</option></select>`:`<select data-haand="a">${andre.map(([v,t])=>o(v,t,a)).join("")}</select>`}</label>`:""}</div>${a==="skjold"&&!ru?`<p class="subtle">Vælg din rustning, så skjoldet tæller med i AC.</p>`:""}`;
 }
 const angrebRaekker=d=>{ const L=haandAngreb(d), holdt=L.some(x=>x.i);
   return L.map((x,n)=>`${holdt&&!x.i&&(n===0||L[n-1].i)?`<tr class="vaek"><td colspan="3">Ikke i hånden</td></tr>`:""}<tr class="${holdt&&!x.i?"vaek":""}"><td>${esc(x.navn)}</td><td>${/^[+-]?\d+$/.test(x.bonus)?`<button type="button" class="b small" data-slag="${esc(x.navn)}: angreb" data-bonus="${Number(x.bonus)}" data-angreb="${esc(x.navn)}">${esc(x.bonus)}</button>`:esc(x.bonus)}</td><td>${skadeUdtryk(x.skade)?`<button type="button" class="b small red" data-skade="${esc(x.skade)}" data-vaaben="${esc(x.navn)}"${x.uden?" data-uden":""}${x.i?` data-to="${x.to?1:0}"`:""}>${esc(x.uden?skadeUdtryk(x.skade,false,true):x.skade)}</button>`:esc(x.skade)}</td></tr>`).join(""); };
@@ -2885,11 +2897,12 @@ function drawLogPill(){
 let party={}, bordPlan=null;
 function partyChanged(k,sd){
   const before=party[k]; party[k]=sd; drawParty();
-  if(!sd || (before && before.hpcur===sd.hpcur && before.hpmax===sd.hpmax)) return;
+  if(!sd || (before && before.hpcur===sd.hpcur && before.hpmax===sd.hpmax && acNu(before)===acNu(sd))) return;
   trLoad().then(async()=>{
     const c=T.cs.find(x=>x.char===k), hp=Number(party[k].hpcur)||0, mx=Number(party[k].hpmax)||0;
-    if(!c || (c.hp===hp && c.hpmax===mx)) return;
-    const foer=Number(c.hp)||0; c.hpmax=mx; c.hp=hp; if(hp<foer) trSkadet(c,foer,foer-hp); await trSave(); drawCombat(); if(view==="encounter" && $("#tr")) trDraw();
+    const ac=acNu(party[k]);
+    if(!c || (c.hp===hp && c.hpmax===mx && c.ac===ac)) return;
+    const foer=Number(c.hp)||0; c.hpmax=mx; c.hp=hp; c.ac=ac; if(hp<foer) trSkadet(c,foer,foer-hp); await trSave(); drawCombat(); if(view==="encounter" && $("#tr")) trDraw();
   }).catch(e=>console.warn("Tracker ikke opdateret:",e.message));
 }
 function drawParty(){
@@ -3624,7 +3637,6 @@ Whip|1d4|slashing|kf|Slow
 Hand Crossbow|1d6|piercing|klr|Vex
 Heavy Crossbow|1d10|piercing|kr|Push
 Longbow|1d8|piercing|kr|Slow`.split("\n").map(l=>{ const a=l.split("|"); return [a[0],a.slice(1)]; }));
-const RUSTNING={"Padded Armor":[11,"L"],"Leather Armor":[11,"L"],"Studded Leather Armor":[12,"L"],"Hide Armor":[12,"M"],"Chain Shirt":[13,"M"],"Scale Mail":[14,"M"],"Breastplate":[14,"M"],"Half Plate Armor":[15,"M"],"Ring Mail":[14,"H"],"Chain Mail":[16,"H"],"Splint Armor":[17,"H"],"Plate Armor":[18,"H"]};
 
 const nytByg=()=>({cls:"",level:3,sub:"",art:"",variant:"",bg:"",bgNavn:"",bgFeat:"",bgAb:[],plus2:"",plus1:"",plusAlle:false,metode:"std",ab:{},sk:[],bgSk:[],artSk:"",artFeat:"",stil:"",orden:"",ex:[],vaaben:[],mestring:[],rustning:"",skjold:false,asi:{},cantrips:[],spells:[],forberedt:[],mi:{},hpEgen:"",navn:"",align:"",langs:"Common",udstyr:"",andet:"",skilled:[],subAnden:false,stilTekst:"",subTekst:"",subSp:{},subRes:"",subResAntal:"",subResHvile:"lang",egne:{}});
 // navne skrevet i hånden (spells fra bøgerne), adskilt med komma

@@ -87,7 +87,7 @@ test("Fysiske terninger: siden lægger bonus til og ruller dem ikke igen",()=>{
 test("heltebyggeren laver et 5.5E-sheet",()=>{
   const udsnit=(a,b)=>html.slice(html.indexOf(a),html.indexOf(b));
   const linje=n=>html.match(new RegExp("^const "+n+"=.*$","m"))[0];
-  const kode=["ABS","amod","sg","lines","SKILLS","antalMestring"].map(linje).join("\n")+"\n"+udsnit("// Klasseressourcer i sd.res","const erPagt")+udsnit("// <levelup-logic>","// </levelup-logic>")+udsnit("// <byg-logic>","// </byg-logic>");
+  const kode=["ABS","amod","sg","lines","SKILLS","antalMestring","RUSTNING"].map(linje).join("\n")+"\n"+udsnit("// Klasseressourcer i sd.res","const erPagt")+udsnit("// <levelup-logic>","// </levelup-logic>")+udsnit("// <byg-logic>","// </byg-logic>");
   const M=new Function(kode+"\nreturn {brugPhb,medBogSpells,BYG,VAABEN,nytByg,bygSheet,bygMangler,altidSpells,parseCls,ARTER,BAGGRUND,SKILLS,OM_KLASSE,OM_SUB,OM_ART,OM_BG,OM_MESTRING,OM_FAERD};")();
   for(const k in M.BYG) assert.ok(M.OM_KLASSE[k]&&M.OM_SUB[k],"beskrivelse "+k);
   for(const k in M.ARTER) assert.ok(M.OM_ART[k],k); for(const k in M.BAGGRUND) assert.ok(M.OM_BG[k],k);
@@ -267,4 +267,12 @@ test("det i hænderne bestemmer skaden", ()=>{
   assert.equal(h({atk,haand:{h:"Shortsword",a:"Scimitar"},feats:"Dueling"})[1].uden,true);
   assert.equal(h({atk,haand:{h:"Shortsword",a:"Scimitar"},feats:"Dueling"})[0].skade,"1d6+3");
   assert.equal(h({atk})[0].skade,"1d8+3 slashing");
+});
+
+test("AC følger den valgte rustning", ()=>{
+  const {acNu:a}=blok("hp","acNu"), ab={dex:16};
+  assert.equal(a({ac:15,ab}),15);
+  assert.equal(a({ac:15,ab,rustning:"Chain Mail",feats:"Defense: x",haand:{a:"skjold"}}),19);
+  assert.equal(a({ac:15,ab,rustning:"Breastplate",actemp:2}),18);
+  assert.equal(a({ac:15,ab,rustning:"ingen"}),13);
 });
