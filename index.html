@@ -200,7 +200,10 @@
   .box.session{margin-bottom:10px} .session .row{align-items:center} .session table{width:100%}
   .box.svaer{text-align:center} .xpbar{height:10px;border:1px solid var(--gold);border-radius:6px;overflow:hidden;margin:6px auto;max-width:420px} .xpbar i{display:block;height:100%;background:var(--gold)} .xpbar.over i{background:var(--mar-d)}
   details.stat .pre{white-space:pre-wrap}
-  .box.konc{border-color:var(--mar-d);text-align:center} details.stat{text-align:left;white-space:normal;max-width:320px} details.stat .b{margin:1px}
+  .box.konc{border-color:var(--mar-d);text-align:center} details.stat{text-align:left;white-space:normal;max-width:320px} details.stat[open]{min-width:280px}
+  /* terningslag inde i statblokken er små knapper i teksten, ikke store billedknapper */
+  details.stat .pre button.b,details.stat .pre button.b.small{border:1px solid #c9a66b;border-image:none;border-radius:4px;background:var(--mar);color:#fbeecb;padding:0 5px;margin:1px;font-size:.95em;line-height:1.35;filter:none;text-shadow:none}
+  details.stat .pre button.b.red{background:#3b2a20}
   nav button .n{font-style:normal;display:inline-block;min-width:20px;margin-left:6px;padding:0 5px;border-radius:10px;background:radial-gradient(circle at 35% 28%,#e0665c,#8a2a26 70%);color:#fff;font-size:.8rem;line-height:20px;text-shadow:none;box-shadow:0 1px 3px #000}
   .cs h4,.lvl h4{font-family:'MedievalSharp',serif;font-weight:normal;letter-spacing:.06em;font-size:.95rem;border-bottom:3px double var(--gold-l)}
   .lvl h4{margin:10px 0 0;color:var(--mar-d);text-transform:uppercase}
@@ -1660,7 +1663,7 @@ function trHtml(){
     const chips=(c.cond||[]).map((k,i)=>`<span class="chip">${esc(k)} <input type="number" class="condr" min="0" data-cr="${esc(k)}" value="${c.condr?.find(x=>x.n===k)?.r??""}" placeholder="runder" aria-label="Runder tilbage af ${esc(k)} på ${esc(c.name)}"><button data-cx="${i}" title="Fjern">×</button></span>`).join("");
     return `<tr class="${cur?"cur":""} ${dead?"dead":""}" data-id="${c.id}"><td>${cur?"▶":""}</td>
     <td><input type="number" data-f="init" value="${c.init==null?"":c.init}"></td>
-    <td class="nmc">${c.kind==="pc"?portraet(c.char,"mini"):""}<input class="nm" data-f="name" value="${esc(c.name)}">${c.kind==="pc"&&c.hpmax>0&&c.hp<=0?`<div class="subtle">${dsTekst(c.char)}</div>`:""}${c.stat?`<details class="stat" data-stat="${c.id}" ${trStat.has(c.id)?"open":""}><summary>Statblok</summary><div class="pre">${statKnapper(c.stat)}</div><div class="subtle" role="status">${esc(c.sidst||"")}</div></details>`:""}</td>
+    <td class="nmc">${c.kind==="pc"?portraet(c.char,"mini"):""}<input class="nm" data-f="name" value="${esc(c.name)}">${c.kind==="pc"&&c.hpmax>0&&c.hp<=0?`<div class="subtle">${dsTekst(c.char)}</div>`:""}${c.stat?`<details class="stat" data-stat="${c.id}" ${trStat.has(c.id)?"open":""}><summary>Statblok</summary><div class="pre">${statKnapper(c.stat).replace(/\n(Forslag til tur:)/,"\n\n<b>$1</b>")}</div><div class="subtle" role="status">${esc(c.sidst||"")}</div></details>`:""}</td>
     <td><input type="number" data-f="hp" value="${esc(c.hp)}"> / <input type="number" data-f="hpmax" value="${esc(c.hpmax)}"></td>
     <td><input type="number" data-amt placeholder="±"><button class="b small red" data-hit>Skade</button> <button class="b small" data-heal>Helbred</button></td>
     <td><input type="number" data-f="ac" value="${esc(c.ac)}"></td>
