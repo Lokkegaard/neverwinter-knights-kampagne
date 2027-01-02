@@ -244,3 +244,11 @@ test("Potions skrevet i udstyret kan drikkes", ()=>{
   assert.equal(d("Rope, Potion of healing",1),"Rope");
   assert.equal(e("2x Potion of Greater Healing")[0].terning,"4d4+4");
 });
+
+test("skade uden modifier fjerner kun det faste plus", ()=>{
+  const {skadeUdtryk:u}=blok("dice","skadeUdtryk");
+  assert.equal(u("1d6 + 3 piercing",false,true),"1d6");
+  assert.equal(u("1d6+3 +1d8 radiant",true,true),"2d6+2d8");
+  assert.equal(u("1d4 - 1",false,true),"1d4-1");
+  assert.equal(u("1d6+3",false,false),"1d6+3");
+});
