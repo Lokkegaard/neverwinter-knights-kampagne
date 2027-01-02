@@ -16,6 +16,8 @@ Siden: https://neverwinterknights.dk/ (domæne hos Simply.com, DNS peger på Git
 - Grafik: så vidt muligt skal alle designelementer (rammer, ornamenter, ikoner, knapper, portrætter) være lavet af Gemini og ligge som billeder i `img/`. CSS/SVG bruges kun til layout og det, der skal animeres.
 - Portrætter: læg et kvadratisk billede i `img/` og tilføj det i `PORTRAETTER` i `index.html`. Helte uden billede får forbogstavet i rammen. Indtil videre Dorrin (visir lukket, udseendet er ikke beskrevet) og Rosilys (beskåret fra hendes sheet-app).
 
+Siden opdaterer sig selv efter et deploy (`tjekVersion`, hvert minut og når fanen åbnes igen). Den venter, mens noget er i gang (`optaget`): dialog, byg helt, ret sheet, uafsendt tekst, valgt spell. Nye skjulte tilstande, der ikke må tabes, tilføjes i `optaget`.
+
 ## Regelsæt
 Siden går efter D&D 5.5E (2024-reglerne). Hvile, ressourcer og hurtigreference er omlagt. Det gælder også level up-guiden. Gruppen spiller efter Player's Handbook 2024; kontrollér regler mod den, men læg kun SRD-tekst i repoet.
 

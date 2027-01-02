@@ -528,6 +528,7 @@ function start(){
     .map(([id,label,views])=>({id,label,views:views||[[id,label]]}));
   $("#nav").style.display="flex";
   if(isDm() && view==="historie") view="bord";
+  const husk=genoptag(); if(husk&&TABS.some(t=>t.views.some(v=>v[0]===husk.view))){ view=husk.view; asChar=husk.asChar; setTimeout(()=>scrollTo(0,husk.y),1500); }
   const IKON={bord:0,eventyr:1,historie:2,gruppe:3,skatte:4,noter:5,beskeder:6,helt:7,kamp:8};
   $("#nav").innerHTML=TABS.map(t=>`<button data-t="${t.id}"><span class="ik" style="--x:${IKON[t.id]%3};--y:${Math.floor(IKON[t.id]/3)}" aria-hidden="true"></span>${t.label}</button>`).join("");
   const go=v=>{view=v;lvlOpen=false;sheetEdit=false;render();};
@@ -4005,6 +4006,32 @@ async function bygGemHelt(){
   }catch(e){ $("#berr").textContent="Fejl: "+e.message; }
 }
 
+
+// ---------- Ny version: siden henter den selv, når der ikke er noget i gang ----------
+function genoptag(){ try{ const g=JSON.parse(sessionStorage.getItem("nk-genoptag")); sessionStorage.removeItem("nk-genoptag"); return g; }catch(e){ return null; } }
+// Vent, hvis en genindlæsning ville smide noget væk, brugeren er i gang med
+function optaget(){
+  const a=document.activeElement;
+  return !!(document.querySelector("dialog[open],.velkomst")||sheetEdit||byg||lvlOpen||K?.spell||K?.brug||K?.traek
+    ||a?.matches?.("input:not([type=checkbox]),textarea,select")
+    ||[...document.querySelectorAll("textarea,input[type=text],input:not([type])")].some(x=>x.offsetParent&&x.value!==x.defaultValue));
+}
+let nyVersion=0;
+async function tjekVersion(){
+  try{
+    if(!nyVersion){
+      const r=await fetch(location.pathname,{method:"HEAD",cache:"no-store"}), t=Date.parse(r.headers.get("last-modified"));
+      if(t>Date.parse(document.lastModified)+1000) nyVersion=t;
+    }
+    // højst én genindlæsning pr. version, så en gammel kopi i cachen ikke giver en løkke
+    if(!nyVersion||optaget()||sessionStorage.getItem("nk-version")===String(nyVersion)) return;
+    sessionStorage.setItem("nk-version",String(nyVersion));
+    if(user) sessionStorage.setItem("nk-genoptag",JSON.stringify({view,asChar,y:scrollY}));
+    location.reload();
+  }catch(e){ /* uden net prøves igen senere */ }
+}
+setInterval(tjekVersion,60000);
+document.addEventListener("visibilitychange",()=>{ if(!document.hidden) tjekVersion(); });
 </script>
 </body>
 </html>
