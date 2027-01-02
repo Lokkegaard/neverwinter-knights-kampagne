@@ -576,7 +576,7 @@ async function askQuestions(){
 let unsub=null, TABS=[];
 // Kort vejledning nederst på hver DM-side
 const HJAELP={
-  bord:["Før I går i gang: tryk <b>Start spilaften</b>. Så tælles XP og hændelser med.","Tryk <b>▶ Spil historien</b> for at læse op og klikke spillernes valg.","<b>Noter hændelse</b> nederst til højre gemmer noget, du vil huske til journalen.","Til sidst: <b>Afslut aftenen</b>, del XP ud, og tryk <b>Luk spilaftenen</b>."],
+  bord:["Før I går i gang: tryk <b>Start spilaften</b>. Så samles aftenens hændelser.","Tryk <b>▶ Spil historien</b> for at læse op og klikke spillernes valg.","<b>Noter hændelse</b> nederst til højre gemmer noget, du vil huske til journalen.","Til sidst: <b>Afslut aftenen</b>, giv level up ved en milepæl, og tryk <b>Luk spilaftenen</b>."],
   kort:["Læs teksten under <b>Læs op</b> højt. <b>Vis tekst for spillerne</b> sætter den på deres skærme.","Når spillerne har valgt, trykker du på deres valg. Så skifter kortet til næste punkt.","Gør de noget, der ikke står der, så skriv det i <b>De gør noget helt andet</b>.","<b>Send til kamp</b> lægger monstrene og scenens kort klar under Kamp. Tryk <b>Fortryd sidste valg</b>, hvis du klikkede forkert."],
   encounter:["Monstre og scenens kort kommer hertil med <b>Send til kamp</b> fra en scene. Tryk derefter <b>Start kamp</b>.","<b>Næste tur</b> går videre. Tryk på en brik på kortet, skriv et tal, og tryk <b>Skade</b> (eller Enter).","Når en spiller slår skade på sit sheet, vælger de selv målet, og skaden trækkes fra. Slår du monstrets skade i statblokken, vælger du helten. Forkert? Tryk <b>Fortryd</b>.","Kaster en spiller en område-spell og slår skaden fra kortet, står tallet allerede i feltet under de ramte.","Kampkort: tryk <b>Brug som kampkort</b> på en scene, og så <b>Vis for spillerne</b>. Træk brikkerne på plads.","3D-kortet: træk i en tom plet for at dreje, rul eller knib for at zoome. <b>Fladt kort</b> viser det gamle kort.","<b>Målebånd</b>: tryk på start og så på målet. Vælg en brik for at se, hvor langt den kan nå (<b>Rækkevidde</b>). <b>Tern</b> slår felterne til og fra.","<b>Spell</b>: vælg en brik som afsender, vælg effekten, og tryk på målet. De røde felter viser, hvad der rammes. Tryk <b>Kast</b>, og alle ved bordet ser animationen. Bagefter kan du give skaden til alle ramte på én gang (halv, hvis de klarer deres save). Det virker også, når en spiller kaster. Koncentration sættes selv på afsenderen, og spillerne kan trække deres spell slot fra bagefter.","<b>Afslut kamp</b> fjerner monstrene og lægger XP til aftenen."],
   eventyr:["<b>Kør på Spilbordet</b> vælger det eventyr, I spiller.","Nyt eventyr: bed Claude om <b>/importer-eventyr</b>, og vælg JSON-filen og alle kort på én gang.","Historiekort til et nyt eventyr laves med <b>/forgreninger</b>.","3D-modeller: vælg modelfilen under <b>+ 3D-modeller til kortene</b>. Importeres et eventyr igen, skal den vælges igen."],
@@ -1187,7 +1187,7 @@ function sheetView(d,kamp){
   const feats=lines(d.feats).map(l=>`<li>${esc(l)}</li>`).join("");
   const hoved=`  <div class="top">
     ${portraet(myChar())}
-    <div class="navn"><h3>${esc(d.name)}</h3><div class="titel">${[d.cls,d.race].filter(Boolean).map(esc).join(" · ")}</div>${d.xp?`<div class="subtle">${tal(d.xp)} XP${parseCls(d.cls)&&naesteXp(parseCls(d.cls).level)!==null?` · level ${parseCls(d.cls).level+1} ved ${tal(naesteXp(parseCls(d.cls).level))}`:""}</div>`:""}<div class="subtle">${[d.bg,d.align].filter(Boolean).map(esc).join(" · ")}</div></div>
+    <div class="navn"><h3>${esc(d.name)}</h3><div class="titel">${[d.cls,d.race].filter(Boolean).map(esc).join(" · ")}</div><div class="subtle">${[d.bg,d.align].filter(Boolean).map(esc).join(" · ")}</div></div>
   </div>
   <div class="vitale">
     <div><div class="skjold"><img src="img/skjold.webp" alt="" aria-hidden="true">
@@ -1876,7 +1876,7 @@ function trEnd(){
   if(!confirm("Afslutte kampen? Monstre fjernes, heltene beholdes.")) return;
   const m=T.cs.filter(x=>x.kind==="monster"&&!x.ven), down=T.cs.filter(x=>x.kind==="pc"&&x.hpmax>0&&x.hp<=0).map(x=>x.name);
   if(T.active) logAuto(`Kamp afsluttet efter ${T.round} ${T.round===1?"runde":"runder"}: ${T.name||"uden navn"}. ${m.filter(trSkip).length} af ${m.length} monstre nedkæmpet.${down.length?" Nede: "+down.join(", ")+".":""}${Object.keys(T.sum||{}).length?" Skade givet: "+Object.entries(T.sum).map(([k,v])=>`${k} ${v}`).join(", ")+".":""}`);
-  if(T.active) sesXpFraKamp(m.filter(trSkip)).catch(e=>console.warn("XP ikke talt med:",e.message));
+  getDoc(doc(db,"dm","map")).then(k=>{ if(k.exists()&&k.data().on) return kortVis(false); }).catch(e=>console.warn("Kortet blev ikke skjult:",e.message));
   delete T.log; delete T.brugt; delete T.sum; T.cs=T.cs.filter(x=>x.kind==="pc"); T.cs.forEach(x=>x.init=null); T.active=false; T.round=1; T.turnId=null; T.name="";
 }
 function trNaeste(){ const ud=trStep(T,1); if(ud.length) trNote="Udløbet: "+ud.join(", ")+"."; }
@@ -2957,34 +2957,21 @@ function bordScene(){
   el.innerHTML=sc?advSceneHtml(sc):`<div class="box">Vælg et eventyr ovenfor.</div>`;
   const sel=$("#bsc"); if(sel&&A){ sel.value=advScene; [...sel.options].forEach(o=>{const x=(A.scenes||[]).find(s=>s.id===o.value); if(x) o.textContent=((A.done||{})[x.id]?"✓ ":"")+x.title;}); }
 }
-// ---------- Spilaften: opsamling, spil og afslutning. dm/session = {aktiv, start, trin, xp, givet} ----------
-// <session-logic>
-// XP der skal til for level 2, 3, ... 20 (SRD 5.2)
-const XPT=[0,300,900,2700,6500,14000,23000,34000,48000,64000,85000,100000,120000,140000,165000,195000,225000,265000,305000,355000];
-const naesteXp=level=>level>=20?null:XPT[level];
-const delXp=(xp,antal)=>antal>0?Math.floor(Math.max(0,xp)/antal):0;
-// </session-logic>
+// ---------- Spilaften: opsamling, spil og afslutning. dm/session = {aktiv, start, trin}. Gruppen går efter milepæle, ikke XP. ----------
 const tal=n=>Number(n).toLocaleString("da-DK");
 let SES={};
 const sesRef=()=>doc(db,"dm","session");
 const sesGem=async aendret=>{ SES={...SES,...aendret}; await setDoc(sesRef(),aendret,{merge:true}); };
-async function sesXpFraKamp(faldne){
-  const x=trSvaerhed(faldne,[1],MONSTRE); const snap=await getDoc(sesRef()), d=snap.exists()?snap.data():{};
-  if(!d.aktiv) return;
-  if(x.xp) await setDoc(sesRef(),{xp:(d.xp||0)+x.xp,givet:false},{merge:true});
-  if(x.ukendt.length) logAuto(`XP ukendt for: ${x.ukendt.join(", ")}. Læg selv til ved afslutningen.`);
-}
 async function sesHtml(){
   if(!SES.aktiv) return `<div class="row"><b>Ingen spilaften i gang.</b> <button class="b" data-ses="start">Start spilaften</button></div>`;
   const trin=SES.trin||1;
-  if(trin!==3) return (bordPlan?.recap?`<details class="ref" ${SES.xp?"":"open"}><summary>Opsamling</summary><div class="readbox">${esc(bordPlan.recap)}</div><div class="row"><button class="b small" data-brecap>Vis resumé for spillerne</button></div></details>`:`<p class="subtle">Intet resumé. Skriv /forbered-session til Claude før spilaftenen.</p>`)+`<div class="row"><b>Spilaften i gang</b> <span>XP fra kampe: <b>${tal(SES.xp||0)}</b></span> <button class="b small" data-ses="kamp">Åbn trackeren</button> <button class="b" data-ses="trin" data-n="3">Afslut aftenen</button></div>`;
+  if(trin!==3) return (bordPlan?.recap?`<details class="ref" open><summary>Opsamling</summary><div class="readbox">${esc(bordPlan.recap)}</div><div class="row"><button class="b small" data-brecap>Vis resumé for spillerne</button></div></details>`:`<p class="subtle">Intet resumé. Skriv /forbered-session til Claude før spilaftenen.</p>`)+`<div class="row"><b>Spilaften i gang</b> <button class="b small" data-ses="kamp">Åbn trackeren</button> <button class="b" data-ses="trin" data-n="3">Afslut aftenen</button></div>`;
   const [ark,log,svar]=await Promise.all([Promise.all(Object.keys(CHARS).map(k=>getDoc(doc(db,"characters",k)))),getDoc(doc(db,"dm","log")),Promise.all(Object.keys(CHARS).map(k=>getDoc(doc(db,"aften",k))))]);
   const helte=Object.keys(CHARS).map((k,i)=>({k,d:ark[i].exists()?ark[i].data():null,med:!(svar[i].exists()&&svar[i].data().svar==="nej"&&svar[i].data().dato===aften?.dato)})).filter(h=>h.d?.sd);
-  const raekker=helte.map(({k,d,med})=>{ const lv=parseCls(d.sd.cls)?.level||0, xp=Number(d.sd.xp)||0, maal=lv?naesteXp(lv):null, klar=maal!==null&&xp>=maal;
-    return `<tr><td><label class="chk"><input type="checkbox" data-med="${k}" ${med?"checked":""}> ${esc(CHARS[k])}</label></td><td>level ${lv||"?"}</td><td>${tal(xp)}${maal!==null?" / "+tal(maal):""} XP</td><td>${d.levelup?"Level up givet":klar?"<b>Klar til level up</b>":""}</td></tr>`; }).join("");
+  const raekker=helte.map(({k,d,med})=>`<tr><td><label class="chk"><input type="checkbox" data-med="${k}" ${med?"checked":""}> ${esc(CHARS[k])}</label></td><td>level ${parseCls(d.sd.cls)?.level||"?"}</td><td>${d.levelup?"Level up givet":""}</td></tr>`).join("");
   const siden=((log.exists()&&log.data().entries)||[]).filter(e=>e.created>=SES.start);
   return `<div class="row"><button class="b small red" data-ses="trin" data-n="1">Tilbage til spillet</button></div><h4>Deltog i aften</h4>${raekker?`<div class="trw"><table>${raekker}</table></div>`:`<p class="subtle">Ingen heltesheets endnu.</p>`}
-  <div class="row"><label for="sxp">XP til deling</label><input type="number" id="sxp" min="0" value="${SES.givet?0:SES.xp||0}" style="width:110px"><button class="b small" data-ses="xp">Del XP ud</button><button class="b small" data-ses="milepael">Giv level up (milepæl)</button></div>
+  <div class="row"><button class="b small" data-ses="milepael">Giv level up (milepæl)</button></div>
   <div class="subtle" id="sesmsg" role="status">${esc(SES.besked||"")}</div>
   <details class="ref"><summary>Aftenens hændelser (${siden.length})</summary><ul class="loglist">${siden.map(e=>`<li><span>${esc(e.t)}</span><button class="mx2" data-ldrop="${e.created}" title="Slet">✕</button></li>`).join("")}</ul></details>
   <p class="subtle">Skriv /efter-session til Claude, så laves der et journaludkast. Sæt næste dato herunder.</p>
@@ -3000,20 +2987,15 @@ function bindSession(){
     try{
       b.disabled=true;
       if(hvad==="kamp"){ view="encounter"; return render(); }
-      if(hvad==="start"){ await sesGem({aktiv:true,start:Date.now(),trin:1,xp:0,givet:false,besked:""}); logAuto("Spilaften startet"); }
+      if(hvad==="start"){ await sesGem({aktiv:true,start:Date.now(),trin:1,besked:""}); logAuto("Spilaften startet"); }
       if(hvad==="trin") await sesGem({trin:Number(b.dataset.n),besked:""});
-      if(hvad==="xp"){
-        const andel=delXp(Number($("#sxp").value)||0,med.length); if(!andel){ $("#sesmsg").textContent="Vælg mindst én helt og et XP-tal over 0."; b.disabled=false; return; }
-        for(const k of med){ const sd=(await getDoc(doc(db,"characters",k))).data().sd; await setDoc(doc(db,"characters",k),{sd:{xp:(Number(sd.xp)||0)+andel}},{merge:true}); }
-        await sesGem({givet:true,besked:`${tal(andel)} XP til hver.`}); logAuto(`${tal(andel)} XP til ${med.map(k=>CHARS[k]).join(", ")}`);
-      }
       if(hvad==="milepael"){
         if(!med.length||!confirm("Give level up til "+med.map(k=>CHARS[k]).join(", ")+"?")){ b.disabled=false; return; }
         for(const k of med) await setDoc(doc(db,"characters",k),{levelup:true},{merge:true});
         await sesGem({besked:"Level up givet."}); logAuto(`Level up (milepæl): ${med.map(k=>CHARS[k]).join(", ")}`);
       }
       if(hvad==="luk"){
-        if(!confirm(SES.xp&&!SES.givet?`Der er ${tal(SES.xp)} XP, som ikke er delt ud. Luk alligevel?`:"Lukke spilaftenen? Kort og handouts skjules for spillerne.")){ b.disabled=false; return; }
+        if(!confirm("Lukke spilaftenen? Kort og handouts skjules for spillerne.")){ b.disabled=false; return; }
         await hideShow(); const m=await getDoc(doc(db,"dm","map")); if(m.exists()&&m.data().on) await kortVis(false);
         logAuto("Spilaften afsluttet"); await sesGem({aktiv:false,besked:""});
       }
