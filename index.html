@@ -2175,14 +2175,17 @@ async function kort3dTegn(el,alle,rows,ti){
 }
 const RAEKKE=[["","Bevægelse"],["dash","Dash (dobbelt)"],["0","Ingen"],["1","5 ft. (nærkamp)"],["2","10 ft."],["6","30 ft."],["12","60 ft."],["18","90 ft."],["24","120 ft."]];
 const raekVaelger=()=>`<label class="kraek">Rækkevidde <select data-raek>${RAEKKE.map(([v,n])=>`<option value="${v}" ${K.raek===v?"selected":""}>${n}</option>`).join("")}</select></label>`;
-const spellKnap=()=>brugHtml()+`<button class="b small ${K.spell?"":"red"}" data-spell aria-pressed="${!!K.spell}">Spell</button>${K.spell?`<select data-spellvalg aria-label="Vælg spell">${spellValg().map((v,i)=>`<option value="${i}" ${K.spell.i===i?"selected":""}>${esc(v.navn)}</option>`).join("")}</select>${isDm()?afsenderVaelger():""}${K.spell.sigte||spellValg()[K.spell.i]?.raek===0?`<button class="b small" data-kast>Kast</button>`:""}`:""}`;
+const spellKnap=()=>!isDm()&&!spellValg().length?brugHtml():brugHtml()+`<button class="b small ${K.spell?"":"red"}" data-spell aria-pressed="${!!K.spell}">Spell</button>${K.spell?`<select data-spellvalg aria-label="Vælg spell">${spellValg().map((v,i)=>`<option value="${i}" ${K.spell.i===i?"selected":""}>${esc(v.navn)}</option>`).join("")}</select>${isDm()?afsenderVaelger():""}${K.spell.sigte||spellValg()[K.spell.i]?.raek===0?`<button class="b small" data-kast>Kast</button>`:""}`:""}`;
 // DM vælger, hvem der kaster; spillere kaster altid fra deres egen brik
 const afsenderVaelger=()=>{ const [id]=kaster(); return `<select data-afsender aria-label="Afsender"><option value="">Afsender: ingen</option>${Object.entries({...K.tok,...K.skj}).map(([k,t])=>`<option value="${esc(k)}" ${k===id?"selected":""}>Fra ${esc(t.name)}</option>`).join("")}</select>`; };
-// Egne spells fra sheetet først, derefter de almene effekter (DM bruger mest de almene)
+// En helt kan kun kaste det, sheetet har: cantrips og forberedte (eller altid kendte) spells.
+// De almene effekter er kun til DM's monstre og egne påfund.
+const kanSpells=d=>{ const p=forberedte(d), altid=d.altid||[], L=spellLinjer(d.spells), navne=L.flatMap(x=>p.length&&x.niveau&&x.niveau!=="0"?x.navne.filter(n=>p.includes(n)||altid.includes(n)):x.navne); return [...new Set([...navne,...altid])]; };
+const spellHelt=()=>{ if(!isDm()) return myChar(); const [id]=kaster(); return CHARS[id]?id:null; };
 function spellValg(){
-  const egne=[...new Set(String(K.spells||"").split("\n").flatMap(l=>l.replace(/^[^:]*:/,"").split(",")).map(x=>x.trim()).filter(Boolean))];
-  return [...egne.map(navn=>{ const x=(SPELLS||[]).find(o=>o.n.toLowerCase()===navn.replace(/\s*\(.*\)$/,"").toLowerCase()); return {navn,...(x?{...(x.eff||spellEffekt(x)),lvl:x.l,varer:x.d,tekst:x.u||x.x}:{type:"magi",raek:60,r:0})}; }),
-    ...EFFEKTVALG.map(([type,navn,raek,r])=>({navn,type,raek,r,form:r?"sphere":"",tern:"",save:"",alm:true}))];
+  const helt=spellHelt();
+  if(!helt||(isDm()&&!K.magi[helt]?.length)) return EFFEKTVALG.map(([type,navn,raek,r])=>({navn,type,raek,r,form:r?"sphere":"",tern:"",save:"",alm:true}));
+  return (K.magi[helt]||[]).map(navn=>{ const x=(SPELLS||[]).find(o=>o.n.toLowerCase()===navn.replace(/\s*\(.*\)$/,"").toLowerCase()); return {navn,...(x?{...(x.eff||spellEffekt(x)),lvl:x.l,varer:x.d,tekst:x.u||x.x}:{type:"magi",raek:60,r:0})}; });
 }
 // Den, der kaster: den valgte brik, ellers spillerens egen
 function kaster(){ const alle={...K.tok,...K.skj}; if(K.spell?.fra!==undefined) return alle[K.spell.fra]?[K.spell.fra,alle[K.spell.fra]]:[null,null]; if(K.sel&&alle[K.sel]) return [K.sel,alle[K.sel]]; const c=myChar(); return c&&alle[c]?[c,alle[c]]:[null,null]; }
@@ -2344,7 +2347,7 @@ async function kortStyrTegn(){
 // Starter lytterne og returnerer en funktion, der stopper dem igen
 function bindKort(dm){
   luk3d();
-  K={cfg:null,tok:{},skj:{},img:"",iid:"",sel:null,zoom:K?.zoom||1,msg:kortBesked,live:null,styrOpen:false,maal:false,fra:null,til:null,raek:"",visOpen:false,fart:{},spell:null,spells:""};
+  K={cfg:null,tok:{},skj:{},img:"",iid:"",sel:null,zoom:K?.zoom||1,msg:kortBesked,live:null,styrOpen:false,maal:false,fra:null,til:null,raek:"",visOpen:false,fart:{},spell:null,magi:{}};
   const stop=[]; let brikStop=null;
   const fejl=e=>console.warn("Kampkort:",e.message);
   const hentImg=async(sti,iid)=>{ if(K.iid===iid) return; K.iid=iid; const d=await getDoc(doc(db,...sti)), x=d.exists()?d.data():{}; K.img=x.img||""; K.m3d=x.m3d; K.ud=x.ud; K.billede=(K.billede||0)+1; kortTegn(); };
@@ -2363,12 +2366,12 @@ function bindKort(dm){
   }
   // Heltenes fart til rækkevidden (en spiller må kun læse sit eget sheet)
   const k=K;
-  (dm?Object.keys(CHARS):[myChar()].filter(Boolean)).forEach(c=>getDoc(doc(db,"characters",c)).then(d=>{ k.fart[c]=d.data()?.sd?.speed; if(c===myChar()) k.spells=d.data()?.sd?.spells||""; }).catch(fejl));
+  (dm?Object.keys(CHARS):[myChar()].filter(Boolean)).forEach(c=>getDoc(doc(db,"characters",c)).then(d=>{ const sd=d.data()?.sd; k.fart[c]=sd?.speed; k.magi[c]=sd?kanSpells(sd):[]; if(k===K) kortTegn(); }).catch(fejl));
   // Andres spells: hver bruger har ét dokument med sin seneste. Kun ændringer efter første hentning vises (urene behøver ikke passe sammen).
   const set_={}; let foerste=true;
   stop.push(onSnapshot(collection(db,"effekter"),s=>{ for(const d of s.docs){ const e=d.data(); if(!foerste&&set_[d.id]!==e.t&&d.id!==auth.currentUser?.uid&&K.cfg&&K.img) { visEffekt(e); if(dm&&e.ramt?.length) visRamte(e); if(dm&&e.konc) trKonc(e.konc); } set_[d.id]=e.t; } foerste=false; },fejl));
   const root=$("#kort");
-  root.addEventListener("change",e=>{ if(e.target.dataset.slotniv!==undefined&&K.brug){ K.brug.slot=Number(e.target.value); kortTegn(); } if(e.target.dataset.raek!==undefined){ K.raek=e.target.value; kortTegn(); } if(e.target.dataset.spellvalg!==undefined){ K.spell={i:Number(e.target.value),fra:K.spell?.fra}; K.msg=""; kortTegn(); } if(e.target.dataset.afsender!==undefined){ K.spell.fra=e.target.value; K.spell.sigte=null; K.msg=""; kortTegn(); } });
+  root.addEventListener("change",e=>{ if(e.target.dataset.slotniv!==undefined&&K.brug){ K.brug.slot=Number(e.target.value); kortTegn(); } if(e.target.dataset.raek!==undefined){ K.raek=e.target.value; kortTegn(); } if(e.target.dataset.spellvalg!==undefined){ K.spell={i:Number(e.target.value),fra:K.spell?.fra}; K.msg=""; kortTegn(); } if(e.target.dataset.afsender!==undefined){ K.spell.fra=e.target.value; K.spell.i=0; K.spell.sigte=null; K.msg=""; kortTegn(); } });
   root.addEventListener("toggle",e=>{ if(e.target.id==="kvisn") K.visOpen=e.target.open; },true);
   root.addEventListener("toggle",e=>{ if(e.target.id==="kstyrd") K.styrOpen=e.target.open; },true);
   const flytTekst=(t,n)=>n?`${t.name} flyttet ${maalTekst(n)}.`:"";
